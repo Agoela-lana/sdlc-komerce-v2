@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Apple Design System (HIG macOS 27 / iOS 27 — Liquid Glass & Semantic Tokens)
+   Combined with ClickUp Workspace Productivity Ergonomics
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Apple Typography — SF Pro & SF Mono */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Apple Semantic Backgrounds (Light) */
+  --bg-canvas: #f5f5f7;
+  --bg-surface: #ffffff;
+  --bg-surface-secondary: #f2f2f7;
+  --bg-surface-tertiary: #e8e8ed;
+  --bg-hover: rgba(0, 0, 0, 0.04);
+  --bg-active: rgba(0, 122, 255, 0.1);
+
+  /* Liquid Glass Materials (Light) */
+  --glass-sidebar: rgba(246, 246, 249, 0.78);
+  --glass-toolbar: rgba(255, 255, 255, 0.76);
+  --glass-elevated: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+
+  /* Apple Semantic Labels (Light) */
+  --label-primary: #1d1d1f;
+  --label-secondary: #6e6e73;
+  --label-tertiary: #8e8e93;
+  --label-quaternary: #aeaeb2;
+
+  /* Apple Hairline Separators */
+  --separator: rgba(60, 60, 67, 0.12);
+  --separator-strong: rgba(60, 60, 67, 0.2);
+
+  /* Apple System Colors (Light HIG) */
+  --sys-blue: #007aff;
+  --sys-blue-hover: #0066d6;
+  --sys-indigo: #5856d6;
+  --sys-purple: #af52de;
+  --sys-teal: #30b0c7;
+  --sys-green: #34c759;
+  --sys-orange: #ff9500;
+  --sys-red: #ff3b30;
+  --sys-yellow: #ffcc00;
+  --sys-gray: #8e8e93;
+
+  /* Continuous Radii (Apple Squircle proportions on 4px/8px grid) */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Apple Semantic Backgrounds (Dark — elevation via lighter surfaces) */
+  --bg-canvas: #000000;
+  --bg-surface: #1c1c1e;
+  --bg-surface-secondary: #2c2c2e;
+  --bg-surface-tertiary: #3a3a3c;
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-active: rgba(10, 132, 255, 0.18);
+
+  /* Liquid Glass Materials (Dark) */
+  --glass-sidebar: rgba(28, 28, 30, 0.78);
+  --glass-toolbar: rgba(28, 28, 30, 0.76);
+  --glass-elevated: rgba(44, 44, 46, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.35);
+
+  /* Apple Semantic Labels (Dark) */
+  --label-primary: #f5f5f7;
+  --label-secondary: #98989d;
+  --label-tertiary: #636366;
+  --label-quaternary: #48484a;
+
+  /* Apple Hairline Separators (Dark) */
+  --separator: rgba(255, 255, 255, 0.1);
+  --separator-strong: rgba(255, 255, 255, 0.18);
+
+  /* Apple System Colors (Dark HIG) */
+  --sys-blue: #0a84ff;
+  --sys-blue-hover: #409cff;
+  --sys-indigo: #5e5ce6;
+  --sys-purple: #bf5af2;
+  --sys-teal: #40c8e0;
+  --sys-green: #30d158;
+  --sys-orange: #ff9f0a;
+  --sys-red: #ff453a;
+  --sys-yellow: #ffd60a;
+  --sys-gray: #8e8e93;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--label-primary);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Liquid Glass Utilities */
+.glass-sidebar {
+  background: var(--glass-sidebar);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border-right: 1px solid var(--separator);
+}
+
+.glass-toolbar {
+  background: var(--glass-toolbar);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--separator);
+}
+
+.glass-panel {
+  background: var(--glass-elevated);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border: 1px solid var(--separator);
+  box-shadow: var(--glass-shadow);
+}
+
+.apple-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--separator-strong);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--label-tertiary);
+}
+
+/* Respect Apple Accessibility: Reduce Motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
