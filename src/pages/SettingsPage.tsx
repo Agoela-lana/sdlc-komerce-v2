@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Layers, Users, Key, Plus, Sun, Moon, Copy } from 'lucide-react';
+import { Layers, Users, Key, Plus, Sun, Moon, Monitor, Copy } from 'lucide-react';
 import { productApi, roleApi, userApi } from '../lib/api';
 import type { ProductResponse, ProductStatusResponse, RoleResponse, UserResponse } from '../types/api';
 import { useAuth } from '../context/AuthContext';
@@ -18,7 +18,7 @@ type SettingsTab = 'team' | 'products' | 'integrations';
 
 export function SettingsPage() {
   const { user } = useAuth();
-  const { theme, setTheme } = useTheme();
+  const { preference, setTheme } = useTheme();
   const { toast } = useToast();
 
   const [tab, setTab] = useState<SettingsTab>('team');
@@ -135,9 +135,10 @@ export function SettingsPage() {
         </div>
 
         <SegmentedControl
-          value={theme}
+          value={preference}
           onChange={setTheme}
           options={[
+            { value: 'system', label: 'System', icon: <Monitor className="w-3.5 h-3.5" /> },
             { value: 'light', label: 'Light', icon: <Sun className="w-3.5 h-3.5" /> },
             { value: 'dark', label: 'Dark', icon: <Moon className="w-3.5 h-3.5" /> },
           ]}

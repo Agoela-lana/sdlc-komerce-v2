@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* ==========================================================================
    Apple Design System (HIG macOS 27 / iOS 27 — Liquid Glass & Semantic Tokens)
