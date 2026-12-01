@@ -144,6 +144,7 @@ export function TaskQueueList({
   const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
   const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
   const [popover, setPopover] = useState<ActivePopover>(null);
+  const [popoverStyle, setPopoverStyle] = useState<React.CSSProperties>({});
   const [searchTerm, setSearchTerm] = useState('');
   const [pointsDraft, setPointsDraft] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -163,26 +164,60 @@ export function TaskQueueList({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setPopover(null);
     };
+    const onScrollOrResize = () => setPopover(null);
+    const scroller = rootRef.current;
     document.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onScrollOrResize);
+    scroller?.addEventListener('scroll', onScrollOrResize, { passive: true });
     return () => {
       document.removeEventListener('mousedown', onDown);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onScrollOrResize);
+      scroller?.removeEventListener('scroll', onScrollOrResize);
     };
   }, [popover]);
 
-  const openPopover = (next: ActivePopover, initialPoints?: number) => {
+  const openPopover = (
+    next: ActivePopover,
+    triggerEl?: HTMLElement | null,
+    align: 'left' | 'right' = 'left',
+    estimatedHeight = 290,
+    initialPoints?: number
+  ) => {
     setSearchTerm('');
     if (typeof initialPoints === 'number') setPointsDraft(String(initialPoints));
-    setPopover((prev) =>
-      prev &&
+    const isSame =
+      popover &&
       next &&
-      prev.kind === next.kind &&
-      prev.taskId === next.taskId &&
-      prev.subtaskId === next.subtaskId
-        ? null
-        : next
-    );
+      popover.kind === next.kind &&
+      popover.taskId === next.taskId &&
+      popover.subtaskId === next.subtaskId;
+    if (isSame) {
+      setPopover(null);
+      return;
+    }
+
+    if (triggerEl) {
+      const rect = triggerEl.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      const openUpward = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
+
+      const style: React.CSSProperties = {
+        position: 'fixed',
+        zIndex: 60,
+        ...(openUpward
+          ? { bottom: Math.max(12, window.innerHeight - rect.top + 6) }
+          : { top: Math.min(window.innerHeight - 12, rect.bottom + 6) }),
+        ...(align === 'left'
+          ? { left: Math.max(12, rect.left) }
+          : { right: Math.max(12, window.innerWidth - rect.right) }),
+      };
+      setPopoverStyle(style);
+    }
+
+    setPopover(next);
   };
 
   const applyPatch = (
@@ -323,14 +358,17 @@ export function TaskQueueList({
             <button
               type="button"
               title={`Status: ${meta.label} (klik untuk ubah)`}
-              onClick={() => openPopover({ kind: 'status', taskId, subtaskId })}
+              onClick={(e) => openPopover({ kind: 'status', taskId, subtaskId }, e.currentTarget, 'left', 300)}
               className="p-1 rounded-md hover:bg-[var(--bg-surface-secondary)] cursor-pointer flex items-center justify-center"
             >
               <StatusCircle status={status} />
             </button>
 
             {isStatusOpen && (
-              <div className="absolute left-0 top-full mt-1 z-40 w-[230px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2 space-y-1.5">
+              <div
+                style={popoverStyle}
+                className="w-[230px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2 space-y-1.5"
+              >
                 <div className="relative flex items-center">
                   <Search className="w-3.5 h-3.5 text-[var(--label-tertiary)] absolute left-2.5 pointer-events-none" />
                   <input
@@ -426,7 +464,7 @@ export function TaskQueueList({
           <button
             type="button"
             title="Ubah Assignee"
-            onClick={() => openPopover({ kind: 'assignee', taskId, subtaskId })}
+            onClick={(e) => openPopover({ kind: 'assignee', taskId, subtaskId }, e.currentTarget, 'right', 270)}
             className="px-1.5 py-1 rounded-lg hover:bg-[var(--bg-surface-secondary)] cursor-pointer flex items-center justify-center min-w-[36px]"
           >
             {assignees.length > 0 ? (
@@ -447,7 +485,10 @@ export function TaskQueueList({
           </button>
 
           {isAssigneeOpen && (
-            <div className="absolute right-0 top-full mt-1 z-40 w-[235px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2 space-y-1.5">
+            <div
+              style={popoverStyle}
+              className="w-[235px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2 space-y-1.5"
+            >
               <div className="relative flex items-center">
                 <Search className="w-3.5 h-3.5 text-[var(--label-tertiary)] absolute left-2.5 pointer-events-none" />
                 <input
@@ -506,7 +547,7 @@ export function TaskQueueList({
           <button
             type="button"
             title="Ubah Due Date"
-            onClick={() => openPopover({ kind: 'due', taskId, subtaskId })}
+            onClick={(e) => openPopover({ kind: 'due', taskId, subtaskId }, e.currentTarget, 'right', 200)}
             className="px-1.5 py-1 rounded-lg hover:bg-[var(--bg-surface-secondary)] cursor-pointer text-[12px] tabular-nums text-[var(--label-secondary)] flex items-center gap-1"
           >
             {dueDate ? (
@@ -517,7 +558,10 @@ export function TaskQueueList({
           </button>
 
           {isDueOpen && (
-            <div className="absolute right-0 top-full mt-1 z-40 w-[220px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2.5 space-y-2">
+            <div
+              style={popoverStyle}
+              className="w-[220px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2.5 space-y-2"
+            >
               <div className="text-[11px] font-semibold text-[var(--label-tertiary)]">Set Due Date</div>
               <input
                 type="date"
@@ -557,7 +601,7 @@ export function TaskQueueList({
           <button
             type="button"
             title="Ubah Priority"
-            onClick={() => openPopover({ kind: 'priority', taskId, subtaskId })}
+            onClick={(e) => openPopover({ kind: 'priority', taskId, subtaskId }, e.currentTarget, 'right', 175)}
             className="px-1 py-0.5 rounded-lg hover:bg-[var(--bg-surface-secondary)] cursor-pointer"
           >
             {priority ? (
@@ -568,7 +612,10 @@ export function TaskQueueList({
           </button>
 
           {isPriorityOpen && (
-            <div className="absolute right-0 top-full mt-1 z-40 w-[160px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-1.5 space-y-0.5">
+            <div
+              style={popoverStyle}
+              className="w-[160px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-1.5 space-y-0.5"
+            >
               {PRIORITY_OPTIONS.map((p) => {
                 const pm = getPriorityMeta(p);
                 const active = (priority || '').toLowerCase() === p;
@@ -631,7 +678,7 @@ export function TaskQueueList({
             <button
               type="button"
               title="Ubah Points"
-              onClick={() => openPopover({ kind: 'points', taskId, subtaskId }, points || 0)}
+              onClick={(e) => openPopover({ kind: 'points', taskId, subtaskId }, e.currentTarget, 'right', 60, points || 0)}
               className="px-1.5 py-1 rounded-lg hover:bg-[var(--bg-surface-secondary)] text-right text-[12px] text-[var(--label-secondary)] tabular-nums cursor-pointer"
             >
               {typeof points === 'number' && points > 0 ? `${points} pts` : '—'}
