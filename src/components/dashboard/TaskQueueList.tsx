@@ -6,15 +6,20 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  Copy,
   CornerDownRight,
   Flag,
+  Link2,
+  MoreHorizontal,
+  Pencil,
   Search,
+  Trash2,
   UserPlus,
 } from 'lucide-react';
 import { cn, formatShortDate } from '../../lib/utils';
 import { DEFAULT_TASK_STATUSES, UIUX_TASK_STATUSES, getPriorityMeta, getStatusMeta } from '../../lib/status';
 import type { UserResponse } from '../../types/api';
-import { Avatar, EmptyState, PriorityBadge } from '../ui/Primitives';
+import { Avatar, Button, EmptyState, PriorityBadge, SheetModal } from '../ui/Primitives';
 
 export interface TaskQueueSubtask {
   id: number;
@@ -49,6 +54,7 @@ type ActivePopover =
   | { kind: 'due'; taskId: number; subtaskId?: number }
   | { kind: 'priority'; taskId: number; subtaskId?: number }
   | { kind: 'points'; taskId: number; subtaskId?: number }
+  | { kind: 'actions'; taskId: number; subtaskId?: number }
   | null;
 
 const PRIORITY_OPTIONS = ['urgent', 'high', 'normal', 'low'] as const;
@@ -106,6 +112,9 @@ export function TaskQueueList({
   onSelectTask,
   onInlineUpdateTask,
   onInlineUpdateSubtask,
+  onDuplicateTask,
+  onDeleteTask,
+  onCopyLink,
   emptyTitle = 'Semua task bersih',
   emptyDescription = 'Tidak ada task aktif yang perlu tindakan saat ini.',
   showProject = true,
@@ -114,10 +123,11 @@ export function TaskQueueList({
   tasks: TaskQueueItem[];
   users?: UserResponse[];
   isUiUxRoom?: boolean;
-  onSelectTask: (taskId: number) => void;
+  onSelectTask: (taskId: number, subtaskId?: number) => void;
   onInlineUpdateTask?: (
     taskId: number,
     patch: {
+      title?: string;
       status?: string;
       priority?: string;
       due_date?: string | null;
@@ -129,6 +139,7 @@ export function TaskQueueList({
     taskId: number,
     subtaskId: number,
     patch: {
+      title?: string;
       status?: string;
       priority?: string;
       due_date?: string | null;
@@ -136,6 +147,9 @@ export function TaskQueueList({
       assigneeIds?: number[];
     }
   ) => Promise<void> | void;
+  onDuplicateTask?: (taskId: number, subtaskId?: number) => Promise<void> | void;
+  onDeleteTask?: (taskId: number, subtaskId?: number) => Promise<void> | void;
+  onCopyLink?: (taskId: number) => void;
   emptyTitle?: string;
   emptyDescription?: string;
   showProject?: boolean;
@@ -147,6 +161,10 @@ export function TaskQueueList({
   const [popoverStyle, setPopoverStyle] = useState<React.CSSProperties>({});
   const [searchTerm, setSearchTerm] = useState('');
   const [pointsDraft, setPointsDraft] = useState('');
+  const [renamingRow, setRenamingRow] = useState<{ taskId: number; subtaskId?: number } | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [deleteConfirm, setDeleteConfirm] = useState<{ taskId: number; subtaskId?: number; title: string; code?: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const roleStatuses = useMemo(
@@ -224,6 +242,7 @@ export function TaskQueueList({
     taskId: number,
     subtaskId: number | undefined,
     patch: {
+      title?: string;
       status?: string;
       priority?: string;
       due_date?: string | null;
@@ -292,6 +311,8 @@ export function TaskQueueList({
     const isDueOpen = popover?.kind === 'due' && popover.taskId === taskId && popover.subtaskId === subtaskId;
     const isPriorityOpen = popover?.kind === 'priority' && popover.taskId === taskId && popover.subtaskId === subtaskId;
     const isPointsOpen = popover?.kind === 'points' && popover.taskId === taskId && popover.subtaskId === subtaskId;
+    const isActionsOpen = popover?.kind === 'actions' && popover.taskId === taskId && popover.subtaskId === subtaskId;
+    const isRenaming = renamingRow?.taskId === taskId && renamingRow?.subtaskId === subtaskId;
 
     const filteredStatuses = roleStatuses.filter((s) =>
       getStatusMeta(s).label.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -310,7 +331,7 @@ export function TaskQueueList({
       <div
         key={rowKey}
         className={cn(
-          'group relative grid grid-cols-[minmax(0,1fr)_82px_84px_86px_58px] items-center gap-2 px-3 py-2 hover:bg-[var(--bg-hover)] transition-colors',
+          'group relative grid grid-cols-[minmax(0,1fr)_82px_84px_86px_58px_28px] items-center gap-2 px-3 py-2 hover:bg-[var(--bg-hover)] transition-colors',
           isSubtask && 'bg-[var(--bg-surface-secondary)]/30',
           checked && 'bg-[var(--bg-active)]/50'
         )}
@@ -415,21 +436,57 @@ export function TaskQueueList({
             )}
           </div>
 
-          {/* Clickable Task Code & Title → Opens Task Detail Popup */}
-          <button
-            type="button"
-            onClick={() => onSelectTask(taskId)}
-            className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-none"
-          >
-            {code && (
-              <span className="font-mono-code text-[11px] font-medium text-[var(--label-tertiary)] shrink-0">
-                {code}
+          {/* Clickable Task Code & Title (or borderless inline Rename input) */}
+          {isRenaming ? (
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              {code && (
+                <span className="font-mono-code text-[11px] font-medium text-[var(--label-tertiary)] shrink-0">
+                  {code}
+                </span>
+              )}
+              <input
+                type="text"
+                autoFocus
+                aria-label="Rename task title"
+                value={renameDraft}
+                onChange={(e) => setRenameDraft(e.target.value)}
+                onBlur={() => {
+                  const trimmed = renameDraft.trim();
+                  if (trimmed && trimmed !== title) {
+                    applyPatch(taskId, subtaskId, { title: trimmed });
+                  }
+                  setRenamingRow(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const trimmed = renameDraft.trim();
+                    if (trimmed && trimmed !== title) {
+                      applyPatch(taskId, subtaskId, { title: trimmed });
+                    }
+                    setRenamingRow(null);
+                  } else if (e.key === 'Escape') {
+                    setRenamingRow(null);
+                  }
+                }}
+                className="w-full bg-transparent text-[13px] font-medium text-[var(--label-primary)] focus:outline-none border-b border-[var(--sys-blue)] pb-0.5"
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onSelectTask(taskId, subtaskId)}
+              className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-none"
+            >
+              {code && (
+                <span className="font-mono-code text-[11px] font-medium text-[var(--label-tertiary)] shrink-0">
+                  {code}
+                </span>
+              )}
+              <span className="text-[13px] font-medium text-[var(--label-primary)] truncate hover:text-[var(--sys-blue)] transition-colors">
+                {title}
               </span>
-            )}
-            <span className="text-[13px] font-medium text-[var(--label-primary)] truncate hover:text-[var(--sys-blue)] transition-colors">
-              {title}
-            </span>
-          </button>
+            </button>
+          )}
 
           {/* Subtask count pill */}
           {!isSubtask && typeof subtaskCount === 'number' && subtaskCount > 0 && (
@@ -685,20 +742,98 @@ export function TaskQueueList({
             </button>
           )}
         </div>
+
+        {/* ── ROW ACTIONS COLUMN (⋯ appears on hover) ── */}
+        <div className="relative flex items-center justify-end">
+          <button
+            type="button"
+            aria-label={`Actions for ${title}`}
+            title="Actions"
+            onClick={(e) => openPopover({ kind: 'actions', taskId, subtaskId }, e.currentTarget, 'right', 190)}
+            className={cn(
+              'w-6 h-6 rounded-md flex items-center justify-center text-[var(--label-tertiary)] hover:text-[var(--label-primary)] hover:bg-[var(--bg-surface-secondary)] cursor-pointer transition-opacity',
+              isActionsOpen ? 'opacity-100 bg-[var(--bg-surface-secondary)] text-[var(--label-primary)]' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+            )}
+          >
+            <MoreHorizontal className="w-3.5 h-3.5" />
+          </button>
+
+          {isActionsOpen && (
+            <div
+              style={popoverStyle}
+              className="w-[190px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl overflow-hidden py-1"
+            >
+              {/* Top Header Bar: Copy link */}
+              <button
+                type="button"
+                onClick={() => {
+                  onCopyLink?.(taskId);
+                  setPopover(null);
+                }}
+                className="w-full px-3 py-2 text-left text-[12.5px] font-medium text-[var(--label-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-center gap-1.5 border-b border-[var(--separator)] cursor-pointer"
+              >
+                <Link2 className="w-3.5 h-3.5 text-[var(--label-secondary)]" />
+                <span>Copy link</span>
+              </button>
+
+              <div className="p-1 space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRenameDraft(title);
+                    setRenamingRow({ taskId, subtaskId });
+                    setPopover(null);
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] text-[var(--label-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5 text-[var(--label-secondary)]" />
+                  <span>Rename</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDuplicateTask?.(taskId, subtaskId);
+                    setPopover(null);
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] text-[var(--label-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5 text-[var(--label-secondary)]" />
+                  <span>Duplicate</span>
+                </button>
+
+                <div className="my-1 border-t border-[var(--separator)]" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteConfirm({ taskId, subtaskId, title, code });
+                    setPopover(null);
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] text-[var(--sys-red)] hover:bg-[var(--sys-red)]/10 flex items-center gap-2 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     );
   };
 
   return (
-    <div ref={rootRef} className={cn('overflow-y-auto', scrollHeightClass)}>
-      {/* Sticky ClickUp-style Column Header */}
-      <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_82px_84px_86px_58px] items-center gap-2 px-3 py-2 bg-[var(--bg-surface)]/95 backdrop-blur-xs border-b border-[var(--separator)] text-[11px] font-semibold text-[var(--label-tertiary)]">
-        <span className="pl-6">Name</span>
-        <span className="text-center">Assignee</span>
-        <span className="text-center">Due date</span>
-        <span className="text-right">Priority</span>
-        <span className="text-right">Points</span>
-      </div>
+    <>
+      <div ref={rootRef} className={cn('overflow-y-auto', scrollHeightClass)}>
+        {/* Sticky ClickUp-style Column Header */}
+        <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_82px_84px_86px_58px_28px] items-center gap-2 px-3 py-2 bg-[var(--bg-surface)]/95 backdrop-blur-xs border-b border-[var(--separator)] text-[11px] font-semibold text-[var(--label-tertiary)]">
+          <span className="pl-6">Name</span>
+          <span className="text-center">Assignee</span>
+          <span className="text-center">Due date</span>
+          <span className="text-right">Priority</span>
+          <span className="text-right">Points</span>
+          <span aria-hidden="true" />
+        </div>
 
       {/* ClickUp Rows + Expandable Subtasks */}
       <div className="divide-y divide-[var(--separator)]/60">
@@ -745,5 +880,51 @@ export function TaskQueueList({
         })}
       </div>
     </div>
+
+    {/* Confirm Delete Task Popup (Reuses SheetModal with bounce open/close) */}
+    <SheetModal
+      open={Boolean(deleteConfirm)}
+      onClose={() => {
+        if (!deleting) setDeleteConfirm(null);
+      }}
+      title="Delete Task"
+      subtitle={deleteConfirm?.code ? `${deleteConfirm.code} · Tindakan ini tidak dapat dibatalkan.` : 'Tindakan ini tidak dapat dibatalkan.'}
+      maxWidth="max-w-md"
+    >
+      <div className="space-y-4">
+        <p className="text-[13.5px] text-[var(--label-secondary)] leading-relaxed">
+          Apakah kamu yakin ingin menghapus task{' '}
+          <strong className="text-[var(--label-primary)]">{deleteConfirm?.title}</strong>?
+        </p>
+        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[var(--separator)]">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={deleting}
+            onClick={() => setDeleteConfirm(null)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            loading={deleting}
+            onClick={async () => {
+              if (!deleteConfirm) return;
+              setDeleting(true);
+              try {
+                await onDeleteTask?.(deleteConfirm.taskId, deleteConfirm.subtaskId);
+                setDeleteConfirm(null);
+              } finally {
+                setDeleting(false);
+              }
+            }}
+          >
+            Delete
+          </Button>
+        </div>
+      </div>
+    </SheetModal>
+  </>
   );
 }

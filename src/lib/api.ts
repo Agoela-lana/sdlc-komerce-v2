@@ -588,6 +588,7 @@ export const taskApi = {
     subtaskId: number,
     payload: {
       title?: string;
+      description?: string;
       status?: string;
       priority?: string;
       due_date?: string | null;
@@ -602,6 +603,14 @@ export const taskApi = {
       return sub;
     }
     return request(`/tasks/${taskId}/subtasks/${subtaskId}`, { method: 'PUT', body: JSON.stringify(payload) });
+  },
+  deleteSubtask: async (taskId: number, subtaskId: number) => {
+    if (isDemoMode()) {
+      const t = demoStore.tasks.find((x) => x.id === taskId);
+      if (t) t.subtasks = (t.subtasks || []).filter((s) => s.id !== subtaskId);
+      return null;
+    }
+    return request(`/tasks/${taskId}/subtasks/${subtaskId}`, { method: 'DELETE' });
   },
   listActivities: async (taskId: number): Promise<TaskActivityResponse[]> => {
     if (isDemoMode()) return demoStore.activities[taskId] || [];
@@ -633,6 +642,37 @@ export const taskApi = {
     }
     return request<{ items: TestCaseResponse[]; total: number }>(`/tasks/${taskId}/test-cases?limit=100`);
   },
+  createTestCase: async (
+    taskId: number,
+    payload: { title: string; behavior?: string; type?: string; priority?: string }
+  ): Promise<TestCaseResponse> => {
+    if (isDemoMode()) {
+      const created: TestCaseResponse = {
+        id: Date.now(),
+        task_id: taskId,
+        title: payload.title,
+        preconditions: '',
+        type: payload.type || 'functional',
+        priority: payload.priority || 'normal',
+        estimate: '',
+        steps_content: '',
+        description: '',
+        expected_result: '',
+        behavior: payload.behavior || 'positive',
+        created_by: 1,
+        created_by_name: 'Alya Pratama',
+        latest_results: {},
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      demoStore.taskTCs[taskId] = [created, ...(demoStore.taskTCs[taskId] || [])];
+      return created;
+    }
+    return request<TestCaseResponse>(`/tasks/${taskId}/test-cases`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
   addTestResult: async (tcId: number, payload: { environment: string; status: string; comment?: string }) => {
     if (isDemoMode()) {
       Object.values(demoStore.taskTCs).forEach((list) => {
@@ -646,6 +686,37 @@ export const taskApi = {
   listBugs: async (taskId: number): Promise<BugResponse[]> => {
     if (isDemoMode()) return demoStore.taskBugs[taskId] || [];
     return request<BugResponse[]>(`/bugs/task/${taskId}`);
+  },
+  createBug: async (payload: {
+    task_id: number;
+    title: string;
+    severity?: string;
+    description?: string;
+  }): Promise<BugResponse> => {
+    if (isDemoMode()) {
+      const created: BugResponse = {
+        id: Date.now(),
+        task_id: payload.task_id,
+        subtasks: [],
+        title: payload.title,
+        description: payload.description || '',
+        category: 'functional',
+        severity: payload.severity || 'normal',
+        environment: 'development',
+        status: 'open',
+        reported_by: 1,
+        reported_by_name: 'Alya Pratama',
+        documentation_links: [],
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      demoStore.taskBugs[payload.task_id] = [created, ...(demoStore.taskBugs[payload.task_id] || [])];
+      return created;
+    }
+    return request<BugResponse>('/bugs', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
   updateBug: async (bugId: number, payload: { status?: string }) => {
     if (isDemoMode()) {
@@ -662,6 +733,10 @@ export const taskApi = {
   listTags: async (): Promise<TagResponse[]> => {
     if (isDemoMode()) return DEMO_TAGS;
     return request<TagResponse[]>('/tags');
+  },
+  linkPreview: async (url: string): Promise<{ url: string; title: string }> => {
+    if (isDemoMode()) return { url, title: '' };
+    return request<{ url: string; title: string }>(`/link-preview${buildQuery({ url })}`);
   },
 };
 

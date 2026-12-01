@@ -49,7 +49,10 @@ import { TaskInspectorDrawer } from '../tasks/TaskInspectorDrawer';
 const POV_STORAGE_KEY = 'kpi_dashboard_pov_v1';
 
 export interface WorkspaceOutletContext {
-  openTaskInspector: (taskId: number) => void;
+  openTaskInspector: (
+    taskId: number,
+    options?: { subtaskId?: number; orderedTaskIds?: number[] }
+  ) => void;
   openCreateTask: (productId?: number, status?: string) => void;
   refreshTrigger: number;
   dashboardPov: DashboardPovId;
@@ -86,10 +89,22 @@ export function AppShell() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [spacesOpen, setSpacesOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileDrawerClosing, setMobileDrawerClosing] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+
+  const closeMobileDrawer = () => {
+    if (mobileDrawerClosing) return;
+    setMobileDrawerClosing(true);
+    window.setTimeout(() => {
+      setMobileMenuOpen(false);
+      setMobileDrawerClosing(false);
+    }, 230);
+  };
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
   const [createTaskDefaults, setCreateTaskDefaults] = useState<{ productId?: number; status?: string }>({});
   const [inspectorTaskId, setInspectorTaskId] = useState<number | null>(null);
+  const [inspectorSubtaskId, setInspectorSubtaskId] = useState<number | null>(null);
+  const [inspectorTaskList, setInspectorTaskList] = useState<number[]>([]);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [dashboardPov, setDashboardPovState] = useState<DashboardPovId>(() => {
     const saved = localStorage.getItem(POV_STORAGE_KEY) as DashboardPovId | null;
@@ -399,12 +414,22 @@ export function AppShell() {
       {/* Mobile Drawer Sidebar */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden bg-black/35 backdrop-blur-xs"
+          className={cn(
+            'fixed inset-0 z-50 lg:hidden bg-black/35 backdrop-blur-xs',
+            mobileDrawerClosing ? 'animate-backdrop-fade-out pointer-events-none' : 'animate-backdrop-fade'
+          )}
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setMobileMenuOpen(false);
+            if (e.target === e.currentTarget) closeMobileDrawer();
           }}
         >
-          <aside className="w-[268px] h-full bg-[var(--bg-surface)] shadow-2xl">{sidebarContent}</aside>
+          <aside
+            className={cn(
+              'w-[268px] h-full bg-[var(--bg-surface)] shadow-2xl',
+              mobileDrawerClosing ? 'animate-drawer-slide-left-out' : 'animate-drawer-slide-left'
+            )}
+          >
+            {sidebarContent}
+          </aside>
         </div>
       )}
 
@@ -483,7 +508,11 @@ export function AppShell() {
         <main className="flex-1 p-4 lg:p-6 max-w-[1520px] w-full mx-auto">
           <Outlet
             context={{
-              openTaskInspector: (id: number) => setInspectorTaskId(id),
+              openTaskInspector: (id: number, options?: { subtaskId?: number; orderedTaskIds?: number[] }) => {
+                setInspectorTaskId(id);
+                setInspectorSubtaskId(options?.subtaskId ?? null);
+                setInspectorTaskList(options?.orderedTaskIds ?? []);
+              },
               openCreateTask,
               refreshTrigger,
               dashboardPov,
@@ -497,19 +526,33 @@ export function AppShell() {
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        onSelectTask={(id) => setInspectorTaskId(id)}
+        onSelectTask={(id) => {
+          setInspectorTaskId(id);
+          setInspectorSubtaskId(null);
+          setInspectorTaskList([]);
+        }}
       />
       <CreateTaskModal
         open={createTaskOpen}
         onClose={() => setCreateTaskOpen(false)}
         defaultProductId={createTaskDefaults.productId}
         defaultStatus={createTaskDefaults.status}
+        isUiUxRoom={getPovMeta(dashboardPov).isUiUxRoom}
         onCreated={() => setRefreshTrigger((n) => n + 1)}
       />
       <TaskInspectorDrawer
         taskId={inspectorTaskId}
+        initialSubtaskId={inspectorSubtaskId}
+        orderedTaskIds={inspectorTaskList}
+        onNavigateTask={(nextId) => {
+          setInspectorTaskId(nextId);
+          setInspectorSubtaskId(null);
+        }}
         isUiUxRoom={getPovMeta(dashboardPov).isUiUxRoom}
-        onClose={() => setInspectorTaskId(null)}
+        onClose={() => {
+          setInspectorTaskId(null);
+          setInspectorSubtaskId(null);
+        }}
         onUpdated={() => setRefreshTrigger((n) => n + 1)}
       />
     </div>

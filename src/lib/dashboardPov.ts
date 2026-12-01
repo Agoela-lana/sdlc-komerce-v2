@@ -173,10 +173,15 @@ const DEV_STATUS_PRIORITY: Record<string, number> = {
 const UIUX_STATUS_PRIORITY: Record<string, number> = {
   revisi: 0,
   'design proses': 1,
+  'design process': 1,
   'design request': 2,
+  'request design': 2,
   'review pm/apm': 3,
+  'review apm/pm': 3,
   backlog: 4,
   'complete task': 5,
+  'complete design': 5,
+  'complete new': 5,
 };
 
 export function getTaskSortRank(status: string, isUiUxRoom: boolean): number {

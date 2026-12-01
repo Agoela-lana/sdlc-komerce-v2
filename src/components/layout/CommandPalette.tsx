@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { taskApi } from '../../lib/api';
 import type { TaskJumpItem } from '../../types/api';
+import { cn } from '../../lib/utils';
 import { StatusPill } from '../ui/Primitives';
 
 const QUICK_ROUTES = [
@@ -81,7 +82,26 @@ export function CommandPalette({
     };
   }, [open, query]);
 
-  if (!open) return null;
+  const [rendered, setRendered] = useState(open);
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      setClosing(false);
+      return;
+    }
+    if (rendered) {
+      setClosing(true);
+      const t = window.setTimeout(() => {
+        setRendered(false);
+        setClosing(false);
+      }, 210);
+      return () => window.clearTimeout(t);
+    }
+  }, [open, rendered]);
+
+  if (!rendered) return null;
 
   const filteredRoutes = QUICK_ROUTES.filter((r) =>
     r.label.toLowerCase().includes(query.toLowerCase())
@@ -89,12 +109,20 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-start justify-center pt-[12vh] px-4 bg-black/35 backdrop-blur-xs"
+      className={cn(
+        'fixed inset-0 z-[80] flex items-start justify-center pt-[12vh] px-4 bg-black/35 backdrop-blur-xs',
+        closing ? 'animate-backdrop-fade-out pointer-events-none' : 'animate-backdrop-fade'
+      )}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-panel w-full max-w-xl rounded-[20px] overflow-hidden">
+      <div
+        className={cn(
+          'glass-panel w-full max-w-xl rounded-[20px] overflow-hidden',
+          closing ? 'animate-popup-bounce-out' : 'animate-popup-bounce'
+        )}
+      >
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--separator)]">
           <Search className="w-4.5 h-4.5 text-[var(--sys-blue)] shrink-0" />
           <input

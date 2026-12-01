@@ -176,6 +176,121 @@ body {
   background: var(--label-tertiary);
 }
 
+/* Popup & Drawer Spring Animations */
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes popupBounceIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(10px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.018) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes drawerSlideLeftBounce {
+  0% {
+    transform: translateX(-100%);
+  }
+  70% {
+    transform: translateX(8px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawerSlideRightBounce {
+  0% {
+    transform: translateX(100%);
+  }
+  70% {
+    transform: translateX(-8px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes backdropFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes popupBounceOut {
+  0% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.018) translateY(-2px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9) translateY(10px);
+  }
+}
+
+@keyframes drawerSlideLeftBounceOut {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(8px);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+
+.animate-backdrop-fade {
+  animation: backdropFadeIn 160ms ease-out both;
+}
+
+.animate-backdrop-fade-out {
+  animation: backdropFadeOut 200ms ease-in both;
+}
+
+.animate-popup-bounce {
+  animation: popupBounceIn 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  transform-origin: center center;
+}
+
+.animate-popup-bounce-out {
+  animation: popupBounceOut 220ms cubic-bezier(0.36, 0, 0.66, -0.56) both;
+  transform-origin: center center;
+}
+
+.animate-drawer-slide-left {
+  animation: drawerSlideLeftBounce 280ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+
+.animate-drawer-slide-left-out {
+  animation: drawerSlideLeftBounceOut 240ms cubic-bezier(0.5, -0.2, 0.7, 0.3) both;
+}
+
+.animate-drawer-slide-right {
+  animation: drawerSlideRightBounce 280ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+
 /* Respect Apple Accessibility: Reduce Motion */
 @media (prefers-reduced-motion: reduce) {
   *,

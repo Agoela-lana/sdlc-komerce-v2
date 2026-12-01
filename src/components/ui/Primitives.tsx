@@ -513,6 +513,25 @@ export function SheetModal({
   children: React.ReactNode;
   maxWidth?: string;
 }) {
+  const [rendered, setRendered] = useState(open);
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      setClosing(false);
+      return;
+    }
+    if (rendered) {
+      setClosing(true);
+      const t = window.setTimeout(() => {
+        setRendered(false);
+        setClosing(false);
+      }, 210);
+      return () => window.clearTimeout(t);
+    }
+  }, [open, rendered]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -522,11 +541,14 @@ export function SheetModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-xs"
+      className={cn(
+        'fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-xs',
+        closing ? 'animate-backdrop-fade-out pointer-events-none' : 'animate-backdrop-fade'
+      )}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -536,6 +558,7 @@ export function SheetModal({
         aria-modal="true"
         className={cn(
           'w-full rounded-[20px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]',
+          closing ? 'animate-popup-bounce-out' : 'animate-popup-bounce',
           maxWidth
         )}
       >

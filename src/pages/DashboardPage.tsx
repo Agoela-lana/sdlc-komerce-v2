@@ -23,15 +23,6 @@ import {
   Zap,
 } from 'lucide-react';
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import {
   deploymentApi,
   incidentApi,
   kpiApi,
@@ -57,14 +48,12 @@ import type {
 } from '../types/api';
 import type { WorkspaceOutletContext } from '../components/layout/AppShell';
 import {
-  Avatar,
   Button,
   GaugeRing,
   ProgressBar,
   SegmentedControl,
   SelectField,
   Skeleton,
-  StatusPill,
 } from '../components/ui/Primitives';
 import { MetricCard, type MetricCardProps } from '../components/ui/MetricCard';
 import { SectionCard } from '../components/ui/SectionCard';
@@ -455,43 +444,6 @@ export function DashboardPage() {
     }));
   }, [products, tasks, user, dashboard]);
 
-  // ── Daily Log Pulse (Lead View, Unsubmitted First) ─────────────────────────
-  const dailyLogPulse = useMemo(() => {
-    const feed = dashboard?.daily_log_feed || [];
-    const divisionFeed = feed.filter((d) => matchesLeadDivision(d.role, pov));
-    const list = divisionFeed.length > 0 ? divisionFeed : feed;
-    return [...list].sort((a, b) => Number(a.has_submitted) - Number(b.has_submitted));
-  }, [dashboard, pov]);
-
-  // ── Tech Lead Throughput Comparison: FE vs BE vs Mobile (Zero-Baseline) ────
-  const techThroughputData = useMemo(() => {
-    const buckets: Record<'Frontend' | 'Backend' | 'Mobile', { completed: number; active: number }> = {
-      Frontend: { completed: 0, active: 0 },
-      Backend: { completed: 0, active: 0 },
-      Mobile: { completed: 0, active: 0 },
-    };
-
-    (dashboard?.engineers || []).forEach((e) => {
-      const r = e.role.toLowerCase();
-      if (r.includes('front')) {
-        buckets.Frontend.completed += e.completed_points;
-        buckets.Frontend.active += e.active_points;
-      } else if (r.includes('back')) {
-        buckets.Backend.completed += e.completed_points;
-        buckets.Backend.active += e.active_points;
-      } else if (r.includes('mobile')) {
-        buckets.Mobile.completed += e.completed_points;
-        buckets.Mobile.active += e.active_points;
-      }
-    });
-
-    return [
-      { division: 'FE', Completed: buckets.Frontend.completed, Active: buckets.Frontend.active },
-      { division: 'BE', Completed: buckets.Backend.completed, Active: buckets.Backend.active },
-      { division: 'Mobile', Completed: buckets.Mobile.completed, Active: buckets.Mobile.active },
-    ];
-  }, [dashboard]);
-
   // ── Row 1: 4 Adaptive Spotlight Cards ──────────────────────────────────────
   const toggleStatusCard = (statusKey: string) => {
     setSelectedStatusFilter((prev) => (prev === statusKey ? 'all' : statusKey));
@@ -507,7 +459,7 @@ export function DashboardPage() {
       case 'lead_uiux':
         return [
           {
-            label: 'Design Request Masuk',
+            label: 'Request Design Masuk',
             value: countByStatus(povTasks, 'design request'),
             icon: <Palette className="w-4 h-4" />,
             tone: 'indigo',
@@ -516,7 +468,7 @@ export function DashboardPage() {
             onClick: () => toggleStatusCard('design request'),
           },
           {
-            label: 'Design Proses',
+            label: 'Design Process',
             value: countByStatus(povTasks, 'design proses'),
             icon: <Sparkles className="w-4 h-4" />,
             tone: 'blue',
@@ -525,7 +477,7 @@ export function DashboardPage() {
             onClick: () => toggleStatusCard('design proses'),
           },
           {
-            label: 'Menunggu Review PM/APM',
+            label: 'Review APM/PM',
             value: countByStatus(povTasks, 'review pm/apm'),
             icon: <Eye className="w-4 h-4" />,
             tone: 'orange',
@@ -732,7 +684,7 @@ export function DashboardPage() {
       case 'staff_uiux':
         return [
           {
-            label: 'Design Request',
+            label: 'Request Design',
             value: countByStatus(povTasks, 'design request'),
             icon: <Palette className="w-4 h-4" />,
             tone: 'indigo',
@@ -741,7 +693,7 @@ export function DashboardPage() {
             onClick: () => toggleStatusCard('design request'),
           },
           {
-            label: 'Design Proses',
+            label: 'Design Process',
             value: countByStatus(povTasks, 'design proses'),
             icon: <Sparkles className="w-4 h-4" />,
             tone: 'blue',
@@ -750,11 +702,11 @@ export function DashboardPage() {
             onClick: () => toggleStatusCard('design proses'),
           },
           {
-            label: 'Review PM/APM',
+            label: 'Review APM/PM',
             value: countByStatus(povTasks, 'review pm/apm'),
             icon: <Eye className="w-4 h-4" />,
             tone: 'orange',
-            subtext: 'Menunggu feedback PM/APM',
+            subtext: 'Menunggu feedback APM/PM',
             active: selectedStatusFilter === 'review pm/apm',
             onClick: () => toggleStatusCard('review pm/apm'),
           },
@@ -836,13 +788,13 @@ export function DashboardPage() {
   const pipelineStages = useMemo<PipelineStage[]>(() => {
     if (pov === 'lead_uiux' || pov === 'staff_uiux') {
       return [
-        { key: 'design request', label: 'Design Request', count: countByStatus(povTasks, 'design request'), statusKey: 'design request' },
-        { key: 'design proses', label: 'Design Proses', count: countByStatus(povTasks, 'design proses'), statusKey: 'design proses' },
-        { key: 'review pm/apm', label: 'Review PM/APM', count: countByStatus(povTasks, 'review pm/apm'), statusKey: 'review pm/apm' },
+        { key: 'design request', label: 'Request Design', count: countByStatus(povTasks, 'design request'), statusKey: 'design request' },
+        { key: 'design proses', label: 'Design Process', count: countByStatus(povTasks, 'design proses'), statusKey: 'design proses' },
+        { key: 'review pm/apm', label: 'Review APM/PM', count: countByStatus(povTasks, 'review pm/apm'), statusKey: 'review pm/apm' },
         { key: 'revisi', label: 'Revisi', count: countByStatus(povTasks, 'revisi'), statusKey: 'revisi', highlight: true },
         {
           key: 'complete task',
-          label: 'Complete Task',
+          label: 'Complete Design',
           count: scopedTasks.filter((t) => t.status.toLowerCase() === 'complete task').length,
           statusKey: 'complete task',
         },
@@ -882,6 +834,7 @@ export function DashboardPage() {
   const handleInlineUpdateTask = async (
     taskId: number,
     patch: {
+      title?: string;
       status?: string;
       priority?: string;
       due_date?: string | null;
@@ -891,6 +844,7 @@ export function DashboardPage() {
   ) => {
     try {
       const apiPatch: Partial<TaskResponse> = {};
+      if (patch.title !== undefined) apiPatch.title = patch.title;
       if (patch.priority !== undefined) apiPatch.priority = patch.priority;
       if (patch.due_date !== undefined) apiPatch.due_date = patch.due_date;
       if (patch.total_points !== undefined) apiPatch.total_points = patch.total_points;
@@ -936,6 +890,7 @@ export function DashboardPage() {
     taskId: number,
     subtaskId: number,
     patch: {
+      title?: string;
       status?: string;
       priority?: string;
       due_date?: string | null;
@@ -959,6 +914,7 @@ export function DashboardPage() {
           : undefined;
 
       await taskApi.updateSubtask(taskId, subtaskId, {
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
         ...(patch.status !== undefined ? { status: patch.status } : {}),
         ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
         ...(patch.due_date !== undefined ? { due_date: patch.due_date } : {}),
@@ -975,6 +931,7 @@ export function DashboardPage() {
                   s.id === subtaskId
                     ? {
                         ...s,
+                        ...(patch.title !== undefined ? { title: patch.title } : {}),
                         ...(patch.status !== undefined ? { status: patch.status } : {}),
                         ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
                         ...(patch.due_date !== undefined ? { due_date: patch.due_date } : {}),
@@ -991,6 +948,80 @@ export function DashboardPage() {
     } catch (err) {
       toast('Update failed', 'error', err instanceof Error ? err.message : '');
     }
+  };
+
+  const handleDuplicateTask = async (taskId: number, subtaskId?: number) => {
+    const source = tasks.find((t) => t.id === taskId);
+    if (!source) return;
+    try {
+      if (subtaskId) {
+        const sub = source.subtasks?.find((s) => s.id === subtaskId);
+        if (!sub) return;
+        const createdSub = await taskApi.createSubtask(taskId, {
+          title: `${sub.title} (Copy)`,
+          status: sub.status,
+          priority: sub.priority || undefined,
+        });
+        setTasks((prev) =>
+          prev.map((t) => {
+            if (t.id !== taskId) return t;
+            const list = [...(t.subtasks || [])];
+            const idx = list.findIndex((s) => s.id === subtaskId);
+            if (createdSub) list.splice(idx >= 0 ? idx + 1 : list.length, 0, createdSub as NonNullable<TaskResponse['subtasks']>[number]);
+            return { ...t, subtasks: list };
+          })
+        );
+        toast('Subtask duplicated', 'success');
+        return;
+      }
+
+      const created = await taskApi.create({
+        product_id: source.product_id,
+        title: `${source.title} (Copy)`,
+        description: source.description,
+        status: source.status,
+        priority: source.priority || undefined,
+        due_date: source.due_date || undefined,
+        assignees: source.assignees?.map((a) => ({ user_id: a.user_id, points: a.points })),
+      });
+      setTasks((prev) => {
+        const idx = prev.findIndex((t) => t.id === taskId);
+        const next = [...prev];
+        next.splice(idx >= 0 ? idx + 1 : 0, 0, created);
+        return next;
+      });
+      toast('Task duplicated', 'success', `${created.task_code} created`);
+    } catch (err) {
+      toast('Duplicate failed', 'error', err instanceof Error ? err.message : '');
+    }
+  };
+
+  const handleDeleteTask = async (taskId: number, subtaskId?: number) => {
+    try {
+      if (subtaskId) {
+        await taskApi.deleteSubtask(taskId, subtaskId);
+        setTasks((prev) =>
+          prev.map((t) =>
+            t.id === taskId
+              ? { ...t, subtasks: (t.subtasks || []).filter((s) => s.id !== subtaskId) }
+              : t
+          )
+        );
+        toast('Subtask deleted', 'success');
+        return;
+      }
+      await taskApi.delete(taskId);
+      setTasks((prev) => prev.filter((t) => t.id !== taskId));
+      toast('Task deleted', 'success');
+    } catch (err) {
+      toast('Delete failed', 'error', err instanceof Error ? err.message : '');
+    }
+  };
+
+  const handleCopyTaskLink = (taskId: number) => {
+    const url = `${window.location.origin}/tasks?task_id=${taskId}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    toast('Link copied', 'success', url);
   };
 
   // ── Loading & Error States ─────────────────────────────────────────────────
@@ -1027,10 +1058,6 @@ export function DashboardPage() {
   }
 
   const displayName = dashboard?.user_name || user?.name || 'Team Member';
-  const dailyPct =
-    dashboard && dashboard.daily_log_total > 0
-      ? Math.round((dashboard.daily_log_submitted / dashboard.daily_log_total) * 100)
-      : 0;
 
   const quarterTabOptions = [1, 2, 3, 4].map((q) => ({
     value: String(q),
@@ -1169,7 +1196,7 @@ export function DashboardPage() {
             }
             subtitle={
               povMeta.isUiUxRoom
-                ? 'Urutan prioritas: Revisi → Design Proses → Design Request → Review PM/APM · Klik untuk inspeksi'
+                ? 'Urutan prioritas: Revisi → Design Process → Request Design → Review APM/PM · Klik untuk inspeksi'
                 : 'Urutan prioritas: Revisi → In Progress / Testing → Ready to Sprint · Klik untuk inspeksi'
             }
             headerRight={
@@ -1186,9 +1213,17 @@ export function DashboardPage() {
               tasks={filteredQueueTasks}
               users={users}
               isUiUxRoom={povMeta.isUiUxRoom}
-              onSelectTask={openTaskInspector}
+              onSelectTask={(tid, sid) =>
+                openTaskInspector(tid, {
+                  subtaskId: sid,
+                  orderedTaskIds: filteredQueueTasks.map((t) => t.id),
+                })
+              }
               onInlineUpdateTask={handleInlineUpdateTask}
               onInlineUpdateSubtask={handleInlineUpdateSubtask}
+              onDuplicateTask={handleDuplicateTask}
+              onDeleteTask={handleDeleteTask}
+              onCopyLink={handleCopyTaskLink}
               showProject={!povMeta.hideProjectFilter}
               emptyTitle="Tidak ada task pada filter ini"
               emptyDescription={
@@ -1226,7 +1261,7 @@ export function DashboardPage() {
               title={`My KPI Q${selectedQuarter} (Pribadi)`}
               subtitle={
                 pov === 'staff_uiux'
-                  ? 'Progres poin dari task selesai (Complete Task)'
+                  ? 'Progres poin dari task selesai (Complete Design)'
                   : '75% Avg Sprint Score + 25% Capaian Target Point'
               }
               footer={
@@ -1300,206 +1335,8 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* ── ROW 3: ROLE-SPECIFIC OPERATIONAL STRIP ── */}
-      {povMeta.category === 'lead' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Left 8 cols: Domain Queue / Pipeline */}
-          <div className="lg:col-span-8 space-y-5">
-            {pov === 'lead_pm' ? (
-              <SectionCard
-                title="Active Sprints & Delivery Overview"
-                subtitle="Ringkasan progres sprint berjalan lintas project"
-                headerRight={
-                  <Link
-                    to="/sprints"
-                    className="text-[12.5px] font-medium text-[var(--sys-blue)] hover:underline inline-flex items-center gap-1"
-                  >
-                    Semua Sprint <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                }
-              >
-                {(dashboard?.active_sprints || []).length === 0 ? (
-                  <p className="text-[13px] text-[var(--label-secondary)] py-4 text-center">
-                    Belum ada sprint aktif saat ini.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {(dashboard?.active_sprints || []).map((sp) => (
-                      <div
-                        key={`${sp.type}-${sp.id}`}
-                        className="p-3.5 rounded-xl bg-[var(--bg-surface-secondary)]/55 border border-[var(--separator)]"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[13px] font-semibold text-[var(--label-primary)] truncate">
-                            {sp.title}
-                          </span>
-                          <span className="font-mono-code text-[13px] font-semibold text-[var(--sys-blue)] tabular-nums">
-                            {Math.round(sp.progress)}%
-                          </span>
-                        </div>
-                        <div className="text-[11.5px] text-[var(--label-tertiary)] mt-0.5 tabular-nums">
-                          {sp.product_name} · {sp.completed_tasks}/{sp.total_tasks} tasks live
-                        </div>
-                        <ProgressBar
-                          className="mt-2"
-                          value={sp.progress}
-                          color={sp.progress >= 80 ? 'var(--sys-green)' : 'var(--sys-blue)'}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </SectionCard>
-            ) : (
-              <SectionCard
-                title={
-                  pov === 'lead_uiux'
-                    ? 'UI/UX Single-Room Pipeline'
-                    : pov === 'lead_tech'
-                      ? 'Deployment Pipeline & Throughput (FE vs BE vs Mobile)'
-                      : pov === 'lead_qa'
-                        ? 'QA Testing Queue Lintas Project'
-                        : `${pov === 'lead_fe' ? 'FE' : 'BE'} Sprint Status Breakdown`
-                }
-                subtitle={
-                  pov === 'lead_tech'
-                    ? 'Status rilis aktif serta perbandingan poin selesai vs aktif antar divisi engineering'
-                    : 'Klik stage untuk memfilter daftar Active Tasks di atas'
-                }
-              >
-                <PipelineStrip
-                  stages={pipelineStages}
-                  activeKey={selectedStatusFilter !== 'all' ? selectedStatusFilter : null}
-                  onSelect={
-                    pov === 'lead_tech'
-                      ? undefined
-                      : (key) => toggleStatusCard(key)
-                  }
-                />
-
-                {/* Tech Lead Extra: Zero-Baseline FE vs BE vs Mobile Throughput Chart + Active Incidents */}
-                {pov === 'lead_tech' && (
-                  <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-xl bg-[var(--bg-surface-secondary)]/45 border border-[var(--separator)]">
-                      <p className="text-[12.5px] font-semibold text-[var(--label-primary)] mb-3">
-                        Throughput Q{selectedQuarter}: FE vs BE vs Mobile (Pts)
-                      </p>
-                      <div className="h-[180px] w-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <BarChart data={techThroughputData} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="var(--separator)" vertical={false} />
-                            <XAxis dataKey="division" tick={{ fontSize: 12, fill: 'var(--label-secondary)' }} axisLine={false} tickLine={false} />
-                            <YAxis domain={[0, 'auto']} tick={{ fontSize: 11, fill: 'var(--label-tertiary)' }} axisLine={false} tickLine={false} />
-                            <Tooltip
-                              cursor={{ fill: 'var(--bg-hover)' }}
-                              contentStyle={{
-                                backgroundColor: 'var(--bg-surface)',
-                                borderColor: 'var(--separator)',
-                                borderRadius: '10px',
-                                fontSize: '12px',
-                              }}
-                            />
-                            <Bar dataKey="Completed" name="Completed Pts" fill="var(--sys-green)" radius={[5, 5, 0, 0]} maxBarSize={28} />
-                            <Bar dataKey="Active" name="Active Pts" fill="var(--sys-blue)" radius={[5, 5, 0, 0]} maxBarSize={28} />
-                          </BarChart>
-                        </ResponsiveContainer>
-                      </div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-[var(--bg-surface-secondary)]/45 border border-[var(--separator)] flex flex-col">
-                      <div className="flex items-center justify-between mb-2.5">
-                        <p className="text-[12.5px] font-semibold text-[var(--label-primary)]">
-                          Incidents (INVESTIGATING)
-                        </p>
-                        <Link to="/incidents" className="text-[11.5px] font-medium text-[var(--sys-blue)] hover:underline">
-                          Semua
-                        </Link>
-                      </div>
-                      {incidents.filter((i) => i.status?.toLowerCase() === 'investigating').length === 0 ? (
-                        <div className="flex-1 flex flex-col items-center justify-center py-6 text-center">
-                          <CheckCircle2 className="w-5 h-5 text-[var(--sys-green)] mb-1" />
-                          <p className="text-[12.5px] text-[var(--label-secondary)]">Tidak ada incident aktif.</p>
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          {incidents
-                            .filter((i) => i.status?.toLowerCase() === 'investigating')
-                            .slice(0, 4)
-                            .map((inc) => (
-                              <div
-                                key={inc.id}
-                                className="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--sys-red)]/25 flex items-center justify-between gap-2"
-                              >
-                                <div className="min-w-0">
-                                  <span className="font-mono-code text-[11px] font-semibold text-[var(--sys-red)]">
-                                    {inc.code}
-                                  </span>
-                                  <p className="text-[12.5px] font-medium text-[var(--label-primary)] truncate">
-                                    {inc.title}
-                                  </p>
-                                </div>
-                                <StatusPill status={inc.status} size="xs" />
-                              </div>
-                            ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </SectionCard>
-            )}
-          </div>
-
-          {/* Right 4 cols: Daily Log Pulse */}
-          <div className="lg:col-span-4">
-            <SectionCard
-              title="Daily Log Pulse"
-              subtitle={`${dashboard?.daily_log_submitted || 0}/${dashboard?.daily_log_total || 0} terkirim hari ini (${dailyPct}%)`}
-              headerRight={
-                <Link to="/daily-log" className="text-[12px] font-medium text-[var(--sys-blue)] hover:underline">
-                  Feed
-                </Link>
-              }
-            >
-              <ProgressBar
-                className="mb-4"
-                value={dailyPct}
-                color={dailyPct >= 90 ? 'var(--sys-green)' : 'var(--sys-orange)'}
-              />
-              {dailyLogPulse.length === 0 ? (
-                <p className="text-[12.5px] text-[var(--label-secondary)] text-center py-4">
-                  Belum ada data Daily Log hari ini.
-                </p>
-              ) : (
-                <div className="space-y-2.5 max-h-[240px] overflow-y-auto pr-1">
-                  {dailyLogPulse.map((d) => (
-                    <div key={d.user_id} className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Avatar name={d.user_name} src={d.profile_picture} size="xs" />
-                        <div className="min-w-0">
-                          <div className="text-[13px] font-medium text-[var(--label-primary)] truncate">
-                            {d.user_name}
-                          </div>
-                          <div className="text-[11px] text-[var(--label-tertiary)] truncate">{d.role}</div>
-                        </div>
-                      </div>
-                      {d.has_submitted ? (
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--sys-green)]/12 text-[var(--sys-green)] tabular-nums shrink-0">
-                          {d.task_count} tasks
-                        </span>
-                      ) : (
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--sys-orange)]/12 text-[var(--sys-orange)] shrink-0">
-                          Belum isi
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </SectionCard>
-          </div>
-        </div>
-      ) : pov === 'staff_project' ? (
+      {/* ── ROW 3 (STAFF ONLY): My Invited Projects / UI/UX Room Pipeline ── */}
+      {pov === 'staff_project' ? (
         /* Staff Project-Based Row 3: My Invited Projects Strip */
         <SectionCard
           title={`My Invited Projects (${myInvitedProjects.length})`}
@@ -1544,7 +1381,7 @@ export function DashboardPage() {
             })}
           </div>
         </SectionCard>
-      ) : (
+      ) : pov === 'staff_uiux' ? (
         /* Staff UI/UX Row 3: Single-Room Design Pipeline Counters (No Project Filter/Cards) */
         <SectionCard
           title="My UI/UX Room Design Pipeline"
@@ -1556,7 +1393,7 @@ export function DashboardPage() {
             onSelect={(key) => toggleStatusCard(key)}
           />
         </SectionCard>
-      )}
+      ) : null}
     </div>
   );
 }
