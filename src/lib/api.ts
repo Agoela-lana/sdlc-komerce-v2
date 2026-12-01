@@ -583,7 +583,18 @@ export const taskApi = {
     }
     return request(`/tasks/${taskId}/subtasks`, { method: 'POST', body: JSON.stringify(payload) });
   },
-  updateSubtask: async (taskId: number, subtaskId: number, payload: { title?: string; status?: string }) => {
+  updateSubtask: async (
+    taskId: number,
+    subtaskId: number,
+    payload: {
+      title?: string;
+      status?: string;
+      priority?: string;
+      due_date?: string | null;
+      total_points?: number;
+      assignees?: { id: number; user_id: number; user_name: string; profile_picture?: string; points: number }[];
+    }
+  ) => {
     if (isDemoMode()) {
       const t = demoStore.tasks.find((x) => x.id === taskId);
       const sub = t?.subtasks?.find((s) => s.id === subtaskId);

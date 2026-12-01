@@ -1,0 +1,702 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Calendar,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  CornerDownRight,
+  Flag,
+  Search,
+  UserPlus,
+} from 'lucide-react';
+import { cn, formatShortDate } from '../../lib/utils';
+import { DEFAULT_TASK_STATUSES, UIUX_TASK_STATUSES, getPriorityMeta, getStatusMeta } from '../../lib/status';
+import type { UserResponse } from '../../types/api';
+import { Avatar, EmptyState, PriorityBadge } from '../ui/Primitives';
+
+export interface TaskQueueSubtask {
+  id: number;
+  subtaskCode?: string;
+  title: string;
+  status: string;
+  priority?: string | null;
+  dueDate?: string | null;
+  points?: number;
+  assignees: { userId: number; name: string; profilePicture?: string }[];
+}
+
+export interface TaskQueueItem {
+  id: number;
+  taskCode?: string;
+  title: string;
+  status: string;
+  priority?: string | null;
+  dueDate?: string | null;
+  productName?: string;
+  sprintTitle?: string;
+  points?: number;
+  daysStale?: number;
+  isUrgent?: boolean;
+  assignees: { userId: number; name: string; profilePicture?: string; roleName?: string }[];
+  subtasks?: TaskQueueSubtask[];
+}
+
+type ActivePopover =
+  | { kind: 'status'; taskId: number; subtaskId?: number }
+  | { kind: 'assignee'; taskId: number; subtaskId?: number }
+  | { kind: 'due'; taskId: number; subtaskId?: number }
+  | { kind: 'priority'; taskId: number; subtaskId?: number }
+  | { kind: 'points'; taskId: number; subtaskId?: number }
+  | null;
+
+const PRIORITY_OPTIONS = ['urgent', 'high', 'normal', 'low'] as const;
+
+function addDaysISO(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function StatusCircle({ status, size = 14 }: { status: string; size?: number }) {
+  const key = (status || 'backlog').toLowerCase().trim();
+  const meta = getStatusMeta(status);
+  const isNotStarted = key === 'backlog' || key === 'design request';
+  const isDone = key === 'live' || key === 'completed' || key === 'complete task';
+
+  if (isNotStarted) {
+    return (
+      <span
+        style={{ width: size, height: size, borderColor: meta.dotColor }}
+        className="inline-block rounded-full border-[1.75px] border-dashed shrink-0"
+      />
+    );
+  }
+  if (isDone) {
+    return (
+      <span
+        style={{ width: size, height: size, backgroundColor: meta.dotColor }}
+        className="inline-flex items-center justify-center rounded-full text-white shrink-0"
+      >
+        <Check className="w-2.5 h-2.5 stroke-[3]" />
+      </span>
+    );
+  }
+  return (
+    <span
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: meta.dotColor,
+        boxShadow: `0 0 0 2px ${meta.dotColor}28`,
+      }}
+      className="inline-block rounded-full shrink-0"
+    />
+  );
+}
+
+export function TaskQueueList({
+  tasks,
+  users = [],
+  isUiUxRoom = false,
+  onSelectTask,
+  onInlineUpdateTask,
+  onInlineUpdateSubtask,
+  emptyTitle = 'Semua task bersih',
+  emptyDescription = 'Tidak ada task aktif yang perlu tindakan saat ini.',
+  showProject = true,
+  scrollHeightClass = 'h-[396px]',
+}: {
+  tasks: TaskQueueItem[];
+  users?: UserResponse[];
+  isUiUxRoom?: boolean;
+  onSelectTask: (taskId: number) => void;
+  onInlineUpdateTask?: (
+    taskId: number,
+    patch: {
+      status?: string;
+      priority?: string;
+      due_date?: string | null;
+      total_points?: number;
+      assigneeIds?: number[];
+    }
+  ) => Promise<void> | void;
+  onInlineUpdateSubtask?: (
+    taskId: number,
+    subtaskId: number,
+    patch: {
+      status?: string;
+      priority?: string;
+      due_date?: string | null;
+      total_points?: number;
+      assigneeIds?: number[];
+    }
+  ) => Promise<void> | void;
+  emptyTitle?: string;
+  emptyDescription?: string;
+  showProject?: boolean;
+  scrollHeightClass?: string;
+}) {
+  const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
+  const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
+  const [popover, setPopover] = useState<ActivePopover>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [pointsDraft, setPointsDraft] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const roleStatuses = useMemo(
+    () => (isUiUxRoom ? [...UIUX_TASK_STATUSES] : [...DEFAULT_TASK_STATUSES]),
+    [isUiUxRoom]
+  );
+
+  useEffect(() => {
+    if (!popover) return;
+    const onDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setPopover(null);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPopover(null);
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [popover]);
+
+  const openPopover = (next: ActivePopover, initialPoints?: number) => {
+    setSearchTerm('');
+    if (typeof initialPoints === 'number') setPointsDraft(String(initialPoints));
+    setPopover((prev) =>
+      prev &&
+      next &&
+      prev.kind === next.kind &&
+      prev.taskId === next.taskId &&
+      prev.subtaskId === next.subtaskId
+        ? null
+        : next
+    );
+  };
+
+  const applyPatch = (
+    taskId: number,
+    subtaskId: number | undefined,
+    patch: {
+      status?: string;
+      priority?: string;
+      due_date?: string | null;
+      total_points?: number;
+      assigneeIds?: number[];
+    }
+  ) => {
+    if (subtaskId) {
+      onInlineUpdateSubtask?.(taskId, subtaskId, patch);
+    } else {
+      onInlineUpdateTask?.(taskId, patch);
+    }
+  };
+
+  if (tasks.length === 0) {
+    return (
+      <div className={cn('px-5 flex items-center justify-center', scrollHeightClass)}>
+        <EmptyState
+          icon={<CheckCircle2 className="w-6 h-6 text-[var(--sys-green)]" />}
+          title={emptyTitle}
+          description={emptyDescription}
+        />
+      </div>
+    );
+  }
+
+  const renderInlineRow = ({
+    rowKey,
+    taskId,
+    subtaskId,
+    code,
+    title,
+    status,
+    priority,
+    dueDate,
+    points,
+    productName,
+    daysStale,
+    assignees,
+    subtaskCount,
+    isExpanded,
+    isSubtask,
+  }: {
+    rowKey: string;
+    taskId: number;
+    subtaskId?: number;
+    code?: string;
+    title: string;
+    status: string;
+    priority?: string | null;
+    dueDate?: string | null;
+    points?: number;
+    productName?: string;
+    daysStale?: number;
+    assignees: { userId: number; name: string; profilePicture?: string }[];
+    subtaskCount?: number;
+    isExpanded?: boolean;
+    isSubtask?: boolean;
+  }) => {
+    const meta = getStatusMeta(status);
+    const isStale = typeof daysStale === 'number' && daysStale >= 3;
+    const checked = Boolean(selectedIds[rowKey]);
+
+    const isStatusOpen = popover?.kind === 'status' && popover.taskId === taskId && popover.subtaskId === subtaskId;
+    const isAssigneeOpen = popover?.kind === 'assignee' && popover.taskId === taskId && popover.subtaskId === subtaskId;
+    const isDueOpen = popover?.kind === 'due' && popover.taskId === taskId && popover.subtaskId === subtaskId;
+    const isPriorityOpen = popover?.kind === 'priority' && popover.taskId === taskId && popover.subtaskId === subtaskId;
+    const isPointsOpen = popover?.kind === 'points' && popover.taskId === taskId && popover.subtaskId === subtaskId;
+
+    const filteredStatuses = roleStatuses.filter((s) =>
+      getStatusMeta(s).label.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      s.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+
+    const filteredUsers = users.filter(
+      (u) =>
+        u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (u.role_name || '').toLowerCase().includes(searchTerm.toLowerCase())
+    );
+
+    const assignedIdSet = new Set(assignees.map((a) => a.userId));
+
+    return (
+      <div
+        key={rowKey}
+        className={cn(
+          'group relative grid grid-cols-[minmax(0,1fr)_82px_84px_86px_58px] items-center gap-2 px-3 py-2 hover:bg-[var(--bg-hover)] transition-colors',
+          isSubtask && 'bg-[var(--bg-surface-secondary)]/30',
+          checked && 'bg-[var(--bg-active)]/50'
+        )}
+      >
+        {/* ── NAME COLUMN: Hover Checkbox + Expand Subtasks + Status Circle + Title ── */}
+        <div className={cn('flex items-center gap-1.5 min-w-0', isSubtask && 'pl-6')}>
+          {/* Hover Checkbox */}
+          <input
+            type="checkbox"
+            aria-label={`Select ${title}`}
+            checked={checked}
+            onChange={(e) =>
+              setSelectedIds((prev) => ({ ...prev, [rowKey]: e.target.checked }))
+            }
+            className={cn(
+              'w-3.5 h-3.5 rounded accent-[var(--sys-blue)] cursor-pointer shrink-0 transition-opacity',
+              checked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+            )}
+          />
+
+          {/* Expand Subtasks Toggle (shown on hover or when expanded/has subtasks) */}
+          {!isSubtask ? (
+            <button
+              type="button"
+              title={subtaskCount ? (isExpanded ? 'Collapse subtasks' : 'Expand subtasks') : 'No subtasks'}
+              disabled={!subtaskCount}
+              onClick={() =>
+                setExpandedIds((prev) => ({ ...prev, [taskId]: !prev[taskId] }))
+              }
+              className={cn(
+                'w-4 h-4 rounded flex items-center justify-center shrink-0 transition-opacity',
+                subtaskCount
+                  ? 'text-[var(--label-tertiary)] hover:text-[var(--label-primary)] hover:bg-[var(--bg-surface-secondary)] cursor-pointer opacity-70 group-hover:opacity-100'
+                  : 'opacity-0 pointer-events-none'
+              )}
+            >
+              {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+          ) : (
+            <span className="w-4 shrink-0" />
+          )}
+
+          {/* Clickable Role-Aware Status Circle */}
+          <div className="relative shrink-0 flex items-center">
+            <button
+              type="button"
+              title={`Status: ${meta.label} (klik untuk ubah)`}
+              onClick={() => openPopover({ kind: 'status', taskId, subtaskId })}
+              className="p-1 rounded-md hover:bg-[var(--bg-surface-secondary)] cursor-pointer flex items-center justify-center"
+            >
+              <StatusCircle status={status} />
+            </button>
+
+            {isStatusOpen && (
+              <div className="absolute left-0 top-full mt-1 z-40 w-[230px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2 space-y-1.5">
+                <div className="relative flex items-center">
+                  <Search className="w-3.5 h-3.5 text-[var(--label-tertiary)] absolute left-2.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    autoFocus
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Search status…"
+                    className="w-full h-8 pl-8 pr-2.5 rounded-lg bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] focus:outline-none focus:border-[var(--sys-blue)]"
+                  />
+                </div>
+                <div className="px-1.5 pt-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
+                  {isUiUxRoom ? 'UI/UX Room Statuses' : 'Workflow Statuses'}
+                </div>
+                <div className="max-h-[210px] overflow-y-auto space-y-0.5">
+                  {filteredStatuses.map((s) => {
+                    const m = getStatusMeta(s);
+                    const active = s.toLowerCase() === status.toLowerCase();
+                    return (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => {
+                          applyPatch(taskId, subtaskId, { status: s });
+                          setPopover(null);
+                        }}
+                        className={cn(
+                          'w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] flex items-center justify-between gap-2 cursor-pointer transition-colors',
+                          active
+                            ? 'bg-[var(--bg-active)] text-[var(--sys-blue)] font-medium'
+                            : 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)]'
+                        )}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <StatusCircle status={s} size={12} />
+                          <span className="truncate">{m.label}</span>
+                        </span>
+                        {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Clickable Task Code & Title → Opens Task Detail Popup */}
+          <button
+            type="button"
+            onClick={() => onSelectTask(taskId)}
+            className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-none"
+          >
+            {code && (
+              <span className="font-mono-code text-[11px] font-medium text-[var(--label-tertiary)] shrink-0">
+                {code}
+              </span>
+            )}
+            <span className="text-[13px] font-medium text-[var(--label-primary)] truncate hover:text-[var(--sys-blue)] transition-colors">
+              {title}
+            </span>
+          </button>
+
+          {/* Subtask count pill */}
+          {!isSubtask && typeof subtaskCount === 'number' && subtaskCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setExpandedIds((prev) => ({ ...prev, [taskId]: !prev[taskId] }))}
+              className="hidden sm:inline-flex items-center gap-0.5 text-[11px] text-[var(--label-tertiary)] hover:text-[var(--label-primary)] tabular-nums shrink-0 cursor-pointer"
+              title={`${subtaskCount} subtasks`}
+            >
+              <CornerDownRight className="w-3 h-3" />
+              {subtaskCount}
+            </button>
+          )}
+
+          {/* Product Tag Pill */}
+          {!isSubtask && showProject && productName && (
+            <span className="hidden sm:inline-flex items-center px-1.5 py-0.2 rounded text-[10.5px] font-semibold bg-[var(--sys-blue)]/12 text-[var(--sys-blue)] whitespace-nowrap shrink-0">
+              {productName}
+            </span>
+          )}
+
+          {/* Stale indicator */}
+          {!isSubtask && isStale && (
+            <span className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10.5px] font-semibold bg-[var(--sys-orange)]/14 text-[var(--sys-orange)] tabular-nums whitespace-nowrap shrink-0">
+              <Clock className="w-2.5 h-2.5" /> {daysStale}d
+            </span>
+          )}
+        </div>
+
+        {/* ── ASSIGNEE COLUMN (Inline Editable Picker) ── */}
+        <div className="relative flex items-center justify-center">
+          <button
+            type="button"
+            title="Ubah Assignee"
+            onClick={() => openPopover({ kind: 'assignee', taskId, subtaskId })}
+            className="px-1.5 py-1 rounded-lg hover:bg-[var(--bg-surface-secondary)] cursor-pointer flex items-center justify-center min-w-[36px]"
+          >
+            {assignees.length > 0 ? (
+              <div className="flex -space-x-1.5">
+                {assignees.slice(0, 3).map((a) => (
+                  <Avatar
+                    key={a.userId}
+                    name={a.name}
+                    src={a.profilePicture}
+                    size="xs"
+                    className="ring-2 ring-[var(--bg-surface)]"
+                  />
+                ))}
+              </div>
+            ) : (
+              <UserPlus className="w-3.5 h-3.5 text-[var(--label-quaternary)] hover:text-[var(--label-secondary)]" />
+            )}
+          </button>
+
+          {isAssigneeOpen && (
+            <div className="absolute right-0 top-full mt-1 z-40 w-[235px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2 space-y-1.5">
+              <div className="relative flex items-center">
+                <Search className="w-3.5 h-3.5 text-[var(--label-tertiary)] absolute left-2.5 pointer-events-none" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search people…"
+                  className="w-full h-8 pl-8 pr-2.5 rounded-lg bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] focus:outline-none focus:border-[var(--sys-blue)]"
+                />
+              </div>
+              <div className="max-h-[200px] overflow-y-auto space-y-0.5">
+                {filteredUsers.length === 0 ? (
+                  <p className="text-[12px] text-[var(--label-tertiary)] text-center py-3">
+                    No members found
+                  </p>
+                ) : (
+                  filteredUsers.map((u) => {
+                    const assigned = assignedIdSet.has(u.id);
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() => {
+                          const nextIds = assigned
+                            ? Array.from(assignedIdSet).filter((id) => id !== u.id)
+                            : [...Array.from(assignedIdSet), u.id];
+                          applyPatch(taskId, subtaskId, { assigneeIds: nextIds });
+                        }}
+                        className={cn(
+                          'w-full px-2 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 cursor-pointer transition-colors',
+                          assigned
+                            ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
+                            : 'hover:bg-[var(--bg-hover)] text-[var(--label-primary)]'
+                        )}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Avatar name={u.name} src={u.profile_picture} size="xs" />
+                          <div className="min-w-0">
+                            <p className="text-[12.5px] font-medium truncate leading-tight">{u.name}</p>
+                            <p className="text-[10.5px] text-[var(--label-tertiary)] truncate">{u.role_name}</p>
+                          </div>
+                        </div>
+                        {assigned && <Check className="w-3.5 h-3.5 shrink-0 text-[var(--sys-blue)]" />}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ── DUE DATE COLUMN (Inline Date Picker Popover) ── */}
+        <div className="relative flex items-center justify-center">
+          <button
+            type="button"
+            title="Ubah Due Date"
+            onClick={() => openPopover({ kind: 'due', taskId, subtaskId })}
+            className="px-1.5 py-1 rounded-lg hover:bg-[var(--bg-surface-secondary)] cursor-pointer text-[12px] tabular-nums text-[var(--label-secondary)] flex items-center gap-1"
+          >
+            {dueDate ? (
+              <span className="truncate">{formatShortDate(dueDate)}</span>
+            ) : (
+              <Calendar className="w-3.5 h-3.5 text-[var(--label-quaternary)] hover:text-[var(--label-secondary)]" />
+            )}
+          </button>
+
+          {isDueOpen && (
+            <div className="absolute right-0 top-full mt-1 z-40 w-[220px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2.5 space-y-2">
+              <div className="text-[11px] font-semibold text-[var(--label-tertiary)]">Set Due Date</div>
+              <input
+                type="date"
+                value={dueDate ? dueDate.slice(0, 10) : ''}
+                onChange={(e) => {
+                  applyPatch(taskId, subtaskId, { due_date: e.target.value || null });
+                  setPopover(null);
+                }}
+                className="w-full h-8 px-2.5 rounded-lg bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] focus:outline-none focus:border-[var(--sys-blue)]"
+              />
+              <div className="grid grid-cols-2 gap-1 pt-0.5">
+                {[
+                  { label: 'Today', val: addDaysISO(0) },
+                  { label: 'Tomorrow', val: addDaysISO(1) },
+                  { label: 'Next week', val: addDaysISO(7) },
+                  { label: 'Clear', val: null },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      applyPatch(taskId, subtaskId, { due_date: preset.val });
+                      setPopover(null);
+                    }}
+                    className="px-2 py-1 rounded-md text-[11.5px] font-medium bg-[var(--bg-surface-secondary)] hover:bg-[var(--bg-surface-tertiary)] text-[var(--label-primary)] cursor-pointer text-left"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ── PRIORITY COLUMN (Inline Priority Picker Popover) ── */}
+        <div className="relative flex items-center justify-end">
+          <button
+            type="button"
+            title="Ubah Priority"
+            onClick={() => openPopover({ kind: 'priority', taskId, subtaskId })}
+            className="px-1 py-0.5 rounded-lg hover:bg-[var(--bg-surface-secondary)] cursor-pointer"
+          >
+            {priority ? (
+              <PriorityBadge priority={priority} />
+            ) : (
+              <Flag className="w-3.5 h-3.5 text-[var(--label-quaternary)] hover:text-[var(--label-secondary)]" />
+            )}
+          </button>
+
+          {isPriorityOpen && (
+            <div className="absolute right-0 top-full mt-1 z-40 w-[160px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-1.5 space-y-0.5">
+              {PRIORITY_OPTIONS.map((p) => {
+                const pm = getPriorityMeta(p);
+                const active = (priority || '').toLowerCase() === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => {
+                      applyPatch(taskId, subtaskId, { priority: p });
+                      setPopover(null);
+                    }}
+                    className={cn(
+                      'w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] flex items-center justify-between gap-2 cursor-pointer',
+                      active
+                        ? 'bg-[var(--bg-active)] text-[var(--sys-blue)] font-medium'
+                        : 'hover:bg-[var(--bg-hover)] text-[var(--label-primary)]'
+                    )}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Flag className="w-3.5 h-3.5" style={{ color: pm.color }} />
+                      <span>{pm.label}</span>
+                    </span>
+                    {active && <Check className="w-3.5 h-3.5" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* ── POINTS COLUMN (Inline Quick Edit) ── */}
+        <div className="relative flex items-center justify-end">
+          {isPointsOpen ? (
+            <input
+              type="number"
+              min={0}
+              max={100}
+              autoFocus
+              value={pointsDraft}
+              onChange={(e) => setPointsDraft(e.target.value)}
+              onBlur={() => {
+                const n = Number(pointsDraft);
+                if (!Number.isNaN(n) && n >= 0) {
+                  applyPatch(taskId, subtaskId, { total_points: n });
+                }
+                setPopover(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  const n = Number(pointsDraft);
+                  if (!Number.isNaN(n) && n >= 0) {
+                    applyPatch(taskId, subtaskId, { total_points: n });
+                  }
+                  setPopover(null);
+                }
+              }}
+              className="w-12 h-6 px-1.5 rounded bg-[var(--bg-surface-secondary)] border border-[var(--sys-blue)] text-right text-[12px] tabular-nums text-[var(--label-primary)] focus:outline-none"
+            />
+          ) : (
+            <button
+              type="button"
+              title="Ubah Points"
+              onClick={() => openPopover({ kind: 'points', taskId, subtaskId }, points || 0)}
+              className="px-1.5 py-1 rounded-lg hover:bg-[var(--bg-surface-secondary)] text-right text-[12px] text-[var(--label-secondary)] tabular-nums cursor-pointer"
+            >
+              {typeof points === 'number' && points > 0 ? `${points} pts` : '—'}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div ref={rootRef} className={cn('overflow-y-auto', scrollHeightClass)}>
+      {/* Sticky ClickUp-style Column Header */}
+      <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_82px_84px_86px_58px] items-center gap-2 px-3 py-2 bg-[var(--bg-surface)]/95 backdrop-blur-xs border-b border-[var(--separator)] text-[11px] font-semibold text-[var(--label-tertiary)]">
+        <span className="pl-6">Name</span>
+        <span className="text-center">Assignee</span>
+        <span className="text-center">Due date</span>
+        <span className="text-right">Priority</span>
+        <span className="text-right">Points</span>
+      </div>
+
+      {/* ClickUp Rows + Expandable Subtasks */}
+      <div className="divide-y divide-[var(--separator)]/60">
+        {tasks.map((task) => {
+          const isExpanded = Boolean(expandedIds[task.id]);
+          const subtasks = task.subtasks || [];
+
+          return (
+            <React.Fragment key={task.id}>
+              {renderInlineRow({
+                rowKey: `task-${task.id}`,
+                taskId: task.id,
+                code: task.taskCode,
+                title: task.title,
+                status: task.status,
+                priority: task.priority,
+                dueDate: task.dueDate,
+                points: task.points,
+                productName: task.productName,
+                daysStale: task.daysStale,
+                assignees: task.assignees,
+                subtaskCount: subtasks.length,
+                isExpanded,
+              })}
+
+              {isExpanded &&
+                subtasks.map((sub) =>
+                  renderInlineRow({
+                    rowKey: `sub-${task.id}-${sub.id}`,
+                    taskId: task.id,
+                    subtaskId: sub.id,
+                    code: sub.subtaskCode,
+                    title: sub.title,
+                    status: sub.status,
+                    priority: sub.priority,
+                    dueDate: sub.dueDate,
+                    points: sub.points,
+                    assignees: sub.assignees,
+                    isSubtask: true,
+                  })
+                )}
+            </React.Fragment>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

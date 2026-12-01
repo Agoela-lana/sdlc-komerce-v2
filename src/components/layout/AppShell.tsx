@@ -27,21 +27,33 @@ import {
   X,
   Layers,
   Sparkles,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { inboxApi, productApi } from '../../lib/api';
 import type { ProductResponse } from '../../types/api';
 import { cn } from '../../lib/utils';
-import { Avatar, Button } from '../ui/Primitives';
+import { Avatar, Button, SelectField } from '../ui/Primitives';
+import {
+  DASHBOARD_POVS,
+  POV_SELECT_OPTIONS,
+  getPovMeta,
+  resolveDefaultPovFromRole,
+  type DashboardPovId,
+} from '../../lib/dashboardPov';
 import { CommandPalette } from './CommandPalette';
 import { CreateTaskModal } from '../tasks/CreateTaskModal';
 import { TaskInspectorDrawer } from '../tasks/TaskInspectorDrawer';
+
+const POV_STORAGE_KEY = 'kpi_dashboard_pov_v1';
 
 export interface WorkspaceOutletContext {
   openTaskInspector: (taskId: number) => void;
   openCreateTask: (productId?: number, status?: string) => void;
   refreshTrigger: number;
+  dashboardPov: DashboardPovId;
+  setDashboardPov: (pov: DashboardPovId) => void;
 }
 
 const SPACE_COLORS = ['#007AFF', '#5856D6', '#34C759', '#FF9500', '#AF52DE', '#30B0C7'];
@@ -79,6 +91,22 @@ export function AppShell() {
   const [createTaskDefaults, setCreateTaskDefaults] = useState<{ productId?: number; status?: string }>({});
   const [inspectorTaskId, setInspectorTaskId] = useState<number | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [dashboardPov, setDashboardPovState] = useState<DashboardPovId>(() => {
+    const saved = localStorage.getItem(POV_STORAGE_KEY) as DashboardPovId | null;
+    if (saved && DASHBOARD_POVS.some((p) => p.id === saved)) return saved;
+    return resolveDefaultPovFromRole(user?.role_name);
+  });
+
+  useEffect(() => {
+    if (user?.role_name && !localStorage.getItem(POV_STORAGE_KEY)) {
+      setDashboardPovState(resolveDefaultPovFromRole(user.role_name));
+    }
+  }, [user?.role_name]);
+
+  const setDashboardPov = (nextPov: DashboardPovId) => {
+    setDashboardPovState(nextPov);
+    localStorage.setItem(POV_STORAGE_KEY, nextPov);
+  };
 
   useEffect(() => {
     productApi.list().then(setProducts).catch(() => {});
@@ -396,6 +424,17 @@ export function AppShell() {
             <h1 className="text-[15px] font-semibold text-[var(--label-primary)] font-display truncate">
               {pageTitle}
             </h1>
+            {location.pathname === '/' && (
+              <SelectField
+                ariaLabel="Switch Dashboard Role POV"
+                value={dashboardPov}
+                onChange={setDashboardPov}
+                options={POV_SELECT_OPTIONS}
+                icon={<Users className="w-3.5 h-3.5" />}
+                size="sm"
+                className="min-w-[185px] sm:min-w-[215px]"
+              />
+            )}
             {activeProductId && (
               <span className="hidden sm:inline-flex items-center gap-1 text-[12px] text-[var(--label-secondary)]">
                 <span>/</span>
@@ -447,6 +486,8 @@ export function AppShell() {
               openTaskInspector: (id: number) => setInspectorTaskId(id),
               openCreateTask,
               refreshTrigger,
+              dashboardPov,
+              setDashboardPov,
             } satisfies WorkspaceOutletContext}
           />
         </main>
@@ -467,6 +508,7 @@ export function AppShell() {
       />
       <TaskInspectorDrawer
         taskId={inspectorTaskId}
+        isUiUxRoom={getPovMeta(dashboardPov).isUiUxRoom}
         onClose={() => setInspectorTaskId(null)}
         onUpdated={() => setRefreshTrigger((n) => n + 1)}
       />

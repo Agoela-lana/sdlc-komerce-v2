@@ -1,0 +1,104 @@
+import React from 'react';
+import { cn } from '../../lib/utils';
+import { ProgressBar } from './Primitives';
+
+export type MetricTone = 'blue' | 'green' | 'orange' | 'red' | 'purple' | 'indigo' | 'teal' | 'neutral';
+
+const TONE_COLOR_VAR: Record<MetricTone, string> = {
+  blue: 'var(--sys-blue)',
+  green: 'var(--sys-green)',
+  orange: 'var(--sys-orange)',
+  red: 'var(--sys-red)',
+  purple: 'var(--sys-purple)',
+  indigo: 'var(--sys-indigo)',
+  teal: 'var(--sys-teal)',
+  neutral: 'var(--label-secondary)',
+};
+
+export interface MetricCardProps {
+  label: string;
+  value: React.ReactNode;
+  unit?: string;
+  subtext?: React.ReactNode;
+  icon?: React.ReactNode;
+  tone?: MetricTone;
+  progress?: number;
+  badge?: string;
+  active?: boolean;
+  onClick?: () => void;
+  className?: string;
+}
+
+export function MetricCard({
+  label,
+  value,
+  unit,
+  subtext,
+  icon,
+  tone = 'blue',
+  progress,
+  badge,
+  active = false,
+  onClick,
+  className,
+}: MetricCardProps) {
+  const accent = TONE_COLOR_VAR[tone];
+  const interactive = Boolean(onClick);
+  const Tag = interactive ? 'button' : 'div';
+
+  return (
+    <Tag
+      type={interactive ? 'button' : undefined}
+      onClick={onClick}
+      className={cn(
+        'apple-card p-5 text-left w-full transition-colors',
+        interactive && 'cursor-pointer hover:border-[var(--sys-blue)]/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-blue)]/40',
+        active && 'border-[var(--sys-blue)] ring-1 ring-[var(--sys-blue)]/25',
+        className
+      )}
+    >
+      <div className="flex items-center justify-between gap-2 text-[var(--label-secondary)]">
+        <span className="text-[12.5px] font-medium truncate">{label}</span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {badge && (
+            <span
+              className="px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums"
+              style={{
+                backgroundColor: `color-mix(in srgb, ${accent} 14%, transparent)`,
+                color: accent,
+              }}
+            >
+              {badge}
+            </span>
+          )}
+          {icon && (
+            <span className="flex items-center" style={{ color: accent }}>
+              {icon}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-1.5 flex items-baseline gap-1.5">
+        <span className="text-[28px] font-semibold tabular-nums text-[var(--label-primary)] leading-tight">
+          {value}
+        </span>
+        {unit && (
+          <span className="text-[12.5px] font-medium text-[var(--label-secondary)] tabular-nums">
+            {unit}
+          </span>
+        )}
+      </div>
+
+      {typeof progress === 'number' && (
+        <ProgressBar className="mt-2.5" value={progress} color={accent} />
+      )}
+
+      {subtext && (
+        <p className="text-[12px] text-[var(--label-tertiary)] mt-1.5 leading-snug line-clamp-2">
+          {subtext}
+        </p>
+      )}
+    </Tag>
+  );
+}

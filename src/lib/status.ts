@@ -13,6 +13,15 @@ export const DEFAULT_TASK_STATUSES = [
   'live',
 ] as const;
 
+export const UIUX_TASK_STATUSES = [
+  'backlog',
+  'design request',
+  'design proses',
+  'review pm/apm',
+  'revisi',
+  'complete task',
+] as const;
+
 export interface StatusMeta {
   label: string;
   dotColor: string;
@@ -101,6 +110,35 @@ const STATUS_MAP: Record<string, StatusMeta> = {
   },
   completed: {
     label: 'Completed',
+    dotColor: '#34C759',
+    bgClass: 'bg-[#34C759]/12',
+    textClass: 'text-[#1F8A3A] dark:text-[#30D158]',
+    borderClass: 'border-[#34C759]/25',
+  },
+  // UI/UX Single-Room workflow statuses
+  'design request': {
+    label: 'Design Request',
+    dotColor: '#5856D6',
+    bgClass: 'bg-[#5856D6]/12',
+    textClass: 'text-[#5856D6] dark:text-[#7D7AFF]',
+    borderClass: 'border-[#5856D6]/25',
+  },
+  'design proses': {
+    label: 'Design Proses',
+    dotColor: '#007AFF',
+    bgClass: 'bg-[#007AFF]/12',
+    textClass: 'text-[#007AFF] dark:text-[#409CFF]',
+    borderClass: 'border-[#007AFF]/25',
+  },
+  'review pm/apm': {
+    label: 'Review PM/APM',
+    dotColor: '#FF9500',
+    bgClass: 'bg-[#FF9500]/12',
+    textClass: 'text-[#C96B00] dark:text-[#FFB340]',
+    borderClass: 'border-[#FF9500]/25',
+  },
+  'complete task': {
+    label: 'Complete Task',
     dotColor: '#34C759',
     bgClass: 'bg-[#34C759]/12',
     textClass: 'text-[#1F8A3A] dark:text-[#30D158]',

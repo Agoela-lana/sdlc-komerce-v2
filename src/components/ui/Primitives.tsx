@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { Flag, Loader2, Search, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, Flag, Loader2, Search, X } from 'lucide-react';
 import { cn, getInitials } from '../../lib/utils';
 import { getPriorityMeta, getStatusMeta } from '../../lib/status';
 
@@ -48,29 +48,58 @@ export function Button({
   );
 }
 
-// ── Apple HIG Segmented Control ──────────────────────────────────────────────
+// ── Apple HIG Segmented Control (with optional maxVisible +N overflow menu) ──
 export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
   size = 'md',
+  maxVisible,
   className,
 }: {
   options: { value: T; label: string; icon?: React.ReactNode; badge?: number }[];
   value: T;
   onChange: (val: T) => void;
   size?: 'sm' | 'md';
+  maxVisible?: number;
   className?: string;
 }) {
+  const [overflowOpen, setOverflowOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!overflowOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOverflowOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOverflowOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [overflowOpen]);
+
+  const hasOverflow = typeof maxVisible === 'number' && options.length > maxVisible;
+  const visibleOptions = hasOverflow ? options.slice(0, maxVisible) : options;
+  const overflowOptions = hasOverflow ? options.slice(maxVisible) : [];
+  const activeInOverflow = overflowOptions.find((o) => o.value === value);
+
   return (
     <div
+      ref={containerRef}
       role="tablist"
       className={cn(
-        'inline-flex items-center p-0.5 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)]',
+        'relative inline-flex items-center p-0.5 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)]',
         className
       )}
     >
-      {options.map((opt) => {
+      {visibleOptions.map((opt) => {
         const active = opt.value === value;
         return (
           <button
@@ -78,7 +107,10 @@ export function SegmentedControl<T extends string>({
             role="tab"
             type="button"
             aria-selected={active}
-            onClick={() => onChange(opt.value)}
+            onClick={() => {
+              onChange(opt.value);
+              setOverflowOpen(false);
+            }}
             className={cn(
               'inline-flex items-center gap-1.5 font-medium rounded-[8px] transition-all duration-150 cursor-pointer whitespace-nowrap',
               size === 'sm' ? 'px-2.5 py-1 text-[12px]' : 'px-3 py-1.5 text-[13px]',
@@ -104,6 +136,67 @@ export function SegmentedControl<T extends string>({
           </button>
         );
       })}
+
+      {hasOverflow && (
+        <div className="relative">
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={overflowOpen}
+            onClick={() => setOverflowOpen((v) => !v)}
+            className={cn(
+              'inline-flex items-center gap-1 font-medium rounded-[8px] transition-all duration-150 cursor-pointer whitespace-nowrap tabular-nums',
+              size === 'sm' ? 'px-2.5 py-1 text-[12px]' : 'px-3 py-1.5 text-[13px]',
+              activeInOverflow || overflowOpen
+                ? 'bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-xs'
+                : 'text-[var(--label-secondary)] hover:text-[var(--label-primary)]'
+            )}
+          >
+            <span>+{overflowOptions.length}</span>
+          </button>
+
+          {overflowOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-full mt-1.5 z-30 min-w-[180px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl py-1.5"
+            >
+              {overflowOptions.map((opt) => {
+                const active = opt.value === value;
+                return (
+                  <button
+                    key={opt.value}
+                    role="menuitem"
+                    type="button"
+                    onClick={() => {
+                      onChange(opt.value);
+                      setOverflowOpen(false);
+                    }}
+                    className={cn(
+                      'w-full px-3.5 py-2 text-left text-[13px] flex items-center justify-between gap-3 transition-colors cursor-pointer',
+                      active
+                        ? 'bg-[var(--bg-active)] text-[var(--sys-blue)] font-medium'
+                        : 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)]'
+                    )}
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      {opt.icon}
+                      <span className="truncate">{opt.label}</span>
+                    </span>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      {typeof opt.badge === 'number' && opt.badge > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--bg-surface-secondary)] text-[var(--label-secondary)]">
+                          {opt.badge}
+                        </span>
+                      )}
+                      {active && <Check className="w-3.5 h-3.5 text-[var(--sys-blue)]" />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -325,6 +418,81 @@ export function SearchField({
           <X className="w-3.5 h-3.5" />
         </button>
       )}
+    </div>
+  );
+}
+
+// ── Apple HIG Select Field (Reusable Filter / Picker) ────────────────────────
+export interface SelectOption<T extends string = string> {
+  value: T;
+  label: string;
+  group?: string;
+}
+
+export function SelectField<T extends string = string>({
+  value,
+  onChange,
+  options,
+  icon,
+  ariaLabel,
+  size = 'md',
+  disabled = false,
+  className,
+}: {
+  value: T;
+  onChange: (val: T) => void;
+  options: SelectOption<T>[];
+  icon?: React.ReactNode;
+  ariaLabel: string;
+  size?: 'sm' | 'md';
+  disabled?: boolean;
+  className?: string;
+}) {
+  const hasGroups = options.some((o) => Boolean(o.group));
+  const grouped = hasGroups
+    ? options.reduce<Record<string, SelectOption<T>[]>>((acc, opt) => {
+        const key = opt.group || 'Other';
+        if (!acc[key]) acc[key] = [];
+        acc[key].push(opt);
+        return acc;
+      }, {})
+    : null;
+
+  return (
+    <div className={cn('relative inline-flex items-center', className)}>
+      {icon && (
+        <span className="pointer-events-none absolute left-2.5 text-[var(--label-tertiary)] flex items-center">
+          {icon}
+        </span>
+      )}
+      <select
+        aria-label={ariaLabel}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value as T)}
+        className={cn(
+          'appearance-none w-full rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[var(--label-primary)] font-medium focus:outline-none focus:border-[var(--sys-blue)] focus:ring-2 focus:ring-[var(--sys-blue)]/20 transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none',
+          size === 'sm' ? 'h-8 text-[12.5px] pr-7' : 'h-9 text-[13px] pr-8',
+          icon ? 'pl-8' : 'pl-3'
+        )}
+      >
+        {grouped
+          ? Object.entries(grouped).map(([groupLabel, groupOpts]) => (
+              <optgroup key={groupLabel} label={groupLabel}>
+                {groupOpts.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))
+          : options.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+      </select>
+      <ChevronDown className="pointer-events-none w-3.5 h-3.5 text-[var(--label-tertiary)] absolute right-2.5" />
     </div>
   );
 }
