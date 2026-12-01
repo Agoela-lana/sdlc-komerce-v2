@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Player } from '@remotion/player';
+import { Player, type PlayerRef } from '@remotion/player';
 import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { authApi } from '../lib/api';
 import { KomerceSDLCScene } from '../components/auth/motion/KomerceSDLCComposition';
+import { SplashScreen } from '../components/auth/SplashScreen';
 import { TIMING } from '../components/auth/motion/theme';
 
 function GoogleIcon() {
@@ -42,6 +43,19 @@ export function LoginPage() {
   const [emailTouched, setEmailTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+  const [splashExiting, setSplashExiting] = useState(false);
+  const playerRef = useRef<PlayerRef>(null);
+  const motionReady = !showSplash || splashExiting;
+
+  useEffect(() => {
+    if (!motionReady) return;
+    const player = playerRef.current;
+    if (player) {
+      player.seekTo(0);
+      player.play();
+    }
+  }, [motionReady]);
 
   useEffect(() => {
     if (user) navigate('/', { replace: true });
@@ -82,7 +96,18 @@ export function LoginPage() {
   const motionProps = useMemo(() => ({ mode: theme }), [theme]);
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[var(--bg-canvas)] text-[var(--label-primary)] grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)]">
+    <>
+      {showSplash && (
+        <SplashScreen
+          onStartExit={() => setSplashExiting(true)}
+          onComplete={() => setShowSplash(false)}
+        />
+      )}
+      <div
+        className={`min-h-screen lg:h-screen lg:overflow-hidden bg-[var(--bg-canvas)] text-[var(--label-primary)] grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] transition-all duration-700 ease-out ${
+          showSplash && !splashExiting ? 'scale-[0.97] opacity-70' : 'scale-100 opacity-100'
+        }`}
+      >
       {/* Left Motion-Only Panel (Live Remotion React Code — Transparent Background) */}
       <section
         aria-label="Workspace motion preview"
@@ -90,13 +115,15 @@ export function LoginPage() {
       >
         <div className="relative w-full h-full min-h-0 flex items-center justify-center pointer-events-none">
           <Player
+            ref={playerRef}
             component={KomerceSDLCScene}
             inputProps={motionProps}
             compositionWidth={1080}
             compositionHeight={1920}
             fps={TIMING.fps}
             durationInFrames={TIMING.durationInFrames}
-            autoPlay
+            autoPlay={motionReady}
+            initiallyMuted
             loop
             controls={false}
             clickToPlay={false}
@@ -242,5 +269,6 @@ export function LoginPage() {
         </div>
       </main>
     </div>
+    </>
   );
 }

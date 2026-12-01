@@ -1,5 +1,4 @@
 import React from "react";
-import { loadFont } from "@remotion/google-fonts/Inter";
 import { AbsoluteFill, Sequence } from "remotion";
 import { SDLCStageCarousel } from "./components/SDLCStageCarousel";
 import { Scene1IconAndPill } from "./components/Scene1IconAndPill";
@@ -7,10 +6,8 @@ import { Scene3DarkTaskCard } from "./components/Scene3DarkTaskCard";
 import { Scene4And5HeroCTA } from "./components/Scene4And5HeroCTA";
 import { TIMING, ThemeMode } from "./theme";
 
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "600", "700", "800", "900"],
-  subsets: ["latin"],
-});
+const FONT_FAMILY =
+  'Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif';
 
 export type KomerceSDLCSceneProps = {
   mode?: ThemeMode;
@@ -23,7 +20,7 @@ export const KomerceSDLCScene: React.FC<KomerceSDLCSceneProps> = ({
     <AbsoluteFill
       style={{
         backgroundColor: "transparent",
-        fontFamily,
+        fontFamily: FONT_FAMILY,
         userSelect: "none",
       }}
     >
