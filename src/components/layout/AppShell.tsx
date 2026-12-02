@@ -5,7 +5,7 @@ import {
   Inbox,
   BookOpen,
   Calendar,
-  Package,
+  Code2,
   TrendingUp,
   CheckSquare,
   Zap,
@@ -21,6 +21,8 @@ import {
   Plus,
   Sun,
   Moon,
+  Monitor,
+  Check,
   LogOut,
   ChevronDown,
   ChevronRight,
@@ -48,6 +50,7 @@ import {
 import { CommandPalette } from './CommandPalette';
 import { CreateTaskModal } from '../tasks/CreateTaskModal';
 import { TaskInspectorDrawer } from '../tasks/TaskInspectorDrawer';
+import sdlcLogo from '../../../sdlclogo.svg';
 
 const POV_STORAGE_KEY = 'kpi_dashboard_pov_v1';
 
@@ -62,15 +65,47 @@ export interface WorkspaceOutletContext {
   setDashboardPov: (pov: DashboardPovId) => void;
 }
 
-const SPACE_COLORS = ['#007AFF', '#5856D6', '#34C759', '#FF9500', '#AF52DE', '#30B0C7'];
+const SPACE_COLORS = [
+  '#007AFF',
+  '#5856D6',
+  '#34C759',
+  '#FF9500',
+  '#AF52DE',
+  '#30B0C7',
+  '#FF2D55',
+  '#00C7BE',
+  '#FF3B30',
+  '#32ADE6',
+];
 
 function getProductShortCode(name: string): string {
   const norm = name.trim().toLowerCase();
-  if (norm === 'komship') return 'KS';
-  if (norm === 'komplace') return 'KL';
-  if (norm === 'komchat') return 'CH';
-  if (norm === 'komcard' || norm === 'komcards') return 'KC';
-  if (norm === 'kompack') return 'KP';
+  const map: Record<string, string> = {
+    komship: 'KS',
+    'komship web': 'KW',
+    'komship mobile': 'KM',
+    komplace: 'KL',
+    komchat: 'CH',
+    komcard: 'KC',
+    komcards: 'KC',
+    kompack: 'KP',
+    komstore: 'ST',
+    komed: 'MD',
+    komtim: 'KT',
+    komads: 'KA',
+    kolkit: 'KK',
+    superapp: 'SA',
+    'open api / rajaongkir': 'RO',
+    'affiliate & pumkm': 'AF',
+    komform: 'KF',
+    komclass: 'CL',
+    kompage: 'PG',
+    landingpage: 'LP',
+    'internal komerce': 'IK',
+  };
+  if (map[norm]) return map[norm];
+  const words = name.trim().split(/[\s/&]+/).filter(Boolean);
+  if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
   return name.slice(0, 2).toUpperCase();
 }
 
@@ -94,14 +129,17 @@ const ROUTE_TITLES: Record<string, string> = {
 
 export function AppShell() {
   const { user, demoMode, switchDemoRole, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
+  const { preference, theme, setTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
 
   const [products, setProducts] = useState<ProductResponse[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [spacesOpen, setSpacesOpen] = useState(true);
+  const [devSearch, setDevSearch] = useState('');
   const [collapsedProductMenuOpen, setCollapsedProductMenuOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const themeMenuRef = useRef<HTMLDivElement>(null);
   const [collapsedProductMenuPos, setCollapsedProductMenuPos] = useState<{ top: number; left: number }>({ top: 180, left: 76 });
   const collapsedProductBtnRef = useRef<HTMLButtonElement>(null);
   const collapsedProductPopoverRef = useRef<HTMLDivElement>(null);
@@ -177,7 +215,26 @@ export function AppShell() {
   useEffect(() => {
     setMobileMenuOpen(false);
     setCollapsedProductMenuOpen(false);
+    setThemeMenuOpen(false);
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!themeMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (themeMenuRef.current && !themeMenuRef.current.contains(e.target as Node)) {
+        setThemeMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setThemeMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [themeMenuOpen]);
 
   useEffect(() => {
     if (!collapsedProductMenuOpen) return;
@@ -237,9 +294,11 @@ export function AppShell() {
           title={collapsed ? 'KPI Workspace' : undefined}
           className={cn('flex items-center min-w-0 group', collapsed ? 'justify-center' : 'gap-2.5')}
         >
-          <div className="w-7 h-7 rounded-[9px] bg-gradient-to-br from-[#007AFF] to-[#5856D6] flex items-center justify-center text-white shadow-xs shrink-0">
-            <Layers className="w-4 h-4" />
-          </div>
+          <img
+            src={sdlcLogo}
+            alt="SDLC Komerce"
+            className="w-7 h-7 rounded-[9px] object-contain shrink-0"
+          />
           {!collapsed && (
             <div className="min-w-0">
               <div className="text-[14px] font-semibold text-[var(--label-primary)] tracking-tight leading-none truncate">
@@ -303,22 +362,23 @@ export function AppShell() {
             </span>
           </NavLink>
 
-          {/* Unified "Product" Collapsible Sidebar Menu (All BE Products) */}
+          {/* Unified "Development" Collapsible Sidebar Menu (All BE Task Management Spaces) */}
           <div>
             <button
               ref={collapsed ? collapsedProductBtnRef : undefined}
               type="button"
-              title={collapsed ? 'Product' : undefined}
+              title={collapsed ? 'Development' : undefined}
               aria-expanded={collapsed ? collapsedProductMenuOpen : spacesOpen}
               onClick={() => {
                 if (collapsed) {
                   const rect = collapsedProductBtnRef.current?.getBoundingClientRect();
                   if (rect) {
                     setCollapsedProductMenuPos({
-                      top: Math.min(rect.top, window.innerHeight - 240),
+                      top: Math.max(12, Math.min(rect.top, window.innerHeight - 390)),
                       left: rect.right + 8,
                     });
                   }
+                  setDevSearch('');
                   setCollapsedProductMenuOpen((v) => !v);
                 } else {
                   setSpacesOpen((v) => !v);
@@ -334,8 +394,8 @@ export function AppShell() {
               )}
             >
               <span className="flex items-center gap-2.5 min-w-0">
-                <Package className="w-4 h-4 shrink-0" />
-                {!collapsed && <span className="truncate">Product</span>}
+                <Code2 className="w-4 h-4 shrink-0" />
+                {!collapsed && <span className="truncate">Development</span>}
               </span>
               {!collapsed && (
                 <span className="flex items-center gap-1.5 shrink-0">
@@ -352,35 +412,51 @@ export function AppShell() {
             </button>
 
             {!collapsed && spacesOpen && (
-              <div className="mt-1 ml-3.5 pl-2.5 border-l border-[var(--separator)] space-y-0.5">
-                {products.map((p, idx) => {
-                  const isSelected = location.pathname === '/tasks' && activeProductId === String(p.id);
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => navigate(`/tasks?product_id=${p.id}`)}
-                      className={cn(
-                        'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[8px] text-[13px] font-medium transition-colors cursor-pointer text-left',
-                        isSelected
-                          ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
-                          : 'text-[var(--label-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--label-primary)]'
-                      )}
-                    >
-                      {p.logo ? (
-                        <img src={p.logo} alt={p.name} className="w-5 h-5 rounded-[6px] object-cover shrink-0" />
-                      ) : (
-                        <span
-                          className="w-5 h-5 rounded-[6px] text-[9.5px] font-bold tracking-tight text-white flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: SPACE_COLORS[idx % SPACE_COLORS.length] }}
+              <div className="mt-1 ml-3.5 pl-2.5 border-l border-[var(--separator)] space-y-1">
+                {products.length > 8 && (
+                  <div className="pr-1 pt-0.5">
+                    <input
+                      type="text"
+                      value={devSearch}
+                      onChange={(e) => setDevSearch(e.target.value)}
+                      placeholder="Filter development…"
+                      className="w-full h-7 px-2.5 rounded-[7px] bg-[var(--bg-surface-secondary)]/80 border border-[var(--separator)] text-[11.5px] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:outline-none focus:border-[var(--sys-blue)]"
+                    />
+                  </div>
+                )}
+                <div className="max-h-[268px] overflow-y-auto pr-0.5 space-y-0.5">
+                  {products
+                    .filter((p) => !devSearch.trim() || p.name.toLowerCase().includes(devSearch.trim().toLowerCase()))
+                    .map((p) => {
+                      const colorIdx = products.findIndex((x) => x.id === p.id);
+                      const isSelected = location.pathname === '/tasks' && activeProductId === String(p.id);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => navigate(`/tasks?product_id=${p.id}`)}
+                          className={cn(
+                            'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[8px] text-[13px] font-medium transition-colors cursor-pointer text-left',
+                            isSelected
+                              ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
+                              : 'text-[var(--label-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--label-primary)]'
+                          )}
                         >
-                          {getProductShortCode(p.name)}
-                        </span>
-                      )}
-                      <span className="truncate">{p.name}</span>
-                    </button>
-                  );
-                })}
+                          {p.logo ? (
+                            <img src={p.logo} alt={p.name} className="w-5 h-5 rounded-[6px] object-cover shrink-0" />
+                          ) : (
+                            <span
+                              className="w-5 h-5 rounded-[6px] text-[9.5px] font-bold tracking-tight text-white flex items-center justify-center shrink-0"
+                              style={{ backgroundColor: SPACE_COLORS[Math.max(0, colorIdx) % SPACE_COLORS.length] }}
+                            >
+                              {getProductShortCode(p.name)}
+                            </span>
+                          )}
+                          <span className="truncate">{p.name}</span>
+                        </button>
+                      );
+                    })}
+                </div>
               </div>
             )}
           </div>
@@ -532,15 +608,68 @@ export function AppShell() {
           </div>
 
           <div className={cn('flex items-center gap-0.5 shrink-0', collapsed && 'flex-col')}>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Appearance`}
-              aria-label="Toggle appearance"
-              className="p-1.5 rounded-lg text-[var(--label-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--label-primary)] cursor-pointer"
-            >
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
+            <div ref={themeMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setThemeMenuOpen((v) => !v)}
+                title={`Appearance: ${preference === 'system' ? `System (${theme})` : preference}`}
+                aria-label="Toggle appearance"
+                aria-haspopup="menu"
+                aria-expanded={themeMenuOpen}
+                className="p-1.5 rounded-lg text-[var(--label-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--label-primary)] cursor-pointer"
+              >
+                {preference === 'system' ? (
+                  <Monitor className="w-4 h-4" />
+                ) : theme === 'dark' ? (
+                  <Moon className="w-4 h-4" />
+                ) : (
+                  <Sun className="w-4 h-4" />
+                )}
+              </button>
+
+              {themeMenuOpen && (
+                <div
+                  role="menu"
+                  className={cn(
+                    'absolute z-50 w-[168px] rounded-[12px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 space-y-0.5',
+                    collapsed ? 'left-full bottom-0 ml-2' : 'right-0 bottom-full mb-2'
+                  )}
+                >
+                  {(
+                    [
+                      { id: 'light', label: 'Light Mode', icon: <Sun className="w-3.5 h-3.5" /> },
+                      { id: 'dark', label: 'Dark Mode', icon: <Moon className="w-3.5 h-3.5" /> },
+                      { id: 'system', label: 'System', icon: <Monitor className="w-3.5 h-3.5" /> },
+                    ] as const
+                  ).map((opt) => {
+                    const active = preference === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        role="menuitem"
+                        type="button"
+                        onClick={() => {
+                          setTheme(opt.id);
+                          setThemeMenuOpen(false);
+                        }}
+                        className={cn(
+                          'w-full px-2.5 py-1.5 rounded-[8px] text-left text-[12.5px] flex items-center justify-between gap-2 transition-colors cursor-pointer',
+                          active
+                            ? 'bg-[var(--bg-active)] text-[var(--sys-blue)] font-medium'
+                            : 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)]'
+                        )}
+                      >
+                        <span className="flex items-center gap-2">
+                          {opt.icon}
+                          <span>{opt.label}</span>
+                        </span>
+                        {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -565,7 +694,7 @@ export function AppShell() {
       {/* Desktop Translucent Liquid Glass Sidebar (Collapsible & Expandable) */}
       <aside
         className={cn(
-          'hidden lg:block shrink-0 sticky top-0 h-screen glass-sidebar z-30 transition-[width] duration-200 ease-out overflow-hidden',
+          'hidden lg:block shrink-0 sticky top-0 h-screen glass-sidebar z-30 transition-[width] duration-200 ease-out',
           sidebarCollapsed ? 'w-[68px]' : 'w-[252px]'
         )}
       >
@@ -623,17 +752,6 @@ export function AppShell() {
             <h1 className="text-[15px] font-semibold text-[var(--label-primary)] font-display truncate">
               {pageTitle}
             </h1>
-            {location.pathname === '/' && (
-              <SelectField
-                ariaLabel="Switch Dashboard Role POV"
-                value={dashboardPov}
-                onChange={setDashboardPov}
-                options={POV_SELECT_OPTIONS}
-                icon={<Users className="w-3.5 h-3.5" />}
-                size="sm"
-                className="min-w-[185px] sm:min-w-[215px]"
-              />
-            )}
             {activeProductId && (
               <span className="hidden sm:inline-flex items-center gap-1 text-[12px] text-[var(--label-secondary)]">
                 <span>/</span>
@@ -645,20 +763,6 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            {demoMode && (
-              <button
-                type="button"
-                onClick={() => {
-                  logout();
-                  navigate('/login');
-                }}
-                className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-medium bg-[var(--sys-orange)]/12 text-[var(--sys-orange)] border border-[var(--sys-orange)]/25 hover:bg-[var(--sys-orange)]/20 cursor-pointer"
-                title="Currently viewing sample preview data. Click to sign in to live backend."
-              >
-                Sample Preview · Switch to Live
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
@@ -698,7 +802,7 @@ export function AppShell() {
         </main>
       </div>
 
-      {/* Collapsed Sidebar "Product" Popover Menu */}
+      {/* Collapsed Sidebar "Development" Popover Menu */}
       {sidebarCollapsed && collapsedProductMenuOpen && (
         <div
           ref={collapsedProductPopoverRef}
@@ -709,44 +813,61 @@ export function AppShell() {
             left: collapsedProductMenuPos.left,
             zIndex: 60,
           }}
-          className="hidden lg:block w-[200px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 space-y-0.5"
+          className="hidden lg:flex lg:flex-col w-[228px] max-h-[min(380px,calc(100vh-24px))] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 gap-1"
         >
-          <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)] flex items-center justify-between">
-            <span>Product</span>
+          <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)] flex items-center justify-between shrink-0">
+            <span>Development</span>
             <span className="tabular-nums">{products.length}</span>
           </div>
-          {products.map((p, idx) => {
-            const isSelected = location.pathname === '/tasks' && activeProductId === String(p.id);
-            return (
-              <button
-                key={p.id}
-                role="menuitem"
-                type="button"
-                onClick={() => {
-                  navigate(`/tasks?product_id=${p.id}`);
-                  setCollapsedProductMenuOpen(false);
-                }}
-                className={cn(
-                  'w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[9px] text-[13px] font-medium transition-colors cursor-pointer text-left',
-                  isSelected
-                    ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
-                    : 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)]'
-                )}
-              >
-                {p.logo ? (
-                  <img src={p.logo} alt={p.name} className="w-5 h-5 rounded-[6px] object-cover shrink-0" />
-                ) : (
-                  <span
-                    className="w-5 h-5 rounded-[6px] text-[9.5px] font-bold tracking-tight text-white flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: SPACE_COLORS[idx % SPACE_COLORS.length] }}
+          {products.length > 8 && (
+            <div className="px-1 shrink-0">
+              <input
+                type="text"
+                autoFocus
+                value={devSearch}
+                onChange={(e) => setDevSearch(e.target.value)}
+                placeholder="Filter development…"
+                className="w-full h-7.5 px-2.5 rounded-[8px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:outline-none focus:border-[var(--sys-blue)]"
+              />
+            </div>
+          )}
+          <div className="overflow-y-auto space-y-0.5 pr-0.5">
+            {products
+              .filter((p) => !devSearch.trim() || p.name.toLowerCase().includes(devSearch.trim().toLowerCase()))
+              .map((p) => {
+                const colorIdx = products.findIndex((x) => x.id === p.id);
+                const isSelected = location.pathname === '/tasks' && activeProductId === String(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    role="menuitem"
+                    type="button"
+                    onClick={() => {
+                      navigate(`/tasks?product_id=${p.id}`);
+                      setCollapsedProductMenuOpen(false);
+                    }}
+                    className={cn(
+                      'w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[9px] text-[13px] font-medium transition-colors cursor-pointer text-left',
+                      isSelected
+                        ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
+                        : 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)]'
+                    )}
                   >
-                    {getProductShortCode(p.name)}
-                  </span>
-                )}
-                <span className="truncate">{p.name}</span>
-              </button>
-            );
-          })}
+                    {p.logo ? (
+                      <img src={p.logo} alt={p.name} className="w-5 h-5 rounded-[6px] object-cover shrink-0" />
+                    ) : (
+                      <span
+                        className="w-5 h-5 rounded-[6px] text-[9.5px] font-bold tracking-tight text-white flex items-center justify-center shrink-0"
+                        style={{ backgroundColor: SPACE_COLORS[Math.max(0, colorIdx) % SPACE_COLORS.length] }}
+                      >
+                        {getProductShortCode(p.name)}
+                      </span>
+                    )}
+                    <span className="truncate">{p.name}</span>
+                  </button>
+                );
+              })}
+          </div>
         </div>
       )}
 

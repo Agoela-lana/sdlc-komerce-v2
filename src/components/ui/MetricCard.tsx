@@ -72,7 +72,14 @@ export function MetricCard({
             </span>
           )}
           {icon && (
-            <span className="flex items-center" style={{ color: accent }}>
+            <span
+              className="w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 border"
+              style={{
+                backgroundColor: `color-mix(in srgb, ${accent} 14%, transparent)`,
+                borderColor: `color-mix(in srgb, ${accent} 24%, transparent)`,
+                color: accent,
+              }}
+            >
               {icon}
             </span>
           )}

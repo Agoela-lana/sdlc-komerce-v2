@@ -51,11 +51,25 @@ export const DEMO_USERS: UserResponse[] = [
 ];
 
 export const DEMO_PRODUCTS: ProductResponse[] = [
-  { id: 2, name: 'Komship', logo: '' },
+  { id: 2, name: 'Komship Web', logo: '' },
+  { id: 6, name: 'Komship Mobile', logo: '' },
   { id: 4, name: 'Komplace', logo: '' },
   { id: 5, name: 'Komchat', logo: '' },
-  { id: 1, name: 'Komcard', logo: '' },
+  { id: 1, name: 'Komcards', logo: '' },
   { id: 3, name: 'Kompack', logo: '' },
+  { id: 7, name: 'Komstore', logo: '' },
+  { id: 8, name: 'Komed', logo: '' },
+  { id: 9, name: 'Komtim', logo: '' },
+  { id: 10, name: 'KomAds', logo: '' },
+  { id: 11, name: 'Kolkit', logo: '' },
+  { id: 12, name: 'SuperApp', logo: '' },
+  { id: 13, name: 'Open API / RajaOngkir', logo: '' },
+  { id: 14, name: 'Affiliate & PUMKM', logo: '' },
+  { id: 15, name: 'Komform', logo: '' },
+  { id: 16, name: 'Komclass', logo: '' },
+  { id: 17, name: 'Kompage', logo: '' },
+  { id: 18, name: 'Landingpage', logo: '' },
+  { id: 19, name: 'Internal Komerce', logo: '' },
 ];
 
 export const DEMO_PRODUCT_STATUSES: Record<number, ProductStatusResponse[]> = {
@@ -330,7 +344,7 @@ export const DEMO_DASHBOARD: KPIDashboardResponse = {
   user_role: 'Lead',
   my_daily_log: true,
   total_engineers: 6,
-  total_products: 5,
+  total_products: 19,
   daily_log_submitted: 5,
   daily_log_total: 6,
   active_sprints: [
