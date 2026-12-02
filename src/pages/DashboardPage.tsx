@@ -1,24 +1,30 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
+  ArrowRightLeft,
   BookOpen,
   Bug,
   Calendar,
   CheckCircle2,
+  ChevronRight,
   Clock,
+  Copy,
   Eye,
   FileText,
   FlaskConical,
   FolderKanban,
   GitPullRequest,
   Layers,
+  MoreHorizontal,
   Palette,
+  Plus,
   Rocket,
   Sparkles,
   Ticket,
+  Trash2,
   TrendingUp,
   Zap,
 } from 'lucide-react';
@@ -53,6 +59,7 @@ import {
   ProgressBar,
   SegmentedControl,
   SelectField,
+  SheetModal,
   Skeleton,
 } from '../components/ui/Primitives';
 import { MetricCard, type MetricCardProps } from '../components/ui/MetricCard';
@@ -67,13 +74,13 @@ import {
   isActiveWorkflowStatus,
   matchesLeadDivision,
 } from '../lib/dashboardPov';
-import { getScoreColor, getStatusMeta } from '../lib/status';
+import { DEFAULT_TASK_STATUSES, UIUX_TASK_STATUSES, getScoreColor, getStatusMeta } from '../lib/status';
 import { cn, getCurrentQuarter, round1 } from '../lib/utils';
 
 export function DashboardPage() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const { openTaskInspector, refreshTrigger, dashboardPov: pov } =
+  const { openTaskInspector, openCreateTask, refreshTrigger, dashboardPov: pov } =
     useOutletContext<WorkspaceOutletContext>();
 
   const currentQ = getCurrentQuarter();
@@ -82,6 +89,34 @@ export function DashboardPage() {
   const [selectedProjectId, setSelectedProjectId] = useState<string>('all');
   const [selectedStaffId, setSelectedStaffId] = useState<number | null>(null);
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all');
+  const [selectedRowKeys, setSelectedRowKeys] = useState<Record<string, boolean>>({});
+  const [bulkMoreOpen, setBulkMoreOpen] = useState(false);
+  const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
+  const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const bulkMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!bulkMoreOpen && !bulkMoveOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (bulkMenuRef.current && !bulkMenuRef.current.contains(e.target as Node)) {
+        setBulkMoreOpen(false);
+        setBulkMoveOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setBulkMoreOpen(false);
+        setBulkMoveOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [bulkMoreOpen, bulkMoveOpen]);
 
   const [dashboard, setDashboard] = useState<KPIDashboardResponse | null>(null);
   const [quarterPerformances, setQuarterPerformances] = useState<TeamPerformanceResponse[]>([]);
@@ -1199,20 +1234,209 @@ export function DashboardPage() {
                 ? 'Urutan prioritas: Revisi → Design Process → Request Design → Review APM/PM · Klik untuk inspeksi'
                 : 'Urutan prioritas: Revisi → In Progress / Testing → Ready to Sprint · Klik untuk inspeksi'
             }
-            headerRight={
-              <SegmentedControl
-                size="sm"
-                maxVisible={4}
-                value={selectedStatusFilter}
-                onChange={setSelectedStatusFilter}
-                options={statusTabOptions}
-              />
-            }
           >
+            {/* Status Tabs (max 3 visible +N) & Bulk More Action — Always below Title & Subtitle */}
+            <div className="px-5 py-2.5 border-b border-[var(--separator)] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <SegmentedControl
+                  size="sm"
+                  maxVisible={3}
+                  value={selectedStatusFilter}
+                  onChange={(val) => {
+                    setSelectedStatusFilter(val);
+                    setSelectedRowKeys({});
+                    setBulkMoreOpen(false);
+                    setBulkMoveOpen(false);
+                  }}
+                  options={statusTabOptions}
+                />
+
+                {(() => {
+                  const selectedEntries = Object.entries(selectedRowKeys)
+                    .filter(([, checked]) => checked)
+                    .map(([key]) => {
+                      if (key.startsWith('sub-')) {
+                        const [, tid, sid] = key.split('-');
+                        return { taskId: Number(tid), subtaskId: Number(sid) };
+                      }
+                      return { taskId: Number(key.replace('task-', '')), subtaskId: undefined };
+                    })
+                    .filter((e) => !Number.isNaN(e.taskId));
+
+                  if (selectedEntries.length === 0) return null;
+
+                  const selectedStatuses = new Set(
+                    selectedEntries
+                      .map((entry) => {
+                        const parent = filteredQueueTasks.find((t) => t.id === entry.taskId);
+                        if (!parent) return '';
+                        if (entry.subtaskId) {
+                          return (parent.subtasks?.find((s) => s.id === entry.subtaskId)?.status || '').toLowerCase();
+                        }
+                        return (parent.status || '').toLowerCase();
+                      })
+                      .filter(Boolean)
+                  );
+                  const canMoveAndDuplicate = selectedStatusFilter !== 'all' && selectedStatuses.size <= 1;
+
+                  const moveStatuses = povMeta.isUiUxRoom ? [...UIUX_TASK_STATUSES] : [...DEFAULT_TASK_STATUSES];
+
+                  return (
+                    <div ref={bulkMenuRef} className="relative">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        loading={bulkBusy}
+                        onClick={() => {
+                          setBulkMoreOpen((v) => !v);
+                          setBulkMoveOpen(false);
+                        }}
+                      >
+                        <MoreHorizontal className="w-3.5 h-3.5" />
+                        <span>More ({selectedEntries.length})</span>
+                      </Button>
+
+                      {bulkMoreOpen && (
+                        <div className="absolute left-0 top-full mt-1.5 z-50 w-[180px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 space-y-0.5">
+                          <button
+                            type="button"
+                            disabled={!canMoveAndDuplicate}
+                            title={!canMoveAndDuplicate ? 'Pilih tab status tertentu (selain All) untuk Duplicate' : undefined}
+                            onMouseEnter={() => setBulkMoveOpen(false)}
+                            onClick={async () => {
+                              if (!canMoveAndDuplicate) return;
+                              setBulkMoreOpen(false);
+                              setBulkMoveOpen(false);
+                              setBulkBusy(true);
+                              try {
+                                for (const entry of selectedEntries) {
+                                  await handleDuplicateTask(entry.taskId, entry.subtaskId);
+                                }
+                                setSelectedRowKeys({});
+                              } finally {
+                                setBulkBusy(false);
+                              }
+                            }}
+                            className={cn(
+                              'w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] flex items-center gap-2',
+                              canMoveAndDuplicate
+                                ? 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)] cursor-pointer'
+                                : 'text-[var(--label-tertiary)] opacity-45 cursor-not-allowed'
+                            )}
+                          >
+                            <Copy className="w-3.5 h-3.5 text-[var(--label-secondary)]" />
+                            <span>Duplicate</span>
+                          </button>
+
+                          {/* Move to (Opens side popover on hover; disabled when on All tab or mixed statuses) */}
+                          <div
+                            className="relative"
+                            onMouseEnter={() => {
+                              if (canMoveAndDuplicate) setBulkMoveOpen(true);
+                            }}
+                          >
+                            <button
+                              type="button"
+                              disabled={!canMoveAndDuplicate}
+                              title={!canMoveAndDuplicate ? 'Pilih tab status tertentu (selain All) untuk Move to' : undefined}
+                              onClick={() => {
+                                if (canMoveAndDuplicate) setBulkMoveOpen((v) => !v);
+                              }}
+                              className={cn(
+                                'w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] flex items-center justify-between gap-2',
+                                canMoveAndDuplicate
+                                  ? 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)] cursor-pointer'
+                                  : 'text-[var(--label-tertiary)] opacity-45 cursor-not-allowed'
+                              )}
+                            >
+                              <span className="flex items-center gap-2">
+                                <ArrowRightLeft className="w-3.5 h-3.5 text-[var(--label-secondary)]" />
+                                <span>Move to</span>
+                              </span>
+                              <ChevronRight className="w-3.5 h-3.5 text-[var(--label-tertiary)]" />
+                            </button>
+
+                            {canMoveAndDuplicate && bulkMoveOpen && (
+                              <div className="absolute left-full top-0 ml-1.5 z-50 w-[200px] max-h-[260px] overflow-y-auto rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 space-y-0.5">
+                                {moveStatuses.map((st) => {
+                                  const meta = getStatusMeta(st);
+                                  return (
+                                    <button
+                                      key={st}
+                                      type="button"
+                                      onClick={async () => {
+                                        setBulkMoreOpen(false);
+                                        setBulkMoveOpen(false);
+                                        setBulkBusy(true);
+                                        try {
+                                          for (const entry of selectedEntries) {
+                                            if (entry.subtaskId) {
+                                              await handleInlineUpdateSubtask(entry.taskId, entry.subtaskId, { status: st });
+                                            } else {
+                                              await handleInlineUpdateTask(entry.taskId, { status: st });
+                                            }
+                                          }
+                                          setSelectedRowKeys({});
+                                        } finally {
+                                          setBulkBusy(false);
+                                        }
+                                      }}
+                                      className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] text-[var(--label-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <span
+                                        className="w-2 h-2 rounded-full shrink-0"
+                                        style={{ backgroundColor: meta.dotColor }}
+                                      />
+                                      <span className="truncate">{meta.label}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="my-1 border-t border-[var(--separator)]" />
+
+                          <button
+                            type="button"
+                            onMouseEnter={() => setBulkMoveOpen(false)}
+                            onClick={() => {
+                              setBulkMoreOpen(false);
+                              setBulkMoveOpen(false);
+                              setBulkDeleteConfirm(true);
+                            }}
+                            className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] text-[var(--sys-red)] hover:bg-[var(--sys-red)]/10 flex items-center gap-2 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <Button
+                size="sm"
+                onClick={() =>
+                  openCreateTask(
+                    selectedProjectId !== 'all' ? Number(selectedProjectId) : undefined,
+                    selectedStatusFilter !== 'all' ? selectedStatusFilter : undefined
+                  )
+                }
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Task</span>
+              </Button>
+            </div>
             <TaskQueueList
               tasks={filteredQueueTasks}
               users={users}
               isUiUxRoom={povMeta.isUiUxRoom}
+              selectedIds={selectedRowKeys}
+              onSelectedIdsChange={setSelectedRowKeys}
               onSelectTask={(tid, sid) =>
                 openTaskInspector(tid, {
                   subtaskId: sid,
@@ -1394,6 +1618,61 @@ export function DashboardPage() {
           />
         </SectionCard>
       ) : null}
+
+      {/* Bulk Confirm Delete Popup */}
+      <SheetModal
+        open={bulkDeleteConfirm}
+        onClose={() => setBulkDeleteConfirm(false)}
+        title="Delete Selected Tasks"
+        subtitle="Tindakan ini tidak dapat dibatalkan."
+        maxWidth="max-w-md"
+      >
+        {(() => {
+          const selectedEntries = Object.entries(selectedRowKeys)
+            .filter(([, checked]) => checked)
+            .map(([key]) => {
+              if (key.startsWith('sub-')) {
+                const [, tid, sid] = key.split('-');
+                return { taskId: Number(tid), subtaskId: Number(sid) };
+              }
+              return { taskId: Number(key.replace('task-', '')), subtaskId: undefined };
+            })
+            .filter((e) => !Number.isNaN(e.taskId));
+
+          return (
+            <div className="space-y-4">
+              <p className="text-[13.5px] text-[var(--label-secondary)] leading-relaxed">
+                Apakah kamu yakin ingin menghapus{' '}
+                <strong className="text-[var(--label-primary)]">{selectedEntries.length} item</strong> yang dipilih?
+              </p>
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[var(--separator)]">
+                <Button type="button" variant="secondary" onClick={() => setBulkDeleteConfirm(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  loading={bulkBusy}
+                  onClick={async () => {
+                    setBulkBusy(true);
+                    try {
+                      for (const entry of selectedEntries) {
+                        await handleDeleteTask(entry.taskId, entry.subtaskId);
+                      }
+                      setSelectedRowKeys({});
+                      setBulkDeleteConfirm(false);
+                    } finally {
+                      setBulkBusy(false);
+                    }
+                  }}
+                >
+                  Delete
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
+      </SheetModal>
     </div>
   );
 }

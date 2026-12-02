@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Inbox,
   BookOpen,
   Calendar,
+  Package,
   TrendingUp,
   CheckSquare,
   Zap,
@@ -24,6 +25,8 @@ import {
   ChevronDown,
   ChevronRight,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
   Layers,
   Sparkles,
@@ -61,6 +64,16 @@ export interface WorkspaceOutletContext {
 
 const SPACE_COLORS = ['#007AFF', '#5856D6', '#34C759', '#FF9500', '#AF52DE', '#30B0C7'];
 
+function getProductShortCode(name: string): string {
+  const norm = name.trim().toLowerCase();
+  if (norm === 'komship') return 'KS';
+  if (norm === 'komplace') return 'KL';
+  if (norm === 'komchat') return 'CH';
+  if (norm === 'komcard' || norm === 'komcards') return 'KC';
+  if (norm === 'kompack') return 'KP';
+  return name.slice(0, 2).toUpperCase();
+}
+
 const ROUTE_TITLES: Record<string, string> = {
   '/': 'KPI Dashboard',
   '/inbox': 'Inbox',
@@ -88,6 +101,28 @@ export function AppShell() {
   const [products, setProducts] = useState<ProductResponse[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [spacesOpen, setSpacesOpen] = useState(true);
+  const [collapsedProductMenuOpen, setCollapsedProductMenuOpen] = useState(false);
+  const [collapsedProductMenuPos, setCollapsedProductMenuPos] = useState<{ top: number; left: number }>({ top: 180, left: 76 });
+  const collapsedProductBtnRef = useRef<HTMLButtonElement>(null);
+  const collapsedProductPopoverRef = useRef<HTMLDivElement>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('kpi_sidebar_collapsed_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('kpi_sidebar_collapsed_v1', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileDrawerClosing, setMobileDrawerClosing] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -141,7 +176,31 @@ export function AppShell() {
 
   useEffect(() => {
     setMobileMenuOpen(false);
+    setCollapsedProductMenuOpen(false);
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!collapsedProductMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        collapsedProductBtnRef.current?.contains(target) ||
+        collapsedProductPopoverRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setCollapsedProductMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCollapsedProductMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [collapsedProductMenuOpen]);
 
   const activeProductId = new URLSearchParams(location.search).get('product_id');
   const pageTitle = ROUTE_TITLES[location.pathname] || 'Workspace';
@@ -151,189 +210,276 @@ export function AppShell() {
     setCreateTaskOpen(true);
   };
 
-  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    cn(
-      'flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-[9px] text-[13.5px] font-medium transition-colors',
-      isActive
-        ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
-        : 'text-[var(--label-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--label-primary)]'
-    );
+  const makeNavLinkClass =
+    (collapsed: boolean) =>
+    ({ isActive }: { isActive: boolean }) =>
+      cn(
+        'relative flex items-center rounded-[9px] text-[13.5px] font-medium transition-colors',
+        collapsed ? 'justify-center px-0 py-2' : 'justify-between gap-2.5 px-2.5 py-1.5',
+        isActive
+          ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
+          : 'text-[var(--label-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--label-primary)]'
+      );
 
-  const sidebarContent = (
+  const renderSidebarContent = (collapsed: boolean) => {
+    const navLinkClass = makeNavLinkClass(collapsed);
+    return (
     <div className="flex flex-col h-full">
       {/* Top-Left Brand Home Anchor (Apple + ClickUp Workspace Header) */}
-      <div className="h-[52px] px-3.5 flex items-center justify-between border-b border-[var(--separator)] shrink-0">
-        <Link to="/" className="flex items-center gap-2.5 min-w-0 group">
+      <div
+        className={cn(
+          'h-[52px] flex items-center border-b border-[var(--separator)] shrink-0',
+          collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
+        )}
+      >
+        <Link
+          to="/"
+          title={collapsed ? 'KPI Workspace' : undefined}
+          className={cn('flex items-center min-w-0 group', collapsed ? 'justify-center' : 'gap-2.5')}
+        >
           <div className="w-7 h-7 rounded-[9px] bg-gradient-to-br from-[#007AFF] to-[#5856D6] flex items-center justify-center text-white shadow-xs shrink-0">
             <Layers className="w-4 h-4" />
           </div>
-          <div className="min-w-0">
-            <div className="text-[14px] font-semibold text-[var(--label-primary)] tracking-tight leading-none truncate">
-              KPI Workspace
+          {!collapsed && (
+            <div className="min-w-0">
+              <div className="text-[14px] font-semibold text-[var(--label-primary)] tracking-tight leading-none truncate">
+                KPI Workspace
+              </div>
+              <div className="text-[11px] text-[var(--label-tertiary)] mt-0.5 truncate">
+                SDLC & Performance
+              </div>
             </div>
-            <div className="text-[11px] text-[var(--label-tertiary)] mt-0.5 truncate">
-              SDLC & Performance
-            </div>
-          </div>
+          )}
         </Link>
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(false)}
-          className="lg:hidden p-1 rounded-lg text-[var(--label-secondary)]"
-          aria-label="Close navigation"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        {!collapsed && (
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="lg:hidden p-1 rounded-lg text-[var(--label-secondary)]"
+            aria-label="Close navigation"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {/* Scrollable Outline Navigation */}
-      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5">
+      <nav
+        aria-label="Main navigation"
+        className={cn('flex-1 overflow-y-auto py-3', collapsed ? 'px-2 space-y-3' : 'px-2.5 space-y-5')}
+      >
         {/* Core Personal Strip */}
         <div className="space-y-0.5">
-          <NavLink to="/" end className={navLinkClass}>
+          <NavLink to="/" end title={collapsed ? 'Home' : undefined} className={navLinkClass}>
             <span className="flex items-center gap-2.5">
-              <LayoutDashboard className="w-4 h-4 shrink-0" /> Home
+              <LayoutDashboard className="w-4 h-4 shrink-0" />
+              {!collapsed && 'Home'}
             </span>
           </NavLink>
-          <NavLink to="/inbox" className={navLinkClass}>
+          <NavLink to="/inbox" title={collapsed ? 'Inbox' : undefined} className={navLinkClass}>
             <span className="flex items-center gap-2.5">
-              <Inbox className="w-4 h-4 shrink-0" /> Inbox
+              <Inbox className="w-4 h-4 shrink-0" />
+              {!collapsed && 'Inbox'}
             </span>
-            {unreadCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--sys-red)] text-white">
-                {unreadCount}
-              </span>
-            )}
+            {unreadCount > 0 &&
+              (collapsed ? (
+                <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[var(--sys-red)]" />
+              ) : (
+                <span className="px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--sys-red)] text-white">
+                  {unreadCount}
+                </span>
+              ))}
           </NavLink>
-          <NavLink to="/daily-log" className={navLinkClass}>
+          <NavLink to="/daily-log" title={collapsed ? 'Daily Log' : undefined} className={navLinkClass}>
             <span className="flex items-center gap-2.5">
-              <BookOpen className="w-4 h-4 shrink-0" /> Daily Log
+              <BookOpen className="w-4 h-4 shrink-0" />
+              {!collapsed && 'Daily Log'}
             </span>
           </NavLink>
-          <NavLink to="/calendar" className={navLinkClass}>
+          <NavLink to="/calendar" title={collapsed ? 'Calendar' : undefined} className={navLinkClass}>
             <span className="flex items-center gap-2.5">
-              <Calendar className="w-4 h-4 shrink-0" /> Calendar
+              <Calendar className="w-4 h-4 shrink-0" />
+              {!collapsed && 'Calendar'}
             </span>
           </NavLink>
-        </div>
 
-        {/* ClickUp Spaces (Products) */}
-        <div>
-          <button
-            type="button"
-            onClick={() => setSpacesOpen((v) => !v)}
-            className="w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)] hover:text-[var(--label-secondary)] cursor-pointer"
-          >
-            <span>Product Spaces</span>
-            {spacesOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-          </button>
-          {spacesOpen && (
-            <div className="mt-1 space-y-0.5">
-              {products.map((p, idx) => {
-                const isSelected = location.pathname === '/tasks' && activeProductId === String(p.id);
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => navigate(`/tasks?product_id=${p.id}`)}
-                    className={cn(
-                      'w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[9px] text-[13.5px] font-medium transition-colors cursor-pointer text-left',
-                      isSelected
-                        ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
-                        : 'text-[var(--label-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--label-primary)]'
-                    )}
-                  >
-                    <span
-                      className="w-5 h-5 rounded-[6px] text-[11px] font-semibold text-white flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: SPACE_COLORS[idx % SPACE_COLORS.length] }}
+          {/* Unified "Product" Collapsible Sidebar Menu (All BE Products) */}
+          <div>
+            <button
+              ref={collapsed ? collapsedProductBtnRef : undefined}
+              type="button"
+              title={collapsed ? 'Product' : undefined}
+              aria-expanded={collapsed ? collapsedProductMenuOpen : spacesOpen}
+              onClick={() => {
+                if (collapsed) {
+                  const rect = collapsedProductBtnRef.current?.getBoundingClientRect();
+                  if (rect) {
+                    setCollapsedProductMenuPos({
+                      top: Math.min(rect.top, window.innerHeight - 240),
+                      left: rect.right + 8,
+                    });
+                  }
+                  setCollapsedProductMenuOpen((v) => !v);
+                } else {
+                  setSpacesOpen((v) => !v);
+                }
+              }}
+              className={cn(
+                'w-full relative flex items-center rounded-[9px] text-[13.5px] font-medium transition-colors cursor-pointer',
+                collapsed ? 'justify-center px-0 py-2' : 'justify-between gap-2.5 px-2.5 py-1.5',
+                (location.pathname === '/tasks' && Boolean(activeProductId)) ||
+                  (collapsed && collapsedProductMenuOpen)
+                  ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
+                  : 'text-[var(--label-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--label-primary)]'
+              )}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Package className="w-4 h-4 shrink-0" />
+                {!collapsed && <span className="truncate">Product</span>}
+              </span>
+              {!collapsed && (
+                <span className="flex items-center gap-1.5 shrink-0">
+                  <span className="px-1.5 py-0.2 rounded-full text-[10.5px] font-semibold tabular-nums bg-[var(--bg-surface-secondary)] text-[var(--label-tertiary)]">
+                    {products.length}
+                  </span>
+                  {spacesOpen ? (
+                    <ChevronDown className="w-3.5 h-3.5 text-[var(--label-tertiary)]" />
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5 text-[var(--label-tertiary)]" />
+                  )}
+                </span>
+              )}
+            </button>
+
+            {!collapsed && spacesOpen && (
+              <div className="mt-1 ml-3.5 pl-2.5 border-l border-[var(--separator)] space-y-0.5">
+                {products.map((p, idx) => {
+                  const isSelected = location.pathname === '/tasks' && activeProductId === String(p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => navigate(`/tasks?product_id=${p.id}`)}
+                      className={cn(
+                        'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[8px] text-[13px] font-medium transition-colors cursor-pointer text-left',
+                        isSelected
+                          ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
+                          : 'text-[var(--label-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--label-primary)]'
+                      )}
                     >
-                      {p.name.slice(0, 1).toUpperCase()}
-                    </span>
-                    <span className="truncate">{p.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                      {p.logo ? (
+                        <img src={p.logo} alt={p.name} className="w-5 h-5 rounded-[6px] object-cover shrink-0" />
+                      ) : (
+                        <span
+                          className="w-5 h-5 rounded-[6px] text-[9.5px] font-bold tracking-tight text-white flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: SPACE_COLORS[idx % SPACE_COLORS.length] }}
+                        >
+                          {getProductShortCode(p.name)}
+                        </span>
+                      )}
+                      <span className="truncate">{p.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Execution & KPI */}
-        <div>
-          <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
-            Execution & KPI
-          </div>
-          <div className="mt-0.5 space-y-0.5">
-            <NavLink to="/performance" className={navLinkClass}>
+        <div className={collapsed ? 'pt-2 border-t border-[var(--separator)]/70' : ''}>
+          {!collapsed && (
+            <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
+              Execution & KPI
+            </div>
+          )}
+          <div className={cn('space-y-0.5', !collapsed && 'mt-0.5')}>
+            <NavLink to="/performance" title={collapsed ? 'Team Performance' : undefined} className={navLinkClass}>
               <span className="flex items-center gap-2.5">
-                <TrendingUp className="w-4 h-4 shrink-0" /> Team Performance
+                <TrendingUp className="w-4 h-4 shrink-0" />
+                {!collapsed && 'Team Performance'}
               </span>
             </NavLink>
-            <NavLink to="/tasks" className={navLinkClass}>
+            <NavLink to="/tasks" title={collapsed ? 'Everything (Tasks)' : undefined} className={navLinkClass}>
               <span className="flex items-center gap-2.5">
-                <CheckSquare className="w-4 h-4 shrink-0" /> Everything (Tasks)
+                <CheckSquare className="w-4 h-4 shrink-0" />
+                {!collapsed && 'Everything (Tasks)'}
               </span>
             </NavLink>
-            <NavLink to="/sprints" className={navLinkClass}>
+            <NavLink to="/sprints" title={collapsed ? 'Sprints' : undefined} className={navLinkClass}>
               <span className="flex items-center gap-2.5">
-                <Zap className="w-4 h-4 shrink-0" /> Sprints
+                <Zap className="w-4 h-4 shrink-0" />
+                {!collapsed && 'Sprints'}
               </span>
             </NavLink>
           </div>
         </div>
 
         {/* Product & Quality */}
-        <div>
-          <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
-            Product & Release
-          </div>
-          <div className="mt-0.5 space-y-0.5">
-            <NavLink to="/roadmap" className={navLinkClass}>
+        <div className={collapsed ? 'pt-2 border-t border-[var(--separator)]/70' : ''}>
+          {!collapsed && (
+            <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
+              Product & Release
+            </div>
+          )}
+          <div className={cn('space-y-0.5', !collapsed && 'mt-0.5')}>
+            <NavLink to="/roadmap" title={collapsed ? 'Roadmap' : undefined} className={navLinkClass}>
               <span className="flex items-center gap-2.5">
-                <Map className="w-4 h-4 shrink-0" /> Roadmap
+                <Map className="w-4 h-4 shrink-0" />
+                {!collapsed && 'Roadmap'}
               </span>
             </NavLink>
-            <NavLink to="/prds" className={navLinkClass}>
+            <NavLink to="/prds" title={collapsed ? 'PRDs & Specs' : undefined} className={navLinkClass}>
               <span className="flex items-center gap-2.5">
-                <FileText className="w-4 h-4 shrink-0" /> PRDs & Specs
+                <FileText className="w-4 h-4 shrink-0" />
+                {!collapsed && 'PRDs & Specs'}
               </span>
             </NavLink>
-            <NavLink to="/qa" className={navLinkClass}>
+            <NavLink to="/qa" title={collapsed ? 'QA Test Cases' : undefined} className={navLinkClass}>
               <span className="flex items-center gap-2.5">
-                <FlaskConical className="w-4 h-4 shrink-0" /> QA Test Cases
+                <FlaskConical className="w-4 h-4 shrink-0" />
+                {!collapsed && 'QA Test Cases'}
               </span>
             </NavLink>
-            <NavLink to="/deployments" className={navLinkClass}>
+            <NavLink to="/deployments" title={collapsed ? 'Deployments' : undefined} className={navLinkClass}>
               <span className="flex items-center gap-2.5">
-                <Rocket className="w-4 h-4 shrink-0" /> Deployments
+                <Rocket className="w-4 h-4 shrink-0" />
+                {!collapsed && 'Deployments'}
               </span>
             </NavLink>
-            <NavLink to="/incidents" className={navLinkClass}>
+            <NavLink to="/incidents" title={collapsed ? 'Incidents' : undefined} className={navLinkClass}>
               <span className="flex items-center gap-2.5">
-                <AlertTriangle className="w-4 h-4 shrink-0" /> Incidents
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                {!collapsed && 'Incidents'}
               </span>
             </NavLink>
-            <NavLink to="/tickets" className={navLinkClass}>
+            <NavLink to="/tickets" title={collapsed ? 'Support Tickets' : undefined} className={navLinkClass}>
               <span className="flex items-center gap-2.5">
-                <Ticket className="w-4 h-4 shrink-0" /> Support Tickets
+                <Ticket className="w-4 h-4 shrink-0" />
+                {!collapsed && 'Support Tickets'}
               </span>
             </NavLink>
           </div>
         </div>
 
         {/* Workspace Admin */}
-        <div>
-          <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
-            Workspace
-          </div>
-          <div className="mt-0.5 space-y-0.5">
-            <NavLink to="/ops" className={navLinkClass}>
+        <div className={collapsed ? 'pt-2 border-t border-[var(--separator)]/70' : ''}>
+          {!collapsed && (
+            <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
+              Workspace
+            </div>
+          )}
+          <div className={cn('space-y-0.5', !collapsed && 'mt-0.5')}>
+            <NavLink to="/ops" title={collapsed ? 'Ops & Logs' : undefined} className={navLinkClass}>
               <span className="flex items-center gap-2.5">
-                <Terminal className="w-4 h-4 shrink-0" /> Ops & Logs
+                <Terminal className="w-4 h-4 shrink-0" />
+                {!collapsed && 'Ops & Logs'}
               </span>
             </NavLink>
-            <NavLink to="/settings" className={navLinkClass}>
+            <NavLink to="/settings" title={collapsed ? 'Settings' : undefined} className={navLinkClass}>
               <span className="flex items-center gap-2.5">
-                <Settings className="w-4 h-4 shrink-0" /> Settings
+                <Settings className="w-4 h-4 shrink-0" />
+                {!collapsed && 'Settings'}
               </span>
             </NavLink>
           </div>
@@ -342,41 +488,50 @@ export function AppShell() {
 
       {/* Bottom Profile & Appearance Controls */}
       <div className="p-2.5 border-t border-[var(--separator)] space-y-2 shrink-0">
-        {demoMode && (
+        {!collapsed && demoMode && (
           <div className="px-2.5 py-2 rounded-xl bg-[var(--sys-blue)]/8 border border-[var(--sys-blue)]/20">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--sys-blue)] mb-1">
               <Sparkles className="w-3 h-3" /> Preview Role Perspective
             </div>
-            <select
-              aria-label="Switch preview role"
+            <SelectField
+              size="sm"
+              ariaLabel="Switch preview role"
               value={user?.role_name || 'Lead'}
-              onChange={(e) => {
-                switchDemoRole(e.target.value).then(() => setRefreshTrigger((n) => n + 1));
+              onChange={(val) => {
+                switchDemoRole(val).then(() => setRefreshTrigger((n) => n + 1));
               }}
-              className="w-full h-7 px-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] cursor-pointer"
-            >
-              <option value="Lead">Lead / Admin View</option>
-              <option value="Product Manager">Product Manager View</option>
-              <option value="Backend">Backend Engineer View</option>
-              <option value="Quality Assurance">QA Engineer View</option>
-            </select>
+              options={[
+                { value: 'Lead', label: 'Lead / Admin View' },
+                { value: 'Product Manager', label: 'Product Manager View' },
+                { value: 'Backend', label: 'Backend Engineer View' },
+                { value: 'Quality Assurance', label: 'QA Engineer View' },
+              ]}
+              className="w-full"
+            />
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-2 px-1.5 py-1">
+        <div
+          className={cn(
+            'flex items-center gap-2',
+            collapsed ? 'flex-col py-1' : 'justify-between px-1.5 py-1'
+          )}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             <Avatar name={user?.name} src={user?.profile_picture} size="sm" />
-            <div className="min-w-0">
-              <div className="text-[13px] font-semibold text-[var(--label-primary)] truncate leading-tight">
-                {user?.name || 'Member'}
+            {!collapsed && (
+              <div className="min-w-0">
+                <div className="text-[13px] font-semibold text-[var(--label-primary)] truncate leading-tight">
+                  {user?.name || 'Member'}
+                </div>
+                <div className="text-[11px] text-[var(--label-secondary)] truncate">
+                  {user?.role_name || 'Team Member'}
+                </div>
               </div>
-              <div className="text-[11px] text-[var(--label-secondary)] truncate">
-                {user?.role_name || 'Team Member'}
-              </div>
-            </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-0.5 shrink-0">
+          <div className={cn('flex items-center gap-0.5 shrink-0', collapsed && 'flex-col')}>
             <button
               type="button"
               onClick={toggleTheme}
@@ -402,13 +557,19 @@ export function AppShell() {
         </div>
       </div>
     </div>
-  );
+    );
+  };
 
   return (
     <div className="min-h-screen flex bg-[var(--bg-canvas)] text-[var(--label-primary)]">
-      {/* Desktop Translucent Liquid Glass Sidebar */}
-      <aside className="hidden lg:block w-[252px] shrink-0 sticky top-0 h-screen glass-sidebar z-30">
-        {sidebarContent}
+      {/* Desktop Translucent Liquid Glass Sidebar (Collapsible & Expandable) */}
+      <aside
+        className={cn(
+          'hidden lg:block shrink-0 sticky top-0 h-screen glass-sidebar z-30 transition-[width] duration-200 ease-out overflow-hidden',
+          sidebarCollapsed ? 'w-[68px]' : 'w-[252px]'
+        )}
+      >
+        {renderSidebarContent(sidebarCollapsed)}
       </aside>
 
       {/* Mobile Drawer Sidebar */}
@@ -428,7 +589,7 @@ export function AppShell() {
               mobileDrawerClosing ? 'animate-drawer-slide-left-out' : 'animate-drawer-slide-left'
             )}
           >
-            {sidebarContent}
+            {renderSidebarContent(false)}
           </aside>
         </div>
       )}
@@ -445,6 +606,19 @@ export function AppShell() {
               className="lg:hidden p-1.5 rounded-lg text-[var(--label-secondary)] hover:bg-[var(--bg-hover)]"
             >
               <Menu className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--label-secondary)] hover:text-[var(--label-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors shrink-0"
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" />
+              )}
             </button>
             <h1 className="text-[15px] font-semibold text-[var(--label-primary)] font-display truncate">
               {pageTitle}
@@ -497,10 +671,12 @@ export function AppShell() {
               </kbd>
             </button>
 
-            <Button size="sm" onClick={() => openCreateTask(activeProductId ? Number(activeProductId) : undefined)}>
-              <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">New Task</span>
-            </Button>
+            {location.pathname !== '/' && (
+              <Button size="sm" onClick={() => openCreateTask()}>
+                <Plus className="w-4 h-4" />
+                <span className="hidden sm:inline">New Task</span>
+              </Button>
+            )}
           </div>
         </header>
 
@@ -521,6 +697,58 @@ export function AppShell() {
           />
         </main>
       </div>
+
+      {/* Collapsed Sidebar "Product" Popover Menu */}
+      {sidebarCollapsed && collapsedProductMenuOpen && (
+        <div
+          ref={collapsedProductPopoverRef}
+          role="menu"
+          style={{
+            position: 'fixed',
+            top: collapsedProductMenuPos.top,
+            left: collapsedProductMenuPos.left,
+            zIndex: 60,
+          }}
+          className="hidden lg:block w-[200px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 space-y-0.5"
+        >
+          <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)] flex items-center justify-between">
+            <span>Product</span>
+            <span className="tabular-nums">{products.length}</span>
+          </div>
+          {products.map((p, idx) => {
+            const isSelected = location.pathname === '/tasks' && activeProductId === String(p.id);
+            return (
+              <button
+                key={p.id}
+                role="menuitem"
+                type="button"
+                onClick={() => {
+                  navigate(`/tasks?product_id=${p.id}`);
+                  setCollapsedProductMenuOpen(false);
+                }}
+                className={cn(
+                  'w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[9px] text-[13px] font-medium transition-colors cursor-pointer text-left',
+                  isSelected
+                    ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
+                    : 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)]'
+                )}
+              >
+                {p.logo ? (
+                  <img src={p.logo} alt={p.name} className="w-5 h-5 rounded-[6px] object-cover shrink-0" />
+                ) : (
+                  <span
+                    className="w-5 h-5 rounded-[6px] text-[9.5px] font-bold tracking-tight text-white flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: SPACE_COLORS[idx % SPACE_COLORS.length] }}
+                  >
+                    {getProductShortCode(p.name)}
+                  </span>
+                )}
+                <span className="truncate">{p.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Global Overlays */}
       <CommandPalette

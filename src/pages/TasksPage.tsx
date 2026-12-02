@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import {
   List,
@@ -12,12 +12,13 @@ import {
   Bug,
   Calendar,
   CheckSquare,
+  GripVertical,
 } from 'lucide-react';
 import { productApi, taskApi } from '../lib/api';
 import type { BoardColumnResponse, ProductResponse, TaskResponse } from '../types/api';
 import type { WorkspaceOutletContext } from '../components/layout/AppShell';
 import { DEFAULT_TASK_STATUSES, getStatusMeta } from '../lib/status';
-import { formatShortDate } from '../lib/utils';
+import { cn, formatShortDate } from '../lib/utils';
 import {
   Avatar,
   Button,
@@ -31,13 +32,30 @@ import {
 import { useToast } from '../context/ToastContext';
 
 type TaskViewMode = 'list' | 'board';
+const VIEW_MODE_STORAGE_KEY = 'kpi_tasks_view_mode_v1';
 
 export function TasksPage() {
   const { openTaskInspector, openCreateTask, refreshTrigger } = useOutletContext<WorkspaceOutletContext>();
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [viewMode, setViewMode] = useState<TaskViewMode>('list');
+  const [viewMode, setViewModeState] = useState<TaskViewMode>(() => {
+    try {
+      const saved = sessionStorage.getItem(VIEW_MODE_STORAGE_KEY);
+      return saved === 'board' || saved === 'list' ? saved : 'list';
+    } catch {
+      return 'list';
+    }
+  });
+  const setViewMode = (mode: TaskViewMode) => {
+    setViewModeState(mode);
+    try {
+      sessionStorage.setItem(VIEW_MODE_STORAGE_KEY, mode);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   const [products, setProducts] = useState<ProductResponse[]>([]);
   const [tasks, setTasks] = useState<TaskResponse[]>([]);
   const [board, setBoard] = useState<Record<string, BoardColumnResponse>>({});
@@ -46,52 +64,243 @@ export function TasksPage() {
   const [priority, setPriority] = useState('');
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
+  // Drag & Drop state (Board & List views)
+  const [draggingTaskId, setDraggingTaskId] = useState<number | null>(null);
+  const [draggingSourceStatus, setDraggingSourceStatus] = useState<string | null>(null);
+  const [dragOverStatus, setDragOverStatus] = useState<string | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  const dragTaskRef = useRef<{ task: TaskResponse; sourceStatus: string } | null>(null);
+  const justDraggedRef = useRef(false);
+  const boardScrollRef = useRef<HTMLDivElement>(null);
+
   const selectedProductId = searchParams.get('product_id') || '';
 
   useEffect(() => {
     productApi.list().then(setProducts).catch(() => {});
   }, []);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const filters = {
-        product_id: selectedProductId || undefined,
-        priority: priority || undefined,
-        search: search.trim() || undefined,
-        limit: 100,
-      };
-      if (viewMode === 'list') {
-        const res = await taskApi.list(filters);
-        setTasks(res.tasks);
-      } else {
-        const res = await taskApi.board(filters);
-        setBoard(res);
+  const loadData = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const filters = {
+          product_id: selectedProductId || undefined,
+          priority: priority || undefined,
+          search: search.trim() || undefined,
+          limit: 100,
+        };
+        if (viewMode === 'list') {
+          const res = await taskApi.list(filters);
+          setTasks(res.tasks);
+        } else {
+          const res = await taskApi.board(filters);
+          setBoard(res);
+        }
+      } catch (err) {
+        toast('Could not load tasks', 'error', err instanceof Error ? err.message : '');
+      } finally {
+        if (!silent) setLoading(false);
       }
-    } catch (err) {
-      toast('Could not load tasks', 'error', err instanceof Error ? err.message : '');
-    } finally {
-      setLoading(false);
-    }
-  }, [viewMode, selectedProductId, priority, search, toast]);
+    },
+    [viewMode, selectedProductId, priority, search, toast]
+  );
 
   useEffect(() => {
-    loadData();
+    loadData(false);
   }, [loadData, refreshTrigger]);
 
+  // Optimistic status update (shared by dropdowns & drag-and-drop)
+  const moveTaskOptimistically = useCallback(
+    async (
+      task: TaskResponse,
+      sourceStatus: string,
+      targetStatus: string,
+      targetInsertIndex?: number
+    ) => {
+      const normSource = sourceStatus.toLowerCase();
+      const normTarget = targetStatus.toLowerCase();
+      const statusChanged = normSource !== normTarget;
+
+      // Snapshot for rollback if API fails
+      const prevBoard = structuredClone(board);
+      const prevTasks = [...tasks];
+
+      // 1. Optimistically update Board columns
+      let targetColumnTasksAfter: TaskResponse[] = [];
+      setBoard((curr) => {
+        const next: Record<string, BoardColumnResponse> = { ...curr };
+        const srcCol = next[normSource] || { tasks: [], total: 0, page: 1, limit: 20 };
+        const dstCol = next[normTarget] || { tasks: [], total: 0, page: 1, limit: 20 };
+
+        const srcIndex = srcCol.tasks.findIndex((t) => t.id === task.id);
+
+        if (!statusChanged) {
+          if (typeof targetInsertIndex !== 'number' || srcIndex === -1) return curr;
+          const copy = [...srcCol.tasks];
+          const [removed] = copy.splice(srcIndex, 1);
+          const adjustedIdx = targetInsertIndex > srcIndex ? targetInsertIndex - 1 : targetInsertIndex;
+          const clamped = Math.max(0, Math.min(copy.length, adjustedIdx));
+          if (clamped === srcIndex) return curr;
+          copy.splice(clamped, 0, removed);
+          targetColumnTasksAfter = copy;
+          next[normSource] = { ...srcCol, tasks: copy };
+          return next;
+        }
+
+        const updatedSrcTasks = srcCol.tasks.filter((t) => t.id !== task.id);
+        const movedTask: TaskResponse = {
+          ...task,
+          status: normTarget,
+          updated_at: new Date().toISOString(),
+        };
+        const updatedDstTasks = [...dstCol.tasks.filter((t) => t.id !== task.id)];
+        const insertAt =
+          typeof targetInsertIndex === 'number'
+            ? Math.max(0, Math.min(updatedDstTasks.length, targetInsertIndex))
+            : updatedDstTasks.length;
+        updatedDstTasks.splice(insertAt, 0, movedTask);
+        targetColumnTasksAfter = updatedDstTasks;
+
+        next[normSource] = {
+          ...srcCol,
+          tasks: updatedSrcTasks,
+          total: Math.max(0, (srcCol.total || srcCol.tasks.length) - (srcIndex !== -1 ? 1 : 0)),
+        };
+        next[normTarget] = {
+          ...dstCol,
+          tasks: updatedDstTasks,
+          total: (dstCol.total || dstCol.tasks.length) + 1,
+        };
+        return next;
+      });
+
+      // 2. Optimistically update List tasks state
+      if (statusChanged) {
+        setTasks((curr) =>
+          curr.map((t) =>
+            t.id === task.id ? { ...t, status: normTarget, updated_at: new Date().toISOString() } : t
+          )
+        );
+      }
+
+      // 3. Persist to backend without skeleton flash
+      try {
+        if (statusChanged) {
+          await taskApi.updateStatus(task.id, normTarget);
+          toast('Status updated', 'success', `${task.task_code} → ${getStatusMeta(normTarget).label}`);
+        }
+        if (targetColumnTasksAfter.length > 0) {
+          await taskApi
+            .reorder(targetColumnTasksAfter.map((t, idx) => ({ id: t.id, order_index: idx })))
+            .catch(() => {});
+        }
+      } catch (err) {
+        setBoard(prevBoard);
+        setTasks(prevTasks);
+        toast('Status update failed', 'error', err instanceof Error ? err.message : '');
+      }
+    },
+    [board, tasks, toast]
+  );
+
   const handleQuickStatus = async (task: TaskResponse, nextStatus: string) => {
-    try {
-      await taskApi.updateStatus(task.id, nextStatus);
-      toast('Status updated', 'success', `${task.task_code} → ${getStatusMeta(nextStatus).label}`);
-      loadData();
-    } catch (err) {
-      toast('Status update failed', 'error', err instanceof Error ? err.message : '');
+    await moveTaskOptimistically(task, task.status, nextStatus);
+  };
+
+  // Drag & Drop handlers
+  const handleDragStart = (e: React.DragEvent<HTMLElement>, task: TaskResponse, sourceStatus: string) => {
+    dragTaskRef.current = { task, sourceStatus: sourceStatus.toLowerCase() };
+    setDraggingTaskId(task.id);
+    setDraggingSourceStatus(sourceStatus.toLowerCase());
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(task.id));
+  };
+
+  const resetDragState = () => {
+    dragTaskRef.current = null;
+    setDraggingTaskId(null);
+    setDraggingSourceStatus(null);
+    setDragOverStatus(null);
+    setDragOverIndex(null);
+  };
+
+  const handleDragEnd = () => {
+    justDraggedRef.current = true;
+    window.setTimeout(() => {
+      justDraggedRef.current = false;
+    }, 140);
+    resetDragState();
+  };
+
+  const handleBoardAutoScroll = (clientX: number) => {
+    const el = boardScrollRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const edgeThreshold = 84;
+    if (clientX - rect.left < edgeThreshold) {
+      el.scrollLeft -= 16;
+    } else if (rect.right - clientX < edgeThreshold) {
+      el.scrollLeft += 16;
     }
+  };
+
+  const handleColumnDragOver = (
+    e: React.DragEvent<HTMLElement>,
+    targetStatus: string,
+    columnTaskCount: number
+  ) => {
+    if (!dragTaskRef.current) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    handleBoardAutoScroll(e.clientX);
+    if (dragOverStatus !== targetStatus) {
+      setDragOverStatus(targetStatus);
+      setDragOverIndex(columnTaskCount);
+    }
+  };
+
+  const handleCardDragOver = (
+    e: React.DragEvent<HTMLElement>,
+    targetStatus: string,
+    cardIndex: number
+  ) => {
+    if (!dragTaskRef.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'move';
+    handleBoardAutoScroll(e.clientX);
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const isAfter = e.clientY > rect.top + rect.height / 2;
+    const nextIdx = isAfter ? cardIndex + 1 : cardIndex;
+
+    if (dragOverStatus !== targetStatus) setDragOverStatus(targetStatus);
+    if (dragOverIndex !== nextIdx) setDragOverIndex(nextIdx);
+  };
+
+  const handleDropOnStatus = async (e: React.DragEvent<HTMLElement>, targetStatus: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const payload = dragTaskRef.current;
+    const insertIdx = dragOverStatus === targetStatus ? dragOverIndex ?? undefined : undefined;
+    resetDragState();
+    if (!payload) return;
+
+    await moveTaskOptimistically(payload.task, payload.sourceStatus, targetStatus, insertIdx);
   };
 
   const toggleGroup = (st: string) => {
     setCollapsedGroups((prev) => ({ ...prev, [st]: !prev[st] }));
   };
+
+  // Board columns: canonical workflow statuses + any custom product statuses present in board response
+  const boardStatuses = useMemo(() => {
+    const extras = Object.keys(board)
+      .map((k) => k.toLowerCase())
+      .filter((k) => !(DEFAULT_TASK_STATUSES as readonly string[]).includes(k));
+    return [...DEFAULT_TASK_STATUSES, ...extras];
+  }, [board]);
 
   // Group tasks by canonical status order for ClickUp-style List View
   const groupedList = DEFAULT_TASK_STATUSES.map((st) => ({
@@ -99,7 +308,6 @@ export function TasksPage() {
     items: tasks.filter((t) => t.status.toLowerCase() === st),
   })).filter((g) => g.items.length > 0);
 
-  // Include any custom product statuses not in default list
   const extraStatuses = Array.from(
     new Set(
       tasks
@@ -139,7 +347,7 @@ export function TasksPage() {
             }}
             className="h-9 px-3 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[13px] text-[var(--label-primary)] cursor-pointer"
           >
-            <option value="">All Product Spaces</option>
+            <option value="">All Products</option>
             {products.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -191,7 +399,7 @@ export function TasksPage() {
           <Skeleton className="h-44 w-full" />
         </div>
       ) : viewMode === 'list' ? (
-        /* CLICKUP-STYLE GROUPED LIST VIEW */
+        /* CLICKUP-STYLE GROUPED LIST VIEW (with Drag & Drop across status groups) */
         groupedList.length === 0 ? (
           <EmptyState
             icon={<CheckSquare className="w-6 h-6" />}
@@ -207,8 +415,18 @@ export function TasksPage() {
           <div className="space-y-4">
             {groupedList.map((group) => {
               const isCollapsed = collapsedGroups[group.status];
+              const isDropTarget =
+                dragOverStatus === group.status && draggingSourceStatus !== group.status;
               return (
-                <section key={group.status} className="apple-card overflow-hidden">
+                <section
+                  key={group.status}
+                  onDragOver={(e) => handleColumnDragOver(e, group.status, group.items.length)}
+                  onDrop={(e) => handleDropOnStatus(e, group.status)}
+                  className={cn(
+                    'apple-card overflow-hidden transition-all',
+                    isDropTarget && 'ring-2 ring-[var(--sys-blue)] border-[var(--sys-blue)] bg-[var(--sys-blue)]/[0.03]'
+                  )}
+                >
                   {/* Group Header */}
                   <div className="px-4 py-2.5 bg-[var(--bg-surface-secondary)]/55 border-b border-[var(--separator)] flex items-center justify-between gap-3">
                     <button
@@ -256,8 +474,16 @@ export function TasksPage() {
                           {group.items.map((task) => (
                             <tr
                               key={task.id}
-                              onClick={() => openTaskInspector(task.id)}
-                              className="hover:bg-[var(--bg-hover)] transition-colors cursor-pointer group"
+                              draggable
+                              onDragStart={(e) => handleDragStart(e, task, group.status)}
+                              onDragEnd={handleDragEnd}
+                              onClick={() => {
+                                if (!justDraggedRef.current) openTaskInspector(task.id);
+                              }}
+                              className={cn(
+                                'hover:bg-[var(--bg-hover)] transition-colors cursor-grab active:cursor-grabbing group',
+                                draggingTaskId === task.id && 'opacity-45'
+                              )}
                             >
                               <td className="py-2.5 pl-4 pr-3 font-mono-code text-[12px] text-[var(--label-secondary)] whitespace-nowrap">
                                 {task.task_code}
@@ -337,21 +563,39 @@ export function TasksPage() {
           </div>
         )
       ) : (
-        /* CLICKUP-STYLE KANBAN BOARD VIEW (/tasks/board) */
-        <div className="flex gap-4 overflow-x-auto pb-4 -mx-1 px-1">
-          {DEFAULT_TASK_STATUSES.map((st) => {
+        /* CLICKUP-STYLE KANBAN BOARD VIEW (/tasks/board) WITH DRAG & DROP */
+        <div ref={boardScrollRef} className="flex gap-4 overflow-x-auto pb-4 -mx-1 px-1">
+          {boardStatuses.map((st) => {
             const col = board[st] || { tasks: [], total: 0, page: 1, limit: 20 };
             const meta = getStatusMeta(st);
+            const isOverColumn = dragOverStatus === st && draggingTaskId !== null;
+            const isCrossColumnDrop = isOverColumn && draggingSourceStatus !== st;
+
             return (
               <div
                 key={st}
-                className="w-[300px] shrink-0 rounded-2xl bg-[var(--bg-surface-secondary)]/65 border border-[var(--separator)] flex flex-col max-h-[calc(100vh-195px)]"
+                onDragOver={(e) => handleColumnDragOver(e, st, col.tasks.length)}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setDragOverStatus((curr) => (curr === st ? null : curr));
+                  }
+                }}
+                onDrop={(e) => handleDropOnStatus(e, st)}
+                className={cn(
+                  'w-[300px] shrink-0 rounded-2xl border flex flex-col max-h-[calc(100vh-195px)] transition-all duration-150',
+                  isOverColumn
+                    ? 'bg-[var(--sys-blue)]/[0.05] border-[var(--sys-blue)] ring-2 ring-[var(--sys-blue)]/20'
+                    : 'bg-[var(--bg-surface-secondary)]/65 border-[var(--separator)]'
+                )}
               >
-                <div className="px-3.5 py-3 flex items-center justify-between border-b border-[var(--separator)]">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: meta.dotColor }} />
-                    <span className="text-[13px] font-semibold text-[var(--label-primary)]">{meta.label}</span>
-                    <span className="text-[11.5px] font-semibold tabular-nums px-1.5 py-0.2 rounded-full bg-[var(--bg-surface)] text-[var(--label-secondary)] border border-[var(--separator)]">
+                {/* Column Header */}
+                <div className="px-3.5 py-3 flex items-center justify-between border-b border-[var(--separator)] shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: meta.dotColor }} />
+                    <span className="text-[13px] font-semibold text-[var(--label-primary)] truncate">
+                      {meta.label}
+                    </span>
+                    <span className="text-[11.5px] font-semibold tabular-nums px-1.5 py-0.2 rounded-full bg-[var(--bg-surface)] text-[var(--label-secondary)] border border-[var(--separator)] shrink-0">
                       {col.total}
                     </span>
                   </div>
@@ -359,78 +603,101 @@ export function TasksPage() {
                     type="button"
                     onClick={() => openCreateTask(selectedProductId ? Number(selectedProductId) : undefined, st)}
                     aria-label={`Add task in ${meta.label}`}
-                    className="p-1 rounded-lg text-[var(--label-tertiary)] hover:text-[var(--sys-blue)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                    className="p-1 rounded-lg text-[var(--label-tertiary)] hover:text-[var(--sys-blue)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
                   >
                     <Plus className="w-4 h-4" />
                   </button>
                 </div>
 
-                <div className="p-2.5 space-y-2.5 overflow-y-auto flex-1">
+                {/* Column Drop Body */}
+                <div className="p-2.5 space-y-2.5 overflow-y-auto flex-1 min-h-[120px]">
                   {col.tasks.length === 0 ? (
-                    <div className="py-8 text-center text-[12px] text-[var(--label-tertiary)]">
-                      No tasks in {meta.label}
+                    <div
+                      className={cn(
+                        'py-8 px-3 rounded-xl border border-dashed text-center text-[12px] transition-colors',
+                        isCrossColumnDrop
+                          ? 'border-[var(--sys-blue)] bg-[var(--sys-blue)]/8 text-[var(--sys-blue)] font-medium'
+                          : 'border-transparent text-[var(--label-tertiary)]'
+                      )}
+                    >
+                      {isCrossColumnDrop ? `Drop to move → ${meta.label}` : `No tasks in ${meta.label}`}
                     </div>
                   ) : (
-                    col.tasks.map((task) => (
-                      <div
-                        key={task.id}
-                        onClick={() => openTaskInspector(task.id)}
-                        className="apple-card p-3.5 space-y-2.5 hover:border-[var(--sys-blue)]/45 transition-all cursor-pointer"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono-code text-[11px] font-medium text-[var(--label-tertiary)]">
-                            {task.task_code} · {task.product_name}
-                          </span>
-                          <span className="font-mono-code text-[11.5px] font-semibold text-[var(--sys-blue)] tabular-nums">
-                            {task.total_points} pts
-                          </span>
-                        </div>
+                    <>
+                      {col.tasks.map((task, idx) => {
+                        const isDragging = draggingTaskId === task.id;
+                        const showDropLineBefore = isOverColumn && dragOverIndex === idx;
 
-                        <h4 className="text-[13.5px] font-medium text-[var(--label-primary)] leading-snug">
-                          {task.title}
-                        </h4>
-
-                        <div className="flex items-center justify-between gap-2 pt-1">
-                          <div className="flex items-center gap-1.5">
-                            <PriorityBadge priority={task.priority} />
-                            {task.due_date && (
-                              <span className="inline-flex items-center gap-1 text-[11px] text-[var(--label-tertiary)]">
-                                <Calendar className="w-3 h-3" /> {formatShortDate(task.due_date)}
-                              </span>
+                        return (
+                          <React.Fragment key={task.id}>
+                            {showDropLineBefore && (
+                              <div className="h-1 rounded-full bg-[var(--sys-blue)] mx-1 transition-all" />
                             )}
-                          </div>
-                          <div className="flex -space-x-1.5">
-                            {(task.assignees || []).slice(0, 3).map((a) => (
-                              <Avatar key={a.id} name={a.user_name} src={a.profile_picture} size="xs" />
-                            ))}
-                          </div>
-                        </div>
+                            <div
+                              draggable
+                              onDragStart={(e) => handleDragStart(e, task, st)}
+                              onDragEnd={handleDragEnd}
+                              onDragOver={(e) => handleCardDragOver(e, st, idx)}
+                              onDrop={(e) => handleDropOnStatus(e, st)}
+                              onClick={() => {
+                                if (!justDraggedRef.current) openTaskInspector(task.id);
+                              }}
+                              className={cn(
+                                'group apple-card p-3.5 space-y-2.5 hover:border-[var(--sys-blue)]/45 transition-all cursor-grab active:cursor-grabbing select-none',
+                                isDragging && 'opacity-40 scale-[0.98] ring-2 ring-[var(--sys-blue)]/40'
+                              )}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1 font-mono-code text-[11px] font-medium text-[var(--label-tertiary)] min-w-0">
+                                  <GripVertical className="w-3.5 h-3.5 -ml-1 text-[var(--label-quaternary)] opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
+                                  <span className="truncate">
+                                    {task.task_code} · {task.product_name}
+                                  </span>
+                                </span>
+                                <span className="font-mono-code text-[11.5px] font-semibold text-[var(--sys-blue)] tabular-nums shrink-0">
+                                  {task.total_points} pts
+                                </span>
+                              </div>
 
-                        <div
-                          className="pt-2 border-t border-[var(--separator)] flex items-center justify-between"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <div className="flex items-center gap-2 text-[11px] text-[var(--label-tertiary)]">
-                            {task.test_cases_count ? <span>TC: {task.test_cases_count}</span> : null}
-                            {task.bugs_count ? (
-                              <span className="text-[var(--sys-red)]">Bugs: {task.bugs_count}</span>
-                            ) : null}
-                          </div>
-                          <select
-                            aria-label={`Move ${task.task_code}`}
-                            value={task.status}
-                            onChange={(e) => handleQuickStatus(task, e.target.value)}
-                            className="h-6 px-1.5 rounded-md bg-[var(--bg-surface-secondary)] text-[11px] text-[var(--label-secondary)] border border-[var(--separator)] cursor-pointer"
-                          >
-                            {DEFAULT_TASK_STATUSES.map((opt) => (
-                              <option key={opt} value={opt}>
-                                Move → {getStatusMeta(opt).label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                    ))
+                              <h4 className="text-[13.5px] font-medium text-[var(--label-primary)] leading-snug">
+                                {task.title}
+                              </h4>
+
+                              <div className="flex items-center justify-between gap-2 pt-1">
+                                <div className="flex items-center gap-1.5">
+                                  <PriorityBadge priority={task.priority} />
+                                  {task.due_date && (
+                                    <span className="inline-flex items-center gap-1 text-[11px] text-[var(--label-tertiary)]">
+                                      <Calendar className="w-3 h-3" /> {formatShortDate(task.due_date)}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex -space-x-1.5">
+                                  {(task.assignees || []).slice(0, 3).map((a) => (
+                                    <Avatar key={a.id} name={a.user_name} src={a.profile_picture} size="xs" />
+                                  ))}
+                                </div>
+                              </div>
+
+                              {Boolean(task.test_cases_count || task.bugs_count || task.subtasks?.length) && (
+                                <div className="pt-2 border-t border-[var(--separator)] flex items-center gap-3 text-[11px] text-[var(--label-tertiary)]">
+                                  {task.subtasks && task.subtasks.length > 0 ? (
+                                    <span>{task.subtasks.length} subtasks</span>
+                                  ) : null}
+                                  {task.test_cases_count ? <span>TC: {task.test_cases_count}</span> : null}
+                                  {task.bugs_count ? (
+                                    <span className="text-[var(--sys-red)]">Bugs: {task.bugs_count}</span>
+                                  ) : null}
+                                </div>
+                              )}
+                            </div>
+                          </React.Fragment>
+                        );
+                      })}
+                      {isOverColumn && dragOverIndex !== null && dragOverIndex >= col.tasks.length && (
+                        <div className="h-1 rounded-full bg-[var(--sys-blue)] mx-1 transition-all" />
+                      )}
+                    </>
                   )}
                 </div>
               </div>

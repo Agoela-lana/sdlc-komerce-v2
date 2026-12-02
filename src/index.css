@@ -201,26 +201,20 @@ body {
   }
 }
 
-@keyframes drawerSlideLeftBounce {
-  0% {
+@keyframes drawerSlideLeftIn {
+  from {
     transform: translateX(-100%);
   }
-  70% {
-    transform: translateX(8px);
-  }
-  100% {
+  to {
     transform: translateX(0);
   }
 }
 
-@keyframes drawerSlideRightBounce {
-  0% {
+@keyframes drawerSlideRightIn {
+  from {
     transform: translateX(100%);
   }
-  70% {
-    transform: translateX(-8px);
-  }
-  100% {
+  to {
     transform: translateX(0);
   }
 }
@@ -249,15 +243,21 @@ body {
   }
 }
 
-@keyframes drawerSlideLeftBounceOut {
-  0% {
+@keyframes drawerSlideLeftOut {
+  from {
     transform: translateX(0);
   }
-  25% {
-    transform: translateX(8px);
-  }
-  100% {
+  to {
     transform: translateX(-100%);
+  }
+}
+
+@keyframes drawerSlideRightOut {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
   }
 }
 
@@ -280,15 +280,19 @@ body {
 }
 
 .animate-drawer-slide-left {
-  animation: drawerSlideLeftBounce 280ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+  animation: drawerSlideLeftIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-drawer-slide-left-out {
-  animation: drawerSlideLeftBounceOut 240ms cubic-bezier(0.5, -0.2, 0.7, 0.3) both;
+  animation: drawerSlideLeftOut 220ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 .animate-drawer-slide-right {
-  animation: drawerSlideRightBounce 280ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+  animation: drawerSlideRightIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-drawer-slide-right-out {
+  animation: drawerSlideRightOut 220ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 /* Splash Screen — Studio Figma Vector Assembly & Curtain Slide-Up */

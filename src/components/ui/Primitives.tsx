@@ -1,5 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Flag, Loader2, Search, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Calendar,
+  CalendarPlus,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Flag,
+  Loader2,
+  MoreHorizontal,
+  RotateCcw,
+  Search,
+  X,
+} from 'lucide-react';
 import { cn, getInitials } from '../../lib/utils';
 import { getPriorityMeta, getStatusMeta } from '../../lib/status';
 
@@ -448,6 +462,12 @@ export function SelectField<T extends string = string>({
   disabled?: boolean;
   className?: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const selectedOption = options.find((o) => o.value === value);
   const hasGroups = options.some((o) => Boolean(o.group));
   const grouped = hasGroups
     ? options.reduce<Record<string, SelectOption<T>[]>>((acc, opt) => {
@@ -458,41 +478,140 @@ export function SelectField<T extends string = string>({
       }, {})
     : null;
 
-  return (
-    <div className={cn('relative inline-flex items-center', className)}>
-      {icon && (
-        <span className="pointer-events-none absolute left-2.5 text-[var(--label-tertiary)] flex items-center">
-          {icon}
-        </span>
-      )}
-      <select
-        aria-label={ariaLabel}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value as T)}
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    const onResize = () => setOpen(false);
+    const onScroll = (e: Event) => {
+      if (rootRef.current && e.target instanceof Node && rootRef.current.contains(e.target)) {
+        return;
+      }
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open]);
+
+  const toggleOpen = () => {
+    if (disabled) return;
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) {
+      const estHeight = Math.min(260, options.length * 34 + 24);
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      const openUp = spaceBelow < estHeight && spaceAbove > spaceBelow;
+      const width = Math.max(rect.width, 160);
+      const left = Math.min(Math.max(12, rect.left), Math.max(12, window.innerWidth - width - 12));
+      setMenuStyle({
+        position: 'fixed',
+        zIndex: 80,
+        minWidth: width,
+        left,
+        ...(openUp
+          ? { bottom: Math.max(12, window.innerHeight - rect.top + 6) }
+          : { top: Math.min(window.innerHeight - 12, rect.bottom + 6) }),
+      });
+    }
+    setOpen(true);
+  };
+
+  const renderOption = (opt: SelectOption<T>) => {
+    const active = opt.value === value;
+    return (
+      <button
+        key={opt.value}
+        type="button"
+        role="option"
+        aria-selected={active}
+        onClick={() => {
+          onChange(opt.value);
+          setOpen(false);
+        }}
         className={cn(
-          'appearance-none w-full rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[var(--label-primary)] font-medium focus:outline-none focus:border-[var(--sys-blue)] focus:ring-2 focus:ring-[var(--sys-blue)]/20 transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none',
-          size === 'sm' ? 'h-8 text-[12.5px] pr-7' : 'h-9 text-[13px] pr-8',
-          icon ? 'pl-8' : 'pl-3'
+          'w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] flex items-center justify-between gap-2 cursor-pointer transition-colors',
+          active
+            ? 'bg-[var(--bg-active)] text-[var(--sys-blue)] font-medium'
+            : 'hover:bg-[var(--bg-hover)] text-[var(--label-primary)]'
         )}
       >
-        {grouped
-          ? Object.entries(grouped).map(([groupLabel, groupOpts]) => (
-              <optgroup key={groupLabel} label={groupLabel}>
-                {groupOpts.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))
-          : options.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-      </select>
-      <ChevronDown className="pointer-events-none w-3.5 h-3.5 text-[var(--label-tertiary)] absolute right-2.5" />
+        <span className="truncate">{opt.label}</span>
+        {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+      </button>
+    );
+  };
+
+  return (
+    <div ref={rootRef} data-popover-root className={cn('relative inline-flex items-center', className)}>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={toggleOpen}
+        className={cn(
+          'w-full rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[var(--label-primary)] font-medium focus:outline-none focus:border-[var(--sys-blue)] focus:ring-2 focus:ring-[var(--sys-blue)]/20 transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none flex items-center justify-between gap-1.5 text-left',
+          size === 'sm' ? 'h-8 text-[12.5px] pr-2.5' : 'h-9 text-[13px] pr-2.5',
+          icon ? 'pl-8' : 'pl-3',
+          open && 'border-[var(--sys-blue)] ring-2 ring-[var(--sys-blue)]/20'
+        )}
+      >
+        {icon && (
+          <span className="pointer-events-none absolute left-2.5 text-[var(--label-tertiary)] flex items-center">
+            {icon}
+          </span>
+        )}
+        <span className="truncate flex-1">{selectedOption?.label ?? options[0]?.label ?? ''}</span>
+        <ChevronDown
+          className={cn(
+            'w-3.5 h-3.5 text-[var(--label-tertiary)] shrink-0 transition-transform duration-150',
+            open && 'rotate-180 text-[var(--sys-blue)]'
+          )}
+        />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          aria-label={ariaLabel}
+          style={menuStyle}
+          className="rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 max-h-[260px] overflow-y-auto space-y-0.5"
+        >
+          {grouped
+            ? Object.entries(grouped).map(([groupLabel, groupOpts], gIdx) => (
+                <div key={groupLabel} className={gIdx > 0 ? 'pt-1 mt-1 border-t border-[var(--separator)]/70' : ''}>
+                  <div className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
+                    {groupLabel}
+                  </div>
+                  <div className="space-y-0.5">{groupOpts.map(renderOption)}</div>
+                </div>
+              ))
+            : options.map(renderOption)}
+        </div>
+      )}
     </div>
   );
 }
@@ -626,3 +745,749 @@ export const textareaClass =
   'w-full px-3 py-2.5 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[13.5px] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:outline-none focus:border-[var(--sys-blue)] focus:ring-2 focus:ring-[var(--sys-blue)]/20 transition-all resize-y';
 
 export const labelClass = 'block text-[12.5px] font-medium text-[var(--label-secondary)] mb-1.5';
+
+// ── ClickUp-Style Start -> Due Date Range & Recurring Picker ─────────────────
+export interface TaskRecurringConfig {
+  enabled: boolean;
+  frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'yearly';
+  trigger: 'on_complete' | 'on_schedule' | 'when_done';
+  createNewTask: boolean;
+  recurForever: boolean;
+  updateStatus: boolean;
+  targetStatus: string;
+  syncToDueDate: boolean;
+}
+
+export interface TaskDateMeta {
+  startDate: string | null;
+  recurring: TaskRecurringConfig | null;
+}
+
+const DATE_META_STORAGE_KEY = 'kpi_task_dates_meta_v1';
+
+export function getTaskDateMeta(entityKey: string): TaskDateMeta {
+  if (typeof window === 'undefined') return { startDate: null, recurring: null };
+  try {
+    const raw = window.localStorage.getItem(DATE_META_STORAGE_KEY);
+    if (!raw) return { startDate: null, recurring: null };
+    const map = JSON.parse(raw) as Record<string, TaskDateMeta>;
+    return map[entityKey] || { startDate: null, recurring: null };
+  } catch {
+    return { startDate: null, recurring: null };
+  }
+}
+
+export function saveTaskDateMeta(entityKey: string, next: TaskDateMeta): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(DATE_META_STORAGE_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, TaskDateMeta>) : {};
+    map[entityKey] = next;
+    window.localStorage.setItem(DATE_META_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const CALENDAR_HEADERS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const MONTHS_LONG = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+function toISODateLocal(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function parseISODateLocal(iso?: string | null): Date | null {
+  if (!iso) return null;
+  const clean = iso.slice(0, 10);
+  const [y, m, d] = clean.split('-').map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
+}
+
+function addDaysLocal(base: Date, days: number): Date {
+  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+function formatDayMonthShort(iso?: string | null): string {
+  const d = parseISODateLocal(iso);
+  if (!d) return '';
+  return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
+}
+
+const DEFAULT_RECURRING: TaskRecurringConfig = {
+  enabled: false,
+  frequency: 'weekly',
+  trigger: 'on_complete',
+  createNewTask: false,
+  recurForever: true,
+  updateStatus: true,
+  targetStatus: 'backlog',
+  syncToDueDate: false,
+};
+
+export function DateRangePicker({
+  startDate,
+  dueDate,
+  recurring,
+  statusOptions,
+  variant = 'pill',
+  onChange,
+  onRecurringSave,
+}: {
+  startDate?: string | null;
+  dueDate?: string | null;
+  recurring?: TaskRecurringConfig | null;
+  statusOptions?: { value: string; label: string }[];
+  variant?: 'pill' | 'compact';
+  onChange: (next: { startDate: string | null; dueDate: string | null }) => void;
+  onRecurringSave?: (next: TaskRecurringConfig | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [activeField, setActiveField] = useState<'start' | 'due'>('start');
+  const [viewMode, setViewMode] = useState<'presets' | 'recurring'>('presets');
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
+
+  const now = new Date();
+  const todayLocal = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayISO = toISODateLocal(todayLocal);
+
+  const [cursorMonth, setCursorMonth] = useState<Date>(() => {
+    const initial = parseISODateLocal(dueDate) || parseISODateLocal(startDate) || todayLocal;
+    return new Date(initial.getFullYear(), initial.getMonth(), 1);
+  });
+
+  const [recDraft, setRecDraft] = useState<TaskRecurringConfig>(() => recurring || DEFAULT_RECURRING);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        if (viewMode === 'recurring') {
+          setViewMode('presets');
+        } else {
+          setOpen(false);
+        }
+      }
+    };
+    const onResize = () => setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [open, viewMode]);
+
+  const openPopoverAt = (field: 'start' | 'due') => {
+    setActiveField(field);
+    setViewMode('presets');
+    setRecDraft(recurring || DEFAULT_RECURRING);
+    const initial = parseISODateLocal(dueDate) || parseISODateLocal(startDate) || todayLocal;
+    setCursorMonth(new Date(initial.getFullYear(), initial.getMonth(), 1));
+
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) {
+      const popWidth = Math.min(510, window.innerWidth - 24);
+      const popHeight = 396;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      const openUp = spaceBelow < popHeight && spaceAbove > spaceBelow;
+      const left = Math.min(Math.max(12, rect.left), Math.max(12, window.innerWidth - popWidth - 12));
+      setMenuStyle({
+        position: 'fixed',
+        zIndex: 75,
+        width: popWidth,
+        left,
+        ...(openUp
+          ? { bottom: Math.max(12, window.innerHeight - rect.top + 6) }
+          : { top: Math.min(window.innerHeight - 12, rect.bottom + 6) }),
+      });
+    }
+    setOpen(true);
+  };
+
+  const applySelectedDate = (iso: string) => {
+    const cleanStart = startDate ? startDate.slice(0, 10) : null;
+    const cleanDue = dueDate ? dueDate.slice(0, 10) : null;
+
+    if (activeField === 'start') {
+      const nextDue = cleanDue && iso <= cleanDue ? cleanDue : null;
+      onChange({ startDate: iso, dueDate: nextDue });
+      setActiveField('due');
+    } else {
+      if (cleanStart && iso < cleanStart) {
+        onChange({ startDate: iso, dueDate: cleanStart });
+      } else {
+        onChange({ startDate: cleanStart, dueDate: iso });
+      }
+      setActiveField('start');
+    }
+    const picked = parseISODateLocal(iso);
+    if (picked) setCursorMonth(new Date(picked.getFullYear(), picked.getMonth(), 1));
+  };
+
+  // Compute 8 ClickUp-style quick presets
+  const dayOfWeek = todayLocal.getDay();
+  const daysToSat = (6 - dayOfWeek + 7) % 7 || 7;
+  const daysToMon = (8 - dayOfWeek) % 7 || 7;
+  const laterDate = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+  const laterLabel = laterDate
+    .toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true })
+    .toLowerCase();
+
+  const presets = [
+    { label: 'Today', sub: WEEKDAYS_SHORT[todayLocal.getDay()], iso: todayISO },
+    { label: 'Later', sub: laterLabel, iso: todayISO },
+    {
+      label: 'Tomorrow',
+      sub: WEEKDAYS_SHORT[addDaysLocal(todayLocal, 1).getDay()],
+      iso: toISODateLocal(addDaysLocal(todayLocal, 1)),
+    },
+    {
+      label: 'This weekend',
+      sub: 'Sat',
+      iso: toISODateLocal(addDaysLocal(todayLocal, daysToSat)),
+    },
+    {
+      label: 'Next week',
+      sub: 'Mon',
+      iso: toISODateLocal(addDaysLocal(todayLocal, daysToMon)),
+    },
+    {
+      label: 'Next weekend',
+      sub: formatDayMonthShort(toISODateLocal(addDaysLocal(todayLocal, daysToSat + 7))),
+      iso: toISODateLocal(addDaysLocal(todayLocal, daysToSat + 7)),
+    },
+    {
+      label: '2 weeks',
+      sub: formatDayMonthShort(toISODateLocal(addDaysLocal(todayLocal, 14))),
+      iso: toISODateLocal(addDaysLocal(todayLocal, 14)),
+    },
+    {
+      label: '4 weeks',
+      sub: formatDayMonthShort(toISODateLocal(addDaysLocal(todayLocal, 28))),
+      iso: toISODateLocal(addDaysLocal(todayLocal, 28)),
+    },
+  ];
+
+  // Build 42-day (6x7) monthly grid
+  const firstOfMonth = new Date(cursorMonth.getFullYear(), cursorMonth.getMonth(), 1);
+  const gridStart = addDaysLocal(firstOfMonth, -firstOfMonth.getDay());
+  const calendarDays = Array.from({ length: 42 }, (_, idx) => {
+    const d = addDaysLocal(gridStart, idx);
+    return {
+      date: d,
+      iso: toISODateLocal(d),
+      inMonth: d.getMonth() === cursorMonth.getMonth(),
+    };
+  });
+
+  // Compute recurring preview dates for calendar highlight
+  const showRecurringPreview = viewMode === 'recurring' || Boolean(recurring?.enabled);
+  const activeRec = viewMode === 'recurring' ? recDraft : recurring;
+  const anchorDate =
+    parseISODateLocal(dueDate) || parseISODateLocal(startDate) || todayLocal;
+
+  const isRecurringOccurrence = (d: Date): boolean => {
+    if (!showRecurringPreview || !activeRec) return false;
+    const diffMs = d.getTime() - anchorDate.getTime();
+    const diffDays = Math.round(diffMs / 86400000);
+    if (diffDays <= 0) return false;
+    switch (activeRec.frequency) {
+      case 'daily':
+        return true;
+      case 'weekly':
+        return diffDays % 7 === 0;
+      case 'biweekly':
+        return diffDays % 14 === 0;
+      case 'monthly':
+        return d.getDate() === anchorDate.getDate();
+      case 'yearly':
+        return d.getDate() === anchorDate.getDate() && d.getMonth() === anchorDate.getMonth();
+      default:
+        return false;
+    }
+  };
+
+  const cleanStart = startDate ? startDate.slice(0, 10) : null;
+  const cleanDue = dueDate ? dueDate.slice(0, 10) : null;
+
+  const targetStatusOpts =
+    statusOptions && statusOptions.length > 0
+      ? statusOptions.map((s) => ({ value: s.value, label: `■ ${s.label.toUpperCase()}` }))
+      : [
+          { value: 'backlog', label: '■ BACKLOG' },
+          { value: 'ready to sprint', label: '■ READY TO SPRINT' },
+          { value: 'lagi dikerjain', label: '■ IN PROGRESS' },
+        ];
+
+  return (
+    <div ref={rootRef} data-popover-root className="relative inline-flex items-center">
+      {variant === 'compact' ? (
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (open) setOpen(false);
+            else openPopoverAt('start');
+          }}
+          className="px-1.5 py-1 rounded-lg hover:bg-[var(--bg-surface-secondary)] cursor-pointer text-[12px] tabular-nums text-[var(--label-secondary)] inline-flex items-center gap-1"
+        >
+          {cleanStart && cleanDue ? (
+            <span className="truncate">
+              {formatDayMonthShort(cleanStart)} → {formatDayMonthShort(cleanDue)}
+            </span>
+          ) : cleanDue ? (
+            <span className="truncate">{formatDayMonthShort(cleanDue)}</span>
+          ) : cleanStart ? (
+            <span className="truncate">{formatDayMonthShort(cleanStart)} →</span>
+          ) : (
+            <Calendar className="w-3.5 h-3.5 text-[var(--label-quaternary)] hover:text-[var(--label-secondary)]" />
+          )}
+          {recurring?.enabled && <RotateCcw className="w-2.5 h-2.5 text-[#5E6AD2] shrink-0" />}
+        </button>
+      ) : (
+        /* ClickUp-style "Start -> Due" Trigger Pill */
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => {
+            if (open) setOpen(false);
+            else openPopoverAt('start');
+          }}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 -ml-1 rounded-[8px] bg-[var(--bg-surface-secondary)]/75 hover:bg-[var(--bg-hover)] border border-transparent hover:border-[var(--separator)] text-[12.5px] font-medium text-[var(--label-secondary)] cursor-pointer transition-colors"
+        >
+          <span
+            className={cn(
+              'inline-flex items-center gap-1',
+              cleanStart ? 'text-[var(--label-primary)] tabular-nums' : 'text-[var(--label-tertiary)]'
+            )}
+          >
+            <CalendarPlus className="w-3.5 h-3.5 shrink-0" />
+            <span>{cleanStart ? formatDayMonthShort(cleanStart) : 'Start'}</span>
+          </span>
+
+          <ArrowRight className="w-3 h-3 text-[var(--label-quaternary)] shrink-0" />
+
+          <span
+            className={cn(
+              'inline-flex items-center gap-1',
+              cleanDue ? 'text-[var(--label-primary)] tabular-nums' : 'text-[var(--label-tertiary)]'
+            )}
+          >
+            <CalendarPlus className="w-3.5 h-3.5 shrink-0" />
+            <span>{cleanDue ? formatDayMonthShort(cleanDue) : 'Due'}</span>
+          </span>
+
+          {recurring?.enabled && (
+            <RotateCcw className="w-3 h-3 text-[#5E6AD2] ml-0.5 shrink-0" />
+          )}
+        </button>
+      )}
+
+      {open && (
+        <div
+          style={menuStyle}
+          onClick={(e) => e.stopPropagation()}
+          className="rounded-[16px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl overflow-hidden text-[var(--label-primary)]"
+        >
+          {/* Top Bar: Start date & Due date input pills */}
+          <div className="grid grid-cols-2 gap-2.5 p-2.5 border-b border-[var(--separator)] bg-[var(--bg-surface)]">
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setActiveField('start')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') setActiveField('start');
+              }}
+              className={cn(
+                'h-9 px-2.5 rounded-[9px] flex items-center justify-between gap-1.5 text-[12.5px] cursor-pointer transition-all border',
+                activeField === 'start'
+                  ? 'bg-[var(--bg-surface)] border-[#5E6AD2] ring-2 ring-[#5E6AD2]/20 text-[var(--label-primary)]'
+                  : 'bg-[var(--bg-surface-secondary)]/80 border-transparent text-[var(--label-secondary)] hover:bg-[var(--bg-surface-secondary)]'
+              )}
+            >
+              <span className="flex items-center gap-2 truncate">
+                <Calendar
+                  className={cn(
+                    'w-3.5 h-3.5 shrink-0',
+                    activeField === 'start' ? 'text-[#5E6AD2]' : 'text-[var(--label-tertiary)]'
+                  )}
+                />
+                <span className={cleanStart ? 'font-medium text-[var(--label-primary)] tabular-nums' : 'text-[var(--label-tertiary)]'}>
+                  {cleanStart ? formatDayMonthShort(cleanStart) : 'Start date'}
+                </span>
+              </span>
+              {cleanStart && (
+                <button
+                  type="button"
+                  aria-label="Clear start date"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onChange({ startDate: null, dueDate: cleanDue });
+                  }}
+                  className="w-4 h-4 rounded-full hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--label-tertiary)] cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setActiveField('due')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') setActiveField('due');
+              }}
+              className={cn(
+                'h-9 px-2.5 rounded-[9px] flex items-center justify-between gap-1.5 text-[12.5px] cursor-pointer transition-all border',
+                activeField === 'due'
+                  ? 'bg-[var(--bg-surface)] border-[#5E6AD2] ring-2 ring-[#5E6AD2]/20 text-[var(--label-primary)]'
+                  : 'bg-[var(--bg-surface-secondary)]/80 border-transparent text-[var(--label-secondary)] hover:bg-[var(--bg-surface-secondary)]'
+              )}
+            >
+              <span className="flex items-center gap-2 truncate">
+                <Calendar
+                  className={cn(
+                    'w-3.5 h-3.5 shrink-0',
+                    activeField === 'due' ? 'text-[#5E6AD2]' : 'text-[var(--label-tertiary)]'
+                  )}
+                />
+                <span className={cleanDue ? 'font-medium text-[var(--label-primary)] tabular-nums' : 'text-[var(--label-tertiary)]'}>
+                  {cleanDue ? formatDayMonthShort(cleanDue) : 'Due date'}
+                </span>
+              </span>
+              {cleanDue && (
+                <button
+                  type="button"
+                  aria-label="Clear due date"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onChange({ startDate: cleanStart, dueDate: null });
+                  }}
+                  className="w-4 h-4 rounded-full hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--label-tertiary)] cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* 2-Column Body: Left (Presets OR Recurring) | Right (Monthly Calendar) */}
+          <div className="grid grid-cols-1 sm:grid-cols-[216px_1fr] divide-y sm:divide-y-0 sm:divide-x divide-[var(--separator)]">
+            {viewMode === 'presets' ? (
+              /* LEFT PANE — MODE 1: Quick Presets + Set Recurring */
+              <div className="flex flex-col justify-between">
+                <div className="p-1.5 space-y-0.5">
+                  {presets.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => applySelectedDate(p.iso)}
+                      className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                    >
+                      <span className="text-[var(--label-primary)] font-medium">{p.label}</span>
+                      <span className="text-[11.5px] text-[var(--label-tertiary)] tabular-nums">{p.sub}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="p-1.5 border-t border-[var(--separator)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRecDraft(recurring || { ...DEFAULT_RECURRING, enabled: true });
+                      setViewMode('recurring');
+                    }}
+                    className="w-full px-2.5 py-2 rounded-lg text-left text-[12.5px] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                  >
+                    <span className="font-medium text-[var(--label-primary)] flex items-center gap-1.5">
+                      <span>Set Recurring</span>
+                      {recurring?.enabled && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#5E6AD2]" />
+                      )}
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-[var(--label-tertiary)]" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              /* LEFT PANE — MODE 2: Recurring Settings (Cancel returns to Start/Due presets) */
+              <div className="p-3 flex flex-col justify-between space-y-3">
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13px] font-semibold text-[var(--label-primary)]">Recurring</span>
+                    <div className="flex items-center gap-1 text-[var(--label-tertiary)]">
+                      {recurring?.enabled && (
+                        <button
+                          type="button"
+                          title="Matikan recurring"
+                          onClick={() => {
+                            onRecurringSave?.(null);
+                            setRecDraft(DEFAULT_RECURRING);
+                            setViewMode('presets');
+                          }}
+                          className="w-6 h-6 rounded-md hover:bg-[var(--bg-hover)] hover:text-[var(--sys-red)] flex items-center justify-center cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <MoreHorizontal className="w-3.5 h-3.5 opacity-60" />
+                    </div>
+                  </div>
+
+                  <SelectField
+                    size="sm"
+                    ariaLabel="Recurring frequency"
+                    value={recDraft.frequency}
+                    onChange={(val) =>
+                      setRecDraft((prev) => ({
+                        ...prev,
+                        frequency: val as TaskRecurringConfig['frequency'],
+                      }))
+                    }
+                    options={[
+                      { value: 'daily', label: 'Daily' },
+                      { value: 'weekly', label: 'Weekly' },
+                      { value: 'biweekly', label: 'Bi-weekly' },
+                      { value: 'monthly', label: 'Monthly' },
+                      { value: 'yearly', label: 'Yearly' },
+                    ]}
+                    className="w-full"
+                  />
+
+                  <SelectField
+                    size="sm"
+                    ariaLabel="Recurring trigger"
+                    value={recDraft.trigger}
+                    onChange={(val) =>
+                      setRecDraft((prev) => ({
+                        ...prev,
+                        trigger: val as TaskRecurringConfig['trigger'],
+                      }))
+                    }
+                    options={[
+                      { value: 'on_complete', label: 'On status change: Complete' },
+                      { value: 'on_schedule', label: 'On schedule' },
+                      { value: 'when_done', label: 'When done' },
+                    ]}
+                    className="w-full"
+                  />
+
+                  <div className="space-y-2 pt-0.5">
+                    {(
+                      [
+                        { key: 'createNewTask', label: 'Create new task' },
+                        { key: 'recurForever', label: 'Recur forever' },
+                        { key: 'updateStatus', label: 'Update status to:' },
+                      ] as const
+                    ).map((item) => {
+                      const checked = recDraft[item.key];
+                      return (
+                        <label
+                          key={item.key}
+                          onClick={() =>
+                            setRecDraft((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
+                          }
+                          className="flex items-center gap-2 text-[12px] text-[var(--label-primary)] cursor-pointer select-none"
+                        >
+                          <span
+                            className={cn(
+                              'w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors',
+                              checked
+                                ? 'bg-[#5E6AD2] border-[#5E6AD2] text-white'
+                                : 'border-[var(--separator-strong)] bg-transparent'
+                            )}
+                          >
+                            {checked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                          </span>
+                          <span className={checked ? 'font-medium' : 'text-[var(--label-secondary)]'}>
+                            {item.label}
+                          </span>
+                        </label>
+                      );
+                    })}
+
+                    {recDraft.updateStatus && (
+                      <SelectField
+                        size="sm"
+                        ariaLabel="Target status on recur"
+                        value={recDraft.targetStatus}
+                        onChange={(val) => setRecDraft((prev) => ({ ...prev, targetStatus: val }))}
+                        options={targetStatusOpts}
+                        className="w-full"
+                      />
+                    )}
+
+                    <label
+                      onClick={() =>
+                        setRecDraft((prev) => ({ ...prev, syncToDueDate: !prev.syncToDueDate }))
+                      }
+                      className="flex items-center gap-2 text-[12px] text-[var(--label-secondary)] cursor-pointer select-none pt-0.5"
+                    >
+                      <span
+                        className={cn(
+                          'w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors',
+                          recDraft.syncToDueDate
+                            ? 'bg-[#5E6AD2] border-[#5E6AD2] text-white'
+                            : 'border-[var(--separator-strong)] bg-transparent'
+                        )}
+                      >
+                        {recDraft.syncToDueDate && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                      </span>
+                      <span>Sync recurrence to due date</span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Cancel returns to Start/Due view; Save persists recurring config */}
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--separator)]/70">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('presets')}
+                    className="px-2.5 py-1.5 rounded-lg text-[12.5px] font-medium text-[var(--label-secondary)] hover:text-[var(--label-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const saved: TaskRecurringConfig = { ...recDraft, enabled: true };
+                      onRecurringSave?.(saved);
+                      setViewMode('presets');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#5E6AD2] hover:bg-[#4F5BC3] text-white text-[12.5px] font-semibold cursor-pointer transition-colors shadow-xs"
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* RIGHT PANE: Monthly Interactive Calendar */}
+            <div className="p-3 flex flex-col justify-between">
+              <div>
+                {/* Month Header + Today + Up/Down Month Chevrons */}
+                <div className="flex items-center justify-between gap-2 mb-3 px-1">
+                  <span className="text-[13.5px] font-semibold text-[var(--label-primary)]">
+                    {MONTHS_LONG[cursorMonth.getMonth()]} {cursorMonth.getFullYear()}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCursorMonth(new Date(todayLocal.getFullYear(), todayLocal.getMonth(), 1))
+                      }
+                      className="px-1.5 py-0.5 rounded text-[11.5px] font-medium text-[var(--label-secondary)] hover:text-[var(--label-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                    >
+                      Today
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Previous month"
+                      onClick={() =>
+                        setCursorMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
+                      }
+                      className="w-6 h-6 rounded-md hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--label-secondary)] cursor-pointer"
+                    >
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next month"
+                      onClick={() =>
+                        setCursorMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
+                      }
+                      className="w-6 h-6 rounded-md hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--label-secondary)] cursor-pointer"
+                    >
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Weekday Headers */}
+                <div className="grid grid-cols-7 text-center mb-1">
+                  {CALENDAR_HEADERS.map((h) => (
+                    <span key={h} className="text-[11px] font-medium text-[var(--label-tertiary)] py-1">
+                      {h}
+                    </span>
+                  ))}
+                </div>
+
+                {/* 6x7 Day Cells */}
+                <div className="grid grid-cols-7 gap-y-1 text-center">
+                  {calendarDays.map((cell) => {
+                    const isToday = cell.iso === todayISO;
+                    const isStart = Boolean(cleanStart && cell.iso === cleanStart);
+                    const isDue = Boolean(cleanDue && cell.iso === cleanDue);
+                    const isInRange = Boolean(
+                      cleanStart && cleanDue && cell.iso > cleanStart && cell.iso < cleanDue
+                    );
+                    const isRecHit = isRecurringOccurrence(cell.date);
+
+                    return (
+                      <div key={cell.iso} className="flex items-center justify-center">
+                        <button
+                          type="button"
+                          onClick={() => applySelectedDate(cell.iso)}
+                          className={cn(
+                            'w-7.5 h-7.5 text-[12.5px] tabular-nums flex items-center justify-center cursor-pointer transition-colors',
+                            isStart || isDue
+                              ? 'rounded-full bg-[#5E6AD2] text-white font-semibold shadow-2xs'
+                              : isToday
+                                ? 'rounded-full bg-[#E5484D] text-white font-semibold'
+                                : isRecHit
+                                  ? 'rounded-[8px] bg-[#5E6AD2]/16 text-[#5E6AD2] dark:text-[#9AA4FF] font-semibold'
+                                  : isInRange
+                                    ? 'rounded-md bg-[#5E6AD2]/10 text-[#5E6AD2] font-medium'
+                                    : cell.inMonth
+                                      ? 'rounded-full text-[var(--label-primary)] hover:bg-[var(--bg-hover)]'
+                                      : 'rounded-full text-[var(--label-quaternary)] hover:bg-[var(--bg-hover)]'
+                          )}
+                        >
+                          {cell.date.getDate()}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

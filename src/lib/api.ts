@@ -493,6 +493,7 @@ export const taskApi = {
     priority?: string;
     due_date?: string;
     assignees?: { user_id: number; points: number }[];
+    prds?: { id: number; feature: string; product_name?: string }[];
   }): Promise<TaskResponse> => {
     if (isDemoMode()) {
       const prod = demoStore.products.find((p) => p.id === payload.product_id);
@@ -513,6 +514,12 @@ export const taskApi = {
         due_date: payload.due_date || null,
         total_points: assignees.reduce((acc, a) => acc + a.points, 0),
         assignees,
+        prds: (payload.prds || []).map((p) => ({
+          id: p.id,
+          prd_id: p.id,
+          feature: p.feature,
+          product_name: p.product_name,
+        })),
         tags: [],
         subtasks: [],
         created_at: new Date().toISOString(),
@@ -521,7 +528,8 @@ export const taskApi = {
       demoStore.tasks.unshift(created);
       return created;
     }
-    return request<TaskResponse>('/tasks', { method: 'POST', body: JSON.stringify(payload) });
+    const { prds: _prds, ...bePayload } = payload;
+    return request<TaskResponse>('/tasks', { method: 'POST', body: JSON.stringify(bePayload) });
   },
   updateStatus: async (id: number, status: string) => {
     if (isDemoMode()) {
@@ -547,6 +555,17 @@ export const taskApi = {
       return null;
     }
     return request<null>(`/tasks/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
+  },
+  reorder: async (orders: { id: number; order_index: number }[]) => {
+    if (isDemoMode()) {
+      orders.forEach(({ id, order_index }) => {
+        const t = demoStore.tasks.find((x) => x.id === id);
+        if (t) t.order_index = order_index;
+      });
+      demoStore.tasks.sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
+      return null;
+    }
+    return request<null>('/tasks/reorder', { method: 'PUT', body: JSON.stringify({ orders }) });
   },
   update: async (id: number, payload: Partial<TaskResponse>) => {
     if (isDemoMode()) {
@@ -1317,6 +1336,7 @@ export const calendarApi = {
     start_date: string;
     end_date: string;
     all_day?: boolean;
+    event_url?: string;
     location?: string;
     description?: string;
     guests?: number[];
@@ -1334,6 +1354,7 @@ export const calendarApi = {
         start: payload.start_date,
         end: payload.end_date,
         allDay: Boolean(payload.all_day),
+        url: payload.event_url || '',
         extendedProps: {
           calendar: labelMap[payload.event_type] || 'Discussion',
           guests: payload.guests || [],
@@ -1347,6 +1368,52 @@ export const calendarApi = {
     }
     return request<CalendarEventResponse>('/calendar-events', {
       method: 'POST',
+      rawJson: true,
+      body: JSON.stringify(payload),
+    });
+  },
+  update: async (
+    id: number,
+    payload: {
+      title: string;
+      event_type: string;
+      start_date: string;
+      end_date: string;
+      all_day?: boolean;
+      event_url?: string;
+      location?: string;
+      description?: string;
+      guests?: number[];
+    }
+  ): Promise<CalendarEventResponse> => {
+    if (isDemoMode()) {
+      const labelMap: Record<string, string> = {
+        GROOMING: 'Grooming',
+        SPRINT_PLANNING: 'Sprint Planning',
+        DEPLOYMENT: 'Deployment',
+        DISCUSSION: 'Discussion',
+      };
+      const idx = demoStore.calendar.findIndex((e) => e.id === id);
+      const updated: CalendarEventResponse = {
+        id,
+        title: payload.title,
+        start: payload.start_date,
+        end: payload.end_date,
+        allDay: Boolean(payload.all_day),
+        url: payload.event_url || '',
+        extendedProps: {
+          calendar: labelMap[payload.event_type] || 'Discussion',
+          guests: payload.guests || [],
+          guest_users: demoStore.users.filter((u) => (payload.guests || []).includes(u.id)),
+          location: payload.location,
+          description: payload.description,
+        },
+      };
+      if (idx >= 0) demoStore.calendar[idx] = updated;
+      return updated;
+    }
+    return request<CalendarEventResponse>(`/calendar-events/${id}`, {
+      method: 'PUT',
       rawJson: true,
       body: JSON.stringify(payload),
     });

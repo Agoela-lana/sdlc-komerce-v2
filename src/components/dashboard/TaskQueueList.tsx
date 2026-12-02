@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -16,10 +15,19 @@ import {
   Trash2,
   UserPlus,
 } from 'lucide-react';
-import { cn, formatShortDate } from '../../lib/utils';
+import { cn } from '../../lib/utils';
 import { DEFAULT_TASK_STATUSES, UIUX_TASK_STATUSES, getPriorityMeta, getStatusMeta } from '../../lib/status';
 import type { UserResponse } from '../../types/api';
-import { Avatar, Button, EmptyState, PriorityBadge, SheetModal } from '../ui/Primitives';
+import {
+  Avatar,
+  Button,
+  DateRangePicker,
+  EmptyState,
+  PriorityBadge,
+  SheetModal,
+  getTaskDateMeta,
+  saveTaskDateMeta,
+} from '../ui/Primitives';
 
 export interface TaskQueueSubtask {
   id: number;
@@ -51,22 +59,13 @@ export interface TaskQueueItem {
 type ActivePopover =
   | { kind: 'status'; taskId: number; subtaskId?: number }
   | { kind: 'assignee'; taskId: number; subtaskId?: number }
-  | { kind: 'due'; taskId: number; subtaskId?: number }
   | { kind: 'priority'; taskId: number; subtaskId?: number }
   | { kind: 'points'; taskId: number; subtaskId?: number }
   | { kind: 'actions'; taskId: number; subtaskId?: number }
   | null;
 
 const PRIORITY_OPTIONS = ['urgent', 'high', 'normal', 'low'] as const;
-
-function addDaysISO(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
+const FIBONACCI_POINTS = [1, 2, 3, 5, 8, 13] as const;
 
 function StatusCircle({ status, size = 14 }: { status: string; size?: number }) {
   const key = (status || 'backlog').toLowerCase().trim();
@@ -115,6 +114,8 @@ export function TaskQueueList({
   onDuplicateTask,
   onDeleteTask,
   onCopyLink,
+  selectedIds: controlledSelectedIds,
+  onSelectedIdsChange,
   emptyTitle = 'Semua task bersih',
   emptyDescription = 'Tidak ada task aktif yang perlu tindakan saat ini.',
   showProject = true,
@@ -150,13 +151,21 @@ export function TaskQueueList({
   onDuplicateTask?: (taskId: number, subtaskId?: number) => Promise<void> | void;
   onDeleteTask?: (taskId: number, subtaskId?: number) => Promise<void> | void;
   onCopyLink?: (taskId: number) => void;
+  selectedIds?: Record<string, boolean>;
+  onSelectedIdsChange?: (next: Record<string, boolean>) => void;
   emptyTitle?: string;
   emptyDescription?: string;
   showProject?: boolean;
   scrollHeightClass?: string;
 }) {
   const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
-  const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
+  const [internalSelectedIds, setInternalSelectedIds] = useState<Record<string, boolean>>({});
+  const selectedIds = controlledSelectedIds ?? internalSelectedIds;
+  const setSelectedIds = (updater: (prev: Record<string, boolean>) => Record<string, boolean>) => {
+    const next = updater(selectedIds);
+    if (onSelectedIdsChange) onSelectedIdsChange(next);
+    else setInternalSelectedIds(next);
+  };
   const [popover, setPopover] = useState<ActivePopover>(null);
   const [popoverStyle, setPopoverStyle] = useState<React.CSSProperties>({});
   const [searchTerm, setSearchTerm] = useState('');
@@ -165,6 +174,7 @@ export function TaskQueueList({
   const [renameDraft, setRenameDraft] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState<{ taskId: number; subtaskId?: number; title: string; code?: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [dateMetaTick, setDateMetaTick] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const roleStatuses = useMemo(
@@ -279,6 +289,7 @@ export function TaskQueueList({
     priority,
     dueDate,
     points,
+    subtasksPoints = 0,
     productName,
     daysStale,
     assignees,
@@ -295,6 +306,7 @@ export function TaskQueueList({
     priority?: string | null;
     dueDate?: string | null;
     points?: number;
+    subtasksPoints?: number;
     productName?: string;
     daysStale?: number;
     assignees: { userId: number; name: string; profilePicture?: string }[];
@@ -308,7 +320,6 @@ export function TaskQueueList({
 
     const isStatusOpen = popover?.kind === 'status' && popover.taskId === taskId && popover.subtaskId === subtaskId;
     const isAssigneeOpen = popover?.kind === 'assignee' && popover.taskId === taskId && popover.subtaskId === subtaskId;
-    const isDueOpen = popover?.kind === 'due' && popover.taskId === taskId && popover.subtaskId === subtaskId;
     const isPriorityOpen = popover?.kind === 'priority' && popover.taskId === taskId && popover.subtaskId === subtaskId;
     const isPointsOpen = popover?.kind === 'points' && popover.taskId === taskId && popover.subtaskId === subtaskId;
     const isActionsOpen = popover?.kind === 'actions' && popover.taskId === taskId && popover.subtaskId === subtaskId;
@@ -374,18 +385,27 @@ export function TaskQueueList({
             <span className="w-4 shrink-0" />
           )}
 
-          {/* Clickable Role-Aware Status Circle */}
+          {/* Role-Aware Status Circle (Subtask always displays read-only backlog dashed icon) */}
           <div className="relative shrink-0 flex items-center">
-            <button
-              type="button"
-              title={`Status: ${meta.label} (klik untuk ubah)`}
-              onClick={(e) => openPopover({ kind: 'status', taskId, subtaskId }, e.currentTarget, 'left', 300)}
-              className="p-1 rounded-md hover:bg-[var(--bg-surface-secondary)] cursor-pointer flex items-center justify-center"
-            >
-              <StatusCircle status={status} />
-            </button>
+            {isSubtask ? (
+              <span
+                title="Status subtask otomatis mengikuti Main Task"
+                className="p-1 rounded-md flex items-center justify-center cursor-default"
+              >
+                <StatusCircle status="backlog" />
+              </span>
+            ) : (
+              <button
+                type="button"
+                title={`Status: ${meta.label} (klik untuk ubah)`}
+                onClick={(e) => openPopover({ kind: 'status', taskId, subtaskId }, e.currentTarget, 'left', 300)}
+                className="p-1 rounded-md hover:bg-[var(--bg-surface-secondary)] cursor-pointer flex items-center justify-center"
+              >
+                <StatusCircle status={status} />
+              </button>
+            )}
 
-            {isStatusOpen && (
+            {!isSubtask && isStatusOpen && (
               <div
                 style={popoverStyle}
                 className="w-[230px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2 space-y-1.5"
@@ -599,58 +619,37 @@ export function TaskQueueList({
           )}
         </div>
 
-        {/* ── DUE DATE COLUMN (Inline Date Picker Popover) ── */}
+        {/* ── DUE DATE COLUMN (ClickUp-style Start -> Due + Recurring Popover) ── */}
         <div className="relative flex items-center justify-center">
-          <button
-            type="button"
-            title="Ubah Due Date"
-            onClick={(e) => openPopover({ kind: 'due', taskId, subtaskId }, e.currentTarget, 'right', 200)}
-            className="px-1.5 py-1 rounded-lg hover:bg-[var(--bg-surface-secondary)] cursor-pointer text-[12px] tabular-nums text-[var(--label-secondary)] flex items-center gap-1"
-          >
-            {dueDate ? (
-              <span className="truncate">{formatShortDate(dueDate)}</span>
-            ) : (
-              <Calendar className="w-3.5 h-3.5 text-[var(--label-quaternary)] hover:text-[var(--label-secondary)]" />
-            )}
-          </button>
-
-          {isDueOpen && (
-            <div
-              style={popoverStyle}
-              className="w-[220px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2.5 space-y-2"
-            >
-              <div className="text-[11px] font-semibold text-[var(--label-tertiary)]">Set Due Date</div>
-              <input
-                type="date"
-                value={dueDate ? dueDate.slice(0, 10) : ''}
-                onChange={(e) => {
-                  applyPatch(taskId, subtaskId, { due_date: e.target.value || null });
-                  setPopover(null);
+          {(() => {
+            void dateMetaTick;
+            const dateEntityKey = subtaskId ? `sub-${taskId}-${subtaskId}` : `task-${taskId}`;
+            const dateMeta = getTaskDateMeta(dateEntityKey);
+            return (
+              <DateRangePicker
+                variant="compact"
+                startDate={dateMeta.startDate}
+                dueDate={dueDate ? dueDate.slice(0, 10) : null}
+                recurring={dateMeta.recurring}
+                statusOptions={roleStatuses.map((st) => ({
+                  value: st,
+                  label: getStatusMeta(st).label,
+                }))}
+                onChange={({ startDate: nextStart, dueDate: nextDue }) => {
+                  saveTaskDateMeta(dateEntityKey, { ...dateMeta, startDate: nextStart });
+                  setDateMetaTick((v) => v + 1);
+                  const currentCleanDue = dueDate ? dueDate.slice(0, 10) : null;
+                  if (nextDue !== currentCleanDue) {
+                    applyPatch(taskId, subtaskId, { due_date: nextDue });
+                  }
                 }}
-                className="w-full h-8 px-2.5 rounded-lg bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] focus:outline-none focus:border-[var(--sys-blue)]"
+                onRecurringSave={(nextRec) => {
+                  saveTaskDateMeta(dateEntityKey, { ...dateMeta, recurring: nextRec });
+                  setDateMetaTick((v) => v + 1);
+                }}
               />
-              <div className="grid grid-cols-2 gap-1 pt-0.5">
-                {[
-                  { label: 'Today', val: addDaysISO(0) },
-                  { label: 'Tomorrow', val: addDaysISO(1) },
-                  { label: 'Next week', val: addDaysISO(7) },
-                  { label: 'Clear', val: null },
-                ].map((preset) => (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => {
-                      applyPatch(taskId, subtaskId, { due_date: preset.val });
-                      setPopover(null);
-                    }}
-                    className="px-2 py-1 rounded-md text-[11.5px] font-medium bg-[var(--bg-surface-secondary)] hover:bg-[var(--bg-surface-tertiary)] text-[var(--label-primary)] cursor-pointer text-left"
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
 
         {/* ── PRIORITY COLUMN (Inline Priority Picker Popover) ── */}
@@ -703,43 +702,57 @@ export function TaskQueueList({
           )}
         </div>
 
-        {/* ── POINTS COLUMN (Inline Quick Edit) ── */}
+        {/* ── POINTS COLUMN (Fibonacci 1-13 Popover) ── */}
         <div className="relative flex items-center justify-end">
-          {isPointsOpen ? (
-            <input
-              type="number"
-              min={0}
-              max={100}
-              autoFocus
-              value={pointsDraft}
-              onChange={(e) => setPointsDraft(e.target.value)}
-              onBlur={() => {
-                const n = Number(pointsDraft);
-                if (!Number.isNaN(n) && n >= 0) {
-                  applyPatch(taskId, subtaskId, { total_points: n });
-                }
-                setPopover(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  const n = Number(pointsDraft);
-                  if (!Number.isNaN(n) && n >= 0) {
-                    applyPatch(taskId, subtaskId, { total_points: n });
-                  }
-                  setPopover(null);
-                }
-              }}
-              className="w-12 h-6 px-1.5 rounded bg-[var(--bg-surface-secondary)] border border-[var(--sys-blue)] text-right text-[12px] tabular-nums text-[var(--label-primary)] focus:outline-none"
-            />
-          ) : (
-            <button
-              type="button"
-              title="Ubah Points"
-              onClick={(e) => openPopover({ kind: 'points', taskId, subtaskId }, e.currentTarget, 'right', 60, points || 0)}
-              className="px-1.5 py-1 rounded-lg hover:bg-[var(--bg-surface-secondary)] text-right text-[12px] text-[var(--label-secondary)] tabular-nums cursor-pointer"
+          <button
+            type="button"
+            title={
+              !isSubtask && subtasksPoints > 0
+                ? `Main: ${points || 0} pts · Subtasks: ${subtasksPoints} pts · Total: ${(points || 0) + subtasksPoints} pts`
+                : 'Ubah Points (Fibonacci max 13)'
+            }
+            onClick={(e) => openPopover({ kind: 'points', taskId, subtaskId }, e.currentTarget, 'right', 135, points || 0)}
+            className="px-1.5 py-1 rounded-lg hover:bg-[var(--bg-surface-secondary)] text-right text-[12px] text-[var(--label-secondary)] tabular-nums cursor-pointer"
+          >
+            {!isSubtask && subtasksPoints > 0
+              ? `${(points || 0) + subtasksPoints} pts`
+              : typeof points === 'number' && points > 0
+                ? `${points} pts`
+                : '—'}
+          </button>
+
+          {isPointsOpen && (
+            <div
+              style={popoverStyle}
+              className="w-[216px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-2 space-y-2"
             >
-              {typeof points === 'number' && points > 0 ? `${points} pts` : '—'}
-            </button>
+              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)] px-0.5">
+                Fibonacci Points (Max 13)
+              </div>
+              <div className="grid grid-cols-6 gap-1">
+                {FIBONACCI_POINTS.map((fp) => {
+                  const active = (points || 0) === fp;
+                  return (
+                    <button
+                      key={fp}
+                      type="button"
+                      onClick={() => {
+                        applyPatch(taskId, subtaskId, { total_points: fp });
+                        setPopover(null);
+                      }}
+                      className={cn(
+                        'h-7 rounded-lg text-[12px] font-semibold tabular-nums cursor-pointer transition-colors border',
+                        active
+                          ? 'bg-[var(--sys-blue)] text-white border-[var(--sys-blue)]'
+                          : 'bg-[var(--bg-surface-secondary)] text-[var(--label-primary)] border-[var(--separator)] hover:border-[var(--sys-blue)] hover:text-[var(--sys-blue)]'
+                      )}
+                    >
+                      {fp}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
         </div>
 
@@ -822,12 +835,48 @@ export function TaskQueueList({
     );
   };
 
+  const allTaskKeys = tasks.map((t) => `task-${t.id}`);
+  const selectedTaskCount = allTaskKeys.filter((k) => Boolean(selectedIds[k])).length;
+  const allTasksSelected = allTaskKeys.length > 0 && selectedTaskCount === allTaskKeys.length;
+  const someTasksSelected = selectedTaskCount > 0 && !allTasksSelected;
+
+  const toggleSelectAll = () => {
+    if (allTasksSelected) {
+      setSelectedIds(() => ({}));
+    } else {
+      setSelectedIds(() => {
+        const next: Record<string, boolean> = {};
+        for (const k of allTaskKeys) next[k] = true;
+        return next;
+      });
+    }
+  };
+
   return (
     <>
       <div ref={rootRef} className={cn('overflow-y-auto', scrollHeightClass)}>
-        {/* Sticky ClickUp-style Column Header */}
+        {/* Sticky ClickUp-style Column Header with Bulk Select-All Checkbox */}
         <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_82px_84px_86px_58px_28px] items-center gap-2 px-3 py-2 bg-[var(--bg-surface)]/95 backdrop-blur-xs border-b border-[var(--separator)] text-[11px] font-semibold text-[var(--label-tertiary)]">
-          <span className="pl-6">Name</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label={allTasksSelected ? 'Unselect all tasks' : 'Select all tasks'}
+              onClick={toggleSelectAll}
+              className={cn(
+                'w-4 h-4 rounded-[4px] border flex items-center justify-center transition-colors cursor-pointer shrink-0',
+                allTasksSelected || someTasksSelected
+                  ? 'bg-[var(--sys-blue)] border-[var(--sys-blue)] text-white'
+                  : 'border-[var(--separator-strong)] hover:border-[var(--sys-blue)] bg-transparent'
+              )}
+            >
+              {allTasksSelected ? (
+                <Check className="w-2.5 h-2.5 stroke-[3]" />
+              ) : someTasksSelected ? (
+                <span className="w-2 h-[2px] rounded-full bg-white" />
+              ) : null}
+            </button>
+            <span>Name</span>
+          </div>
           <span className="text-center">Assignee</span>
           <span className="text-center">Due date</span>
           <span className="text-right">Priority</span>
@@ -852,6 +901,7 @@ export function TaskQueueList({
                 priority: task.priority,
                 dueDate: task.dueDate,
                 points: task.points,
+                subtasksPoints: subtasks.reduce((sum, s) => sum + (s.points || 0), 0),
                 productName: task.productName,
                 daysStale: task.daysStale,
                 assignees: task.assignees,
