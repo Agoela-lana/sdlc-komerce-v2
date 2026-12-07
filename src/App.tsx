@@ -19,6 +19,7 @@ import { PublicTicketsPage } from './pages/PublicTicketsPage';
 import { DailyLogPage } from './pages/DailyLogPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { InboxPage } from './pages/InboxPage';
+import { ChatPage } from './pages/ChatPage';
 import { OpsPage } from './pages/OpsPage';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -67,6 +68,7 @@ export default function App() {
                 <Route path="/daily-log" element={<DailyLogPage />} />
                 <Route path="/calendar" element={<CalendarPage />} />
                 <Route path="/inbox" element={<InboxPage />} />
+                <Route path="/chat" element={<ChatPage />} />
                 <Route path="/ops" element={<OpsPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
               </Route>

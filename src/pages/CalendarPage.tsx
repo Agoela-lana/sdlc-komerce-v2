@@ -41,8 +41,9 @@ import {
   SearchField,
   SegmentedControl,
   SelectField,
-  Skeleton,
+  SkeletonTransition,
 } from '../components/ui/Primitives';
+import { CalendarSkeleton } from '../components/ui/PageSkeletons';
 import {
   addDays,
   addMonths,
@@ -767,12 +768,8 @@ export function CalendarPage() {
 
           {/* Center Main Calendar Canvas */}
           <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-            {loading ? (
-              <div className="p-4 sm:p-6 space-y-4">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-[380px] sm:h-[460px] w-full" />
-              </div>
-            ) : viewMode === 'day' ? (
+            <SkeletonTransition loading={loading} skeleton={<div className="p-4 sm:p-6"><CalendarSkeleton /></div>} className="flex-1 min-h-0 flex flex-col">
+            {viewMode === 'day' ? (
               <DayView
                 selectedDate={selectedDate}
                 items={visibleItems}
@@ -819,6 +816,7 @@ export function CalendarPage() {
                 }}
               />
             )}
+            </SkeletonTransition>
           </div>
 
           {/* Desktop (xl+) Inline Right Rail: Mini Month Picker + Event / SDLC Inspector */}

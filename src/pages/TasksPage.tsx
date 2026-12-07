@@ -14,10 +14,12 @@ import {
   CheckSquare,
   GripVertical,
 } from 'lucide-react';
-import { productApi, taskApi } from '../lib/api';
-import type { BoardColumnResponse, ProductResponse, TaskResponse } from '../types/api';
+import { gooeyToast } from 'goey-toast';
+import { productApi, taskApi, userApi } from '../lib/api';
+import type { BoardColumnResponse, ProductResponse, TaskResponse, UserResponse } from '../types/api';
 import type { WorkspaceOutletContext } from '../components/layout/AppShell';
 import { DEFAULT_TASK_STATUSES, getStatusMeta } from '../lib/status';
+import { TaskQueueList, type TaskQueueItem } from '../components/dashboard/TaskQueueList';
 import { cn, formatShortDate } from '../lib/utils';
 import {
   Avatar,
@@ -26,9 +28,10 @@ import {
   PriorityBadge,
   SearchField,
   SegmentedControl,
-  Skeleton,
+  SkeletonTransition,
   StatusPill,
 } from '../components/ui/Primitives';
+import { TasksSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
 
 type TaskViewMode = 'list' | 'board';
@@ -57,6 +60,7 @@ export function TasksPage() {
   };
 
   const [products, setProducts] = useState<ProductResponse[]>([]);
+  const [users, setUsers] = useState<UserResponse[]>([]);
   const [tasks, setTasks] = useState<TaskResponse[]>([]);
   const [board, setBoard] = useState<Record<string, BoardColumnResponse>>({});
   const [loading, setLoading] = useState(true);
@@ -74,10 +78,22 @@ export function TasksPage() {
   const justDraggedRef = useRef(false);
   const boardScrollRef = useRef<HTMLDivElement>(null);
 
+  // 15-second Undo Delete state (backed by goey-toast morph action)
+  interface PendingUndoDelete {
+    taskId: number;
+    subtaskId?: number;
+    label: string;
+    taskSnapshot?: TaskResponse;
+    originalIndex: number;
+    undone: boolean;
+  }
+  const pendingUndoRef = useRef<PendingUndoDelete | null>(null);
+
   const selectedProductId = searchParams.get('product_id') || '';
 
   useEffect(() => {
     productApi.list().then(setProducts).catch(() => {});
+    userApi.list().then(setUsers).catch(() => {});
   }, []);
 
   const loadData = useCallback(
@@ -92,7 +108,14 @@ export function TasksPage() {
         };
         if (viewMode === 'list') {
           const res = await taskApi.list(filters);
-          setTasks(res.tasks);
+          setTasks((prev) => {
+            if (prev.length === 0) return res.tasks;
+            const prevIds = new Set(prev.map((t) => t.id));
+            const newlyCreated = res.tasks.filter((t) => !prevIds.has(t.id));
+            if (newlyCreated.length === 0) return res.tasks;
+            const existing = res.tasks.filter((t) => prevIds.has(t.id));
+            return [...newlyCreated, ...existing];
+          });
         } else {
           const res = await taskApi.board(filters);
           setBoard(res);
@@ -109,6 +132,254 @@ export function TasksPage() {
   useEffect(() => {
     loadData(false);
   }, [loadData, refreshTrigger]);
+
+  const toQueueItems = useCallback((list: TaskResponse[]): TaskQueueItem[] => {
+    return list.map((t) => ({
+      id: t.id,
+      taskCode: t.task_code,
+      title: t.title,
+      status: t.status,
+      priority: t.priority,
+      dueDate: t.due_date,
+      productName: t.product_name,
+      points: t.total_points,
+      assignees: (t.assignees || []).map((a) => ({
+        userId: a.user_id,
+        name: a.user_name,
+        profilePicture: a.profile_picture,
+        roleName: a.role_name,
+      })),
+      subtasks: (t.subtasks || []).map((s) => ({
+        id: s.id,
+        subtaskCode: s.subtask_code,
+        title: s.title,
+        status: s.status,
+        priority: s.priority,
+        dueDate: s.due_date,
+        points: s.total_points,
+        assignees: (s.assignees || []).map((a) => ({
+          userId: a.user_id,
+          name: a.user_name,
+          profilePicture: a.profile_picture,
+        })),
+      })),
+    }));
+  }, []);
+
+  const handleInlineUpdateTask = useCallback(
+    async (
+      taskId: number,
+      patch: {
+        title?: string;
+        status?: string;
+        priority?: string;
+        due_date?: string | null;
+        total_points?: number;
+        assigneeIds?: number[];
+      }
+    ) => {
+      try {
+        await taskApi.update(taskId, {
+          ...(patch.title !== undefined ? { title: patch.title } : {}),
+          ...(patch.status !== undefined ? { status: patch.status } : {}),
+          ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
+          ...(patch.due_date !== undefined ? { due_date: patch.due_date } : {}),
+          ...(patch.total_points !== undefined ? { total_points: patch.total_points } : {}),
+          ...(patch.assigneeIds !== undefined ? { assignee_ids: patch.assigneeIds } : {}),
+        });
+        await loadData(true);
+      } catch (err) {
+        toast('Failed to update task', 'error', err instanceof Error ? err.message : '');
+      }
+    },
+    [loadData, toast]
+  );
+
+  const handleInlineUpdateSubtask = useCallback(
+    async (
+      taskId: number,
+      subtaskId: number,
+      patch: {
+        title?: string;
+        status?: string;
+        priority?: string;
+        due_date?: string | null;
+        total_points?: number;
+        assigneeIds?: number[];
+      }
+    ) => {
+      try {
+        await taskApi.updateSubtask(taskId, subtaskId, {
+          ...(patch.title !== undefined ? { title: patch.title } : {}),
+          ...(patch.status !== undefined ? { status: patch.status } : {}),
+          ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
+          ...(patch.due_date !== undefined ? { due_date: patch.due_date } : {}),
+          ...(patch.total_points !== undefined ? { total_points: patch.total_points } : {}),
+          ...(patch.assigneeIds !== undefined ? { assignee_ids: patch.assigneeIds } : {}),
+        });
+        await loadData(true);
+      } catch (err) {
+        toast('Failed to update subtask', 'error', err instanceof Error ? err.message : '');
+      }
+    },
+    [loadData, toast]
+  );
+
+  const handleDuplicateTask = useCallback(
+    async (taskId: number, subtaskId?: number) => {
+      const parent = tasks.find((t) => t.id === taskId);
+      if (!parent) return;
+      try {
+        if (subtaskId) {
+          const sub = parent.subtasks?.find((s) => s.id === subtaskId);
+          if (!sub) return;
+          await taskApi.createSubtask(taskId, {
+            title: `${sub.title} (Copy)`,
+            status: sub.status,
+            priority: sub.priority || undefined,
+          });
+        } else {
+          await taskApi.create({
+            product_id: parent.product_id,
+            title: `${parent.title} (Copy)`,
+            description: parent.description,
+            status: parent.status,
+            priority: parent.priority || undefined,
+            due_date: parent.due_date || undefined,
+            assignees: (parent.assignees || []).map((a) => ({
+              user_id: a.user_id,
+              points: a.points || 0,
+            })),
+          });
+        }
+        toast('Task duplicated', 'success');
+        await loadData(true);
+      } catch (err) {
+        toast('Failed to duplicate task', 'error', err instanceof Error ? err.message : '');
+      }
+    },
+    [tasks, loadData, toast]
+  );
+
+  const commitDelete = useCallback(
+    async (item: PendingUndoDelete) => {
+      try {
+        if (item.subtaskId) {
+          await taskApi.deleteSubtask(item.taskId, item.subtaskId);
+        } else {
+          await taskApi.delete(item.taskId);
+        }
+      } catch (err) {
+        toast('Failed to delete task', 'error', err instanceof Error ? err.message : '');
+        loadData(true);
+      }
+    },
+    [loadData, toast]
+  );
+
+  // Commit any pending delete if user leaves the page
+  useEffect(() => {
+    return () => {
+      if (pendingUndoRef.current && !pendingUndoRef.current.undone) {
+        commitDelete(pendingUndoRef.current);
+      }
+    };
+  }, [commitDelete]);
+
+  const handleDeleteTask = useCallback(
+    async (taskId: number, subtaskId?: number) => {
+      // Commit previous pending undo immediately if user deletes another task
+      if (pendingUndoRef.current && !pendingUndoRef.current.undone) {
+        const prev = pendingUndoRef.current;
+        pendingUndoRef.current = null;
+        await commitDelete(prev);
+      }
+
+      const idx = tasks.findIndex((t) => t.id === taskId);
+      const taskSnap = idx !== -1 ? structuredClone(tasks[idx]) : undefined;
+      const subSnap = subtaskId ? taskSnap?.subtasks?.find((s) => s.id === subtaskId) : undefined;
+      const label = subtaskId
+        ? subSnap?.title || `Subtask #${subtaskId}`
+        : taskSnap
+          ? `${taskSnap.task_code} · ${taskSnap.title}`
+          : `Task #${taskId}`;
+
+      // Optimistically remove from UI
+      setTasks((prev) => {
+        if (subtaskId) {
+          return prev.map((t) =>
+            t.id === taskId
+              ? { ...t, subtasks: (t.subtasks || []).filter((s) => s.id !== subtaskId) }
+              : t
+          );
+        }
+        return prev.filter((t) => t.id !== taskId);
+      });
+
+      const pendingItem: PendingUndoDelete = {
+        taskId,
+        subtaskId,
+        label,
+        taskSnapshot: taskSnap,
+        originalIndex: idx >= 0 ? idx : 0,
+        undone: false,
+      };
+      pendingUndoRef.current = pendingItem;
+
+      const finalizeIfNotUndone = () => {
+        if (!pendingItem.undone) {
+          pendingItem.undone = true; // prevent double-commit
+          if (pendingUndoRef.current === pendingItem) {
+            pendingUndoRef.current = null;
+          }
+          commitDelete(pendingItem);
+        }
+      };
+
+      gooeyToast.info(`${label} dihapus`, {
+        description: 'Terhapus permanen dalam 15 detik',
+        duration: 15000,
+        timing: { displayDuration: 15000 },
+        showProgress: true,
+        action: {
+          label: 'Undo',
+          successLabel: 'Task dikembalikan!',
+          onClick: () => {
+            pendingItem.undone = true;
+            if (pendingUndoRef.current === pendingItem) {
+              pendingUndoRef.current = null;
+            }
+            if (pendingItem.taskSnapshot) {
+              const snap = pendingItem.taskSnapshot;
+              setTasks((prev) => {
+                if (prev.some((t) => t.id === snap.id)) {
+                  return prev.map((t) => (t.id === snap.id ? snap : t));
+                }
+                const next = [...prev];
+                const insertAt = Math.max(0, Math.min(next.length, pendingItem.originalIndex));
+                next.splice(insertAt, 0, snap);
+                return next;
+              });
+            } else {
+              loadData(true);
+            }
+          },
+        },
+        onAutoClose: finalizeIfNotUndone,
+        onDismiss: finalizeIfNotUndone,
+      });
+    },
+    [tasks, commitDelete, loadData]
+  );
+
+  const handleCopyLink = useCallback(
+    (taskId: number) => {
+      const url = `${window.location.origin}/tasks?task_id=${taskId}`;
+      navigator.clipboard?.writeText(url).catch(() => {});
+      toast('Task link copied', 'success');
+    },
+    [toast]
+  );
 
   // Optimistic status update (shared by dropdowns & drag-and-drop)
   const moveTaskOptimistically = useCallback(
@@ -175,14 +446,35 @@ export function TasksPage() {
         return next;
       });
 
-      // 2. Optimistically update List tasks state
-      if (statusChanged) {
-        setTasks((curr) =>
-          curr.map((t) =>
-            t.id === task.id ? { ...t, status: normTarget, updated_at: new Date().toISOString() } : t
-          )
+      // 2. Optimistically update List tasks state (supports both same-status reorder & cross-status insert)
+      let reorderedGroupAfter: TaskResponse[] = [];
+      setTasks((curr) => {
+        const movedTask: TaskResponse = statusChanged
+          ? { ...task, status: normTarget, updated_at: new Date().toISOString() }
+          : curr.find((t) => t.id === task.id) || task;
+
+        const targetGroupBefore = curr.filter((t) => t.status.toLowerCase() === normTarget);
+        const srcIdxInGroup = targetGroupBefore.findIndex((t) => t.id === task.id);
+        const targetWithout = targetGroupBefore.filter((t) => t.id !== task.id);
+
+        let insertAt = targetWithout.length;
+        if (typeof targetInsertIndex === 'number') {
+          const adjusted =
+            !statusChanged && srcIdxInGroup !== -1 && targetInsertIndex > srcIdxInGroup
+              ? targetInsertIndex - 1
+              : targetInsertIndex;
+          insertAt = Math.max(0, Math.min(targetWithout.length, adjusted));
+        }
+
+        const nextTargetGroup = [...targetWithout];
+        nextTargetGroup.splice(insertAt, 0, movedTask);
+        reorderedGroupAfter = nextTargetGroup.map((t, idx) => ({ ...t, order_index: idx }));
+
+        const others = curr.filter(
+          (t) => t.id !== task.id && t.status.toLowerCase() !== normTarget
         );
-      }
+        return [...others, ...reorderedGroupAfter];
+      });
 
       // 3. Persist to backend without skeleton flash
       try {
@@ -190,9 +482,11 @@ export function TasksPage() {
           await taskApi.updateStatus(task.id, normTarget);
           toast('Status updated', 'success', `${task.task_code} → ${getStatusMeta(normTarget).label}`);
         }
-        if (targetColumnTasksAfter.length > 0) {
+        const reorderPayload =
+          targetColumnTasksAfter.length > 0 ? targetColumnTasksAfter : reorderedGroupAfter;
+        if (reorderPayload.length > 0) {
           await taskApi
-            .reorder(targetColumnTasksAfter.map((t, idx) => ({ id: t.id, order_index: idx })))
+            .reorder(reorderPayload.map((t, idx) => ({ id: t.id, order_index: idx })))
             .catch(() => {});
         }
       } catch (err) {
@@ -256,6 +550,8 @@ export function TasksPage() {
     handleBoardAutoScroll(e.clientX);
     if (dragOverStatus !== targetStatus) {
       setDragOverStatus(targetStatus);
+    }
+    if (dragOverIndex !== columnTaskCount) {
       setDragOverIndex(columnTaskCount);
     }
   };
@@ -279,11 +575,20 @@ export function TasksPage() {
     if (dragOverIndex !== nextIdx) setDragOverIndex(nextIdx);
   };
 
-  const handleDropOnStatus = async (e: React.DragEvent<HTMLElement>, targetStatus: string) => {
+  const handleDropOnStatus = async (
+    e: React.DragEvent<HTMLElement>,
+    targetStatus: string,
+    explicitInsertIndex?: number
+  ) => {
     e.preventDefault();
     e.stopPropagation();
     const payload = dragTaskRef.current;
-    const insertIdx = dragOverStatus === targetStatus ? dragOverIndex ?? undefined : undefined;
+    const insertIdx =
+      typeof explicitInsertIndex === 'number'
+        ? explicitInsertIndex
+        : dragOverStatus === targetStatus
+          ? dragOverIndex ?? undefined
+          : undefined;
     resetDragState();
     if (!payload) return;
 
@@ -391,14 +696,9 @@ export function TasksPage() {
         </div>
       </div>
 
-      {/* Loading State */}
-      {loading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-44 w-full" />
-          <Skeleton className="h-44 w-full" />
-        </div>
-      ) : viewMode === 'list' ? (
+      {/* Loading State with Pergantian Kulit Transition */}
+      <SkeletonTransition loading={loading} skeleton={<TasksSkeleton />}>
+      {viewMode === 'list' ? (
         /* CLICKUP-STYLE GROUPED LIST VIEW (with Drag & Drop across status groups) */
         groupedList.length === 0 ? (
           <EmptyState
@@ -457,105 +757,38 @@ export function TasksPage() {
                   </div>
 
                   {!isCollapsed && (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="border-b border-[var(--separator)] text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
-                            <th className="py-2 pl-4 pr-3 w-28">Code</th>
-                            <th className="py-2 px-3">Task Name</th>
-                            <th className="py-2 px-3 w-36">Assignee</th>
-                            <th className="py-2 px-3 w-28">Priority</th>
-                            <th className="py-2 px-3 w-28">Due</th>
-                            <th className="py-2 px-3 w-20 text-right">Points</th>
-                            <th className="py-2 pl-3 pr-4 w-40 text-right">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[var(--separator)] text-[13.5px]">
-                          {group.items.map((task) => (
-                            <tr
-                              key={task.id}
-                              draggable
-                              onDragStart={(e) => handleDragStart(e, task, group.status)}
-                              onDragEnd={handleDragEnd}
-                              onClick={() => {
-                                if (!justDraggedRef.current) openTaskInspector(task.id);
-                              }}
-                              className={cn(
-                                'hover:bg-[var(--bg-hover)] transition-colors cursor-grab active:cursor-grabbing group',
-                                draggingTaskId === task.id && 'opacity-45'
-                              )}
-                            >
-                              <td className="py-2.5 pl-4 pr-3 font-mono-code text-[12px] text-[var(--label-secondary)] whitespace-nowrap">
-                                {task.task_code}
-                              </td>
-                              <td className="py-2.5 px-3 min-w-[260px]">
-                                <div className="font-medium text-[var(--label-primary)] group-hover:text-[var(--sys-blue)] transition-colors">
-                                  {task.title}
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11.5px] text-[var(--label-tertiary)]">
-                                  {task.product_name && <span>{task.product_name}</span>}
-                                  {task.subtasks && task.subtasks.length > 0 && (
-                                    <span>· {task.subtasks.length} subtasks</span>
-                                  )}
-                                  {task.test_cases_count ? (
-                                    <span className="inline-flex items-center gap-0.5">
-                                      · <FlaskConical className="w-3 h-3" /> {task.test_cases_count}
-                                    </span>
-                                  ) : null}
-                                  {task.bugs_count ? (
-                                    <span className="inline-flex items-center gap-0.5 text-[var(--sys-red)]">
-                                      · <Bug className="w-3 h-3" /> {task.bugs_count}
-                                    </span>
-                                  ) : null}
-                                  {task.git_links && task.git_links.length > 0 && (
-                                    <span className="inline-flex items-center gap-0.5">
-                                      · <GitBranch className="w-3 h-3" /> {task.git_links.length}
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="py-2.5 px-3">
-                                <div className="flex -space-x-1.5">
-                                  {task.assignees && task.assignees.length > 0 ? (
-                                    task.assignees.slice(0, 3).map((a) => (
-                                      <Avatar key={a.id} name={a.user_name} src={a.profile_picture} size="xs" />
-                                    ))
-                                  ) : (
-                                    <span className="text-[12px] text-[var(--label-tertiary)]">—</span>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="py-2.5 px-3">
-                                <PriorityBadge priority={task.priority} />
-                              </td>
-                              <td className="py-2.5 px-3 text-[12.5px] text-[var(--label-secondary)] whitespace-nowrap">
-                                {task.due_date ? formatShortDate(task.due_date) : '—'}
-                              </td>
-                              <td className="py-2.5 px-3 text-right font-mono-code text-[13px] font-semibold tabular-nums text-[var(--label-primary)]">
-                                {task.total_points}
-                              </td>
-                              <td
-                                className="py-2.5 pl-3 pr-4 text-right"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <select
-                                  aria-label={`Change status for ${task.task_code}`}
-                                  value={task.status}
-                                  onChange={(e) => handleQuickStatus(task, e.target.value)}
-                                  className="h-7 px-2.5 rounded-lg bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] whitespace-nowrap min-w-[148px] cursor-pointer"
-                                >
-                                  {DEFAULT_TASK_STATUSES.map((st) => (
-                                    <option key={st} value={st}>
-                                      {getStatusMeta(st).label}
-                                    </option>
-                                  ))}
-                                </select>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <TaskQueueList
+                      tasks={toQueueItems(group.items)}
+                      users={users}
+                      showProject={!selectedProductId}
+                      scrollHeightClass="h-auto"
+                      onSelectTask={(taskId, subtaskId) =>
+                        openTaskInspector(taskId, {
+                          subtaskId,
+                          orderedTaskIds: group.items.map((t) => t.id),
+                        })
+                      }
+                      onInlineUpdateTask={handleInlineUpdateTask}
+                      onInlineUpdateSubtask={handleInlineUpdateSubtask}
+                      onDuplicateTask={handleDuplicateTask}
+                      onDeleteTask={handleDeleteTask}
+                      onCopyLink={handleCopyLink}
+                      draggingTaskId={draggingTaskId}
+                      dropIndicatorIndex={
+                        dragOverStatus === group.status ? dragOverIndex : null
+                      }
+                      onTaskDragStart={(e, taskId) => {
+                        const found = group.items.find((t) => t.id === taskId);
+                        if (found) handleDragStart(e, found, group.status);
+                      }}
+                      onTaskDragOver={(e, insertIndex) =>
+                        handleColumnDragOver(e, group.status, insertIndex)
+                      }
+                      onTaskDrop={(e, insertIndex) =>
+                        handleDropOnStatus(e, group.status, insertIndex)
+                      }
+                      onTaskDragEnd={handleDragEnd}
+                    />
                   )}
                 </section>
               );
@@ -705,6 +938,7 @@ export function TasksPage() {
           })}
         </div>
       )}
+      </SkeletonTransition>
     </div>
   );
 }

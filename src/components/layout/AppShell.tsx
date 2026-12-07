@@ -37,6 +37,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { inboxApi, productApi } from '../../lib/api';
+import { CHAT_UNREAD_EVENT, getInitialChatUnreadCount } from '../../lib/chatData';
 import type { ProductResponse } from '../../types/api';
 import { cn } from '../../lib/utils';
 import { Avatar, Button, SelectField } from '../ui/Primitives';
@@ -48,6 +49,7 @@ import {
   type DashboardPovId,
 } from '../../lib/dashboardPov';
 import { CommandPalette } from './CommandPalette';
+import { AppleNotificationCenter } from './AppleNotificationCenter';
 import { CreateTaskModal } from '../tasks/CreateTaskModal';
 import { TaskInspectorDrawer } from '../tasks/TaskInspectorDrawer';
 import sdlcLogo from '../../../sdlclogo.svg';
@@ -112,6 +114,7 @@ function getProductShortCode(name: string): string {
 const ROUTE_TITLES: Record<string, string> = {
   '/': 'KPI Dashboard',
   '/inbox': 'Inbox',
+  '/chat': 'Chat',
   '/daily-log': 'Daily Log',
   '/calendar': 'Calendar',
   '/performance': 'Team Performance',
@@ -135,6 +138,7 @@ export function AppShell() {
 
   const [products, setProducts] = useState<ProductResponse[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [chatUnreadCount, setChatUnreadCount] = useState<number>(() => getInitialChatUnreadCount());
   const [spacesOpen, setSpacesOpen] = useState(true);
   const [devSearch, setDevSearch] = useState('');
   const [collapsedProductMenuOpen, setCollapsedProductMenuOpen] = useState(false);
@@ -200,6 +204,15 @@ export function AppShell() {
     productApi.list().then(setProducts).catch(() => {});
     inboxApi.unreadCounts().then((c) => setUnreadCount(c.total_unread)).catch(() => {});
   }, [refreshTrigger]);
+
+  useEffect(() => {
+    const onChatUnread = (e: Event) => {
+      const custom = e as CustomEvent<number>;
+      if (typeof custom.detail === 'number') setChatUnreadCount(custom.detail);
+    };
+    window.addEventListener(CHAT_UNREAD_EVENT, onChatUnread);
+    return () => window.removeEventListener(CHAT_UNREAD_EVENT, onChatUnread);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -335,17 +348,17 @@ export function AppShell() {
               {!collapsed && 'Home'}
             </span>
           </NavLink>
-          <NavLink to="/inbox" title={collapsed ? 'Inbox' : undefined} className={navLinkClass}>
+          <NavLink to="/chat" title={collapsed ? 'Chat' : undefined} className={navLinkClass}>
             <span className="flex items-center gap-2.5">
               <Inbox className="w-4 h-4 shrink-0" />
-              {!collapsed && 'Inbox'}
+              {!collapsed && 'Chat'}
             </span>
-            {unreadCount > 0 &&
+            {chatUnreadCount > 0 &&
               (collapsed ? (
-                <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[var(--sys-red)]" />
+                <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[var(--sys-blue)]" />
               ) : (
-                <span className="px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--sys-red)] text-white">
-                  {unreadCount}
+                <span className="px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--sys-blue)] text-white">
+                  {chatUnreadCount}
                 </span>
               ))}
           </NavLink>
@@ -689,8 +702,15 @@ export function AppShell() {
     );
   };
 
+  const isChatRoute = location.pathname === '/chat';
+
   return (
-    <div className="min-h-screen flex bg-[var(--bg-canvas)] text-[var(--label-primary)]">
+    <div
+      className={cn(
+        'flex bg-[var(--bg-canvas)] text-[var(--label-primary)]',
+        isChatRoute ? 'h-screen overflow-hidden' : 'min-h-screen'
+      )}
+    >
       {/* Desktop Translucent Liquid Glass Sidebar (Collapsible & Expandable) */}
       <aside
         className={cn(
@@ -724,9 +744,9 @@ export function AppShell() {
       )}
 
       {/* Main Content Split Pane */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className={cn('flex-1 min-w-0 flex flex-col', isChatRoute && 'h-screen overflow-hidden')}>
         {/* Sticky Liquid Glass Top Toolbar */}
-        <header className="sticky top-0 z-20 h-[52px] glass-toolbar px-4 lg:px-6 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 h-[52px] shrink-0 glass-toolbar px-4 lg:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -775,7 +795,15 @@ export function AppShell() {
               </kbd>
             </button>
 
-            {location.pathname !== '/' && (
+            <AppleNotificationCenter
+              onOpenTask={(id) => {
+                setInspectorTaskId(id);
+                setInspectorSubtaskId(null);
+                setInspectorTaskList([]);
+              }}
+            />
+
+            {location.pathname !== '/' && location.pathname !== '/chat' && (
               <Button size="sm" onClick={() => openCreateTask()}>
                 <Plus className="w-4 h-4" />
                 <span className="hidden sm:inline">New Task</span>
@@ -785,20 +813,35 @@ export function AppShell() {
         </header>
 
         {/* Main Workspace Canvas */}
-        <main className="flex-1 p-4 lg:p-6 max-w-[1520px] w-full mx-auto">
-          <Outlet
-            context={{
-              openTaskInspector: (id: number, options?: { subtaskId?: number; orderedTaskIds?: number[] }) => {
-                setInspectorTaskId(id);
-                setInspectorSubtaskId(options?.subtaskId ?? null);
-                setInspectorTaskList(options?.orderedTaskIds ?? []);
-              },
-              openCreateTask,
-              refreshTrigger,
-              dashboardPov,
-              setDashboardPov,
-            } satisfies WorkspaceOutletContext}
-          />
+        <main
+          className={cn(
+            'flex-1 min-h-0 w-full',
+            isChatRoute
+              ? 'p-0 max-w-none overflow-hidden flex flex-col'
+              : 'p-4 lg:p-6 max-w-[1520px] mx-auto'
+          )}
+        >
+          <div
+            key={location.pathname}
+            className={cn(
+              'animate-page-enter',
+              isChatRoute && 'flex-1 min-h-0 h-full flex flex-col'
+            )}
+          >
+            <Outlet
+              context={{
+                openTaskInspector: (id: number, options?: { subtaskId?: number; orderedTaskIds?: number[] }) => {
+                  setInspectorTaskId(id);
+                  setInspectorSubtaskId(options?.subtaskId ?? null);
+                  setInspectorTaskList(options?.orderedTaskIds ?? []);
+                },
+                openCreateTask,
+                refreshTrigger,
+                dashboardPov,
+                setDashboardPov,
+              } satisfies WorkspaceOutletContext}
+            />
+          </div>
         </main>
       </div>
 

@@ -9,12 +9,13 @@ import {
   EmptyState,
   SearchField,
   SheetModal,
-  Skeleton,
+  SkeletonTransition,
   StatusPill,
   inputClass,
   labelClass,
   textareaClass,
 } from '../components/ui/Primitives';
+import { TableListSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
 
 export function PrdsPage() {
@@ -147,9 +148,8 @@ export function PrdsPage() {
         <SearchField value={search} onChange={setSearch} placeholder="Search PRDs…" className="w-full sm:w-64" />
       </div>
 
-      {loading ? (
-        <Skeleton className="h-96 w-full" />
-      ) : prds.length === 0 ? (
+      <SkeletonTransition loading={loading} skeleton={<TableListSkeleton rows={5} />}>
+      {prds.length === 0 ? (
         <EmptyState
           icon={<FileText className="w-6 h-6" />}
           title="No PRDs documented yet"
@@ -302,6 +302,7 @@ export function PrdsPage() {
           </div>
         </div>
       )}
+      </SkeletonTransition>
 
       {/* New PRD Sheet */}
       <SheetModal open={createPrdOpen} onClose={() => setCreatePrdOpen(false)} title="Create PRD">

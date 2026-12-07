@@ -10,8 +10,10 @@ import {
   SearchField,
   SheetModal,
   Skeleton,
+  SkeletonTransition,
   StatusPill,
 } from '../components/ui/Primitives';
+import { CardGridSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
 
 export function DeploymentsPage() {
@@ -106,9 +108,8 @@ export function DeploymentsPage() {
         <SearchField value={search} onChange={setSearch} placeholder="Search release title…" className="w-full sm:w-64" />
       </div>
 
-      {loading ? (
-        <Skeleton className="h-72 w-full" />
-      ) : rows.length === 0 ? (
+      <SkeletonTransition loading={loading} skeleton={<CardGridSkeleton cards={4} />}>
+      {rows.length === 0 ? (
         <EmptyState
           icon={<Rocket className="w-6 h-6" />}
           title="No deployments scheduled"
@@ -151,6 +152,7 @@ export function DeploymentsPage() {
           ))}
         </div>
       )}
+      </SkeletonTransition>
 
       {/* Deployment Detail Sheet */}
       <SheetModal

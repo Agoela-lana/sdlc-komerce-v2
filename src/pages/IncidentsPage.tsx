@@ -9,12 +9,13 @@ import {
   PriorityBadge,
   SearchField,
   SheetModal,
-  Skeleton,
+  SkeletonTransition,
   StatusPill,
   inputClass,
   labelClass,
   textareaClass,
 } from '../components/ui/Primitives';
+import { TableListSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
 
 export function IncidentsPage() {
@@ -169,9 +170,8 @@ export function IncidentsPage() {
         <SearchField value={search} onChange={setSearch} placeholder="Search INC code or title…" className="w-full sm:w-64" />
       </div>
 
-      {loading ? (
-        <Skeleton className="h-64 w-full" />
-      ) : items.length === 0 ? (
+      <SkeletonTransition loading={loading} skeleton={<TableListSkeleton rows={5} />}>
+      {items.length === 0 ? (
         <EmptyState
           icon={<AlertTriangle className="w-6 h-6" />}
           title="No incidents logged"
@@ -212,6 +212,7 @@ export function IncidentsPage() {
           ))}
         </div>
       )}
+      </SkeletonTransition>
 
       {/* Incident Detail & Occurrence Logger */}
       <SheetModal

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   Calendar,
@@ -662,7 +663,7 @@ export function SheetModal({
 
   if (!rendered) return null;
 
-  return (
+  return createPortal(
     <div
       className={cn(
         'fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-xs',
@@ -697,7 +698,8 @@ export function SheetModal({
         </div>
         <div className="p-6 overflow-y-auto">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -735,6 +737,27 @@ export function Skeleton({ className }: { className?: string }) {
       )}
     />
   );
+}
+
+/**
+ * Lightweight smooth appear transition from Skeleton to real content.
+ */
+export function SkeletonTransition({
+  loading,
+  skeleton,
+  children,
+  className,
+}: {
+  loading: boolean;
+  skeleton: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  if (loading) {
+    return <div className={className}>{skeleton}</div>;
+  }
+
+  return <div className={cn('animate-page-enter', className)}>{children}</div>;
 }
 
 // ── Form Field Helpers ───────────────────────────────────────────────────────

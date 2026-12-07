@@ -11,12 +11,13 @@ import {
   SearchField,
   SegmentedControl,
   SheetModal,
-  Skeleton,
+  SkeletonTransition,
   StatusPill,
   inputClass,
   labelClass,
   textareaClass,
 } from '../components/ui/Primitives';
+import { CardGridSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
 
 type SprintSource = 'internal' | 'clickup';
@@ -173,13 +174,8 @@ export function SprintsPage() {
         <SearchField value={search} onChange={setSearch} placeholder="Search sprints…" className="w-full sm:w-64" />
       </div>
 
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <Skeleton className="h-44" />
-          <Skeleton className="h-44" />
-          <Skeleton className="h-44" />
-        </div>
-      ) : source === 'internal' ? (
+      <SkeletonTransition loading={loading} skeleton={<CardGridSkeleton cards={3} />}>
+      {source === 'internal' ? (
         internalSprints.length === 0 ? (
           <EmptyState
             icon={<Zap className="w-6 h-6" />}
@@ -273,6 +269,7 @@ export function SprintsPage() {
           ))}
         </div>
       )}
+      </SkeletonTransition>
 
       {/* Sprint Detail Sheet */}
       <SheetModal

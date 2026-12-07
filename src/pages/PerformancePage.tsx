@@ -17,8 +17,10 @@ import {
   SegmentedControl,
   SheetModal,
   Skeleton,
+  SkeletonTransition,
   StatusPill,
 } from '../components/ui/Primitives';
+import { TableListSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
 
 export function PerformancePage() {
@@ -129,9 +131,8 @@ export function PerformancePage() {
       </div>
 
       {/* Performance Table */}
-      {loading ? (
-        <Skeleton className="h-72 w-full" />
-      ) : rows.length === 0 ? (
+      <SkeletonTransition loading={loading} skeleton={<TableListSkeleton rows={6} />}>
+      {rows.length === 0 ? (
         <EmptyState
           icon={<TrendingUp className="w-6 h-6" />}
           title={`No KPI records for Q${quarter} ${year}`}
@@ -202,6 +203,7 @@ export function PerformancePage() {
           </div>
         </div>
       )}
+      </SkeletonTransition>
 
       {/* KPI Drill-down Sheet */}
       <SheetModal

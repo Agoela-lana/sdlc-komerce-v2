@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Check,
   CheckCircle2,
@@ -8,6 +9,7 @@ import {
   Copy,
   CornerDownRight,
   Flag,
+  GripVertical,
   Link2,
   MoreHorizontal,
   Pencil,
@@ -120,6 +122,12 @@ export function TaskQueueList({
   emptyDescription = 'Tidak ada task aktif yang perlu tindakan saat ini.',
   showProject = true,
   scrollHeightClass = 'h-[396px]',
+  onTaskDragStart,
+  onTaskDragEnd,
+  onTaskDragOver,
+  onTaskDrop,
+  draggingTaskId,
+  dropIndicatorIndex,
 }: {
   tasks: TaskQueueItem[];
   users?: UserResponse[];
@@ -157,6 +165,12 @@ export function TaskQueueList({
   emptyDescription?: string;
   showProject?: boolean;
   scrollHeightClass?: string;
+  onTaskDragStart?: (e: React.DragEvent<HTMLElement>, taskId: number) => void;
+  onTaskDragEnd?: () => void;
+  onTaskDragOver?: (e: React.DragEvent<HTMLElement>, insertIndex: number) => void;
+  onTaskDrop?: (e: React.DragEvent<HTMLElement>, insertIndex: number) => void;
+  draggingTaskId?: number | null;
+  dropIndicatorIndex?: number | null;
 }) {
   const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
   const [internalSelectedIds, setInternalSelectedIds] = useState<Record<string, boolean>>({});
@@ -174,6 +188,34 @@ export function TaskQueueList({
   const [renameDraft, setRenameDraft] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState<{ taskId: number; subtaskId?: number; title: string; code?: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [breakingRowKeys, setBreakingRowKeys] = useState<Record<string, boolean>>({});
+  const [newTaskIds, setNewTaskIds] = useState<Record<number, boolean>>({});
+  const seenTaskIdsRef = useRef<Set<number> | null>(null);
+
+  useEffect(() => {
+    const currentIds = tasks.map((t) => t.id);
+    if (seenTaskIdsRef.current === null) {
+      seenTaskIdsRef.current = new Set(currentIds);
+      return;
+    }
+    const added = currentIds.filter((id) => !seenTaskIdsRef.current!.has(id));
+    for (const id of currentIds) seenTaskIdsRef.current.add(id);
+    if (added.length > 0) {
+      setNewTaskIds((prev) => {
+        const next = { ...prev };
+        for (const id of added) next[id] = true;
+        return next;
+      });
+      const timer = window.setTimeout(() => {
+        setNewTaskIds((prev) => {
+          const next = { ...prev };
+          for (const id of added) delete next[id];
+          return next;
+        });
+      }, 450);
+      return () => window.clearTimeout(timer);
+    }
+  }, [tasks]);
   const [dateMetaTick, setDateMetaTick] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -185,7 +227,9 @@ export function TaskQueueList({
   useEffect(() => {
     if (!popover) return;
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-taskqueue-popover]')) return;
+      if (rootRef.current && !rootRef.current.contains(target)) {
         setPopover(null);
       }
     };
@@ -338,17 +382,82 @@ export function TaskQueueList({
 
     const assignedIdSet = new Set(assignees.map((a) => a.userId));
 
+    const isDraggable = !isSubtask && Boolean(onTaskDragStart);
+    const parentIdx = !isSubtask ? tasks.findIndex((t) => t.id === taskId) : -1;
+    const showLineAbove = !isSubtask && parentIdx !== -1 && dropIndicatorIndex === parentIdx;
+    const showLineBelow =
+      !isSubtask && parentIdx === tasks.length - 1 && dropIndicatorIndex === tasks.length;
+
+    const getPlacementIndex = (e: React.DragEvent<HTMLDivElement>) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const midY = rect.top + rect.height / 2;
+      return e.clientY < midY ? parentIdx : parentIdx + 1;
+    };
+
+    const isBreaking = Boolean(breakingRowKeys[rowKey]);
+    const isNewlyAdded = !isSubtask && Boolean(newTaskIds[taskId]);
+
     return (
       <div
         key={rowKey}
+        draggable={isDraggable}
+        onDragStart={isDraggable ? (e) => onTaskDragStart?.(e, taskId) : undefined}
+        onDragEnd={isDraggable ? () => onTaskDragEnd?.() : undefined}
+        onDragOver={
+          isDraggable && onTaskDragOver
+            ? (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onTaskDragOver(e, getPlacementIndex(e));
+              }
+            : undefined
+        }
+        onDrop={
+          isDraggable && onTaskDrop
+            ? (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onTaskDrop(e, getPlacementIndex(e));
+              }
+            : undefined
+        }
         className={cn(
           'group relative grid grid-cols-[minmax(0,1fr)_82px_84px_86px_58px_28px] items-center gap-2 px-3 py-2 hover:bg-[var(--bg-hover)] transition-colors',
           isSubtask && 'bg-[var(--bg-surface-secondary)]/30',
-          checked && 'bg-[var(--bg-active)]/50'
+          checked && 'bg-[var(--bg-active)]/50',
+          isDraggable && 'cursor-grab active:cursor-grabbing',
+          !isSubtask && draggingTaskId === taskId && 'opacity-45',
+          isBreaking && 'animate-task-break',
+          isNewlyAdded && 'animate-task-slide-top'
         )}
       >
-        {/* ── NAME COLUMN: Hover Checkbox + Expand Subtasks + Status Circle + Title ── */}
+        {/* LED Strip Drop Indicator (Expands from Center — Above) */}
+        {showLineAbove && (
+          <div className="pointer-events-none absolute -top-[1.5px] inset-x-3 z-20 flex items-center">
+            <div className="w-full led-drop-strip" />
+          </div>
+        )}
+        {/* LED Strip Drop Indicator (Expands from Center — Below Last Row) */}
+        {showLineBelow && (
+          <div className="pointer-events-none absolute -bottom-[1.5px] inset-x-3 z-20 flex items-center">
+            <div className="w-full led-drop-strip" />
+          </div>
+        )}
+        {/* ── NAME COLUMN: 6-Dot Drag Handle + Hover Checkbox + Expand Subtasks + Status Circle + Title ── */}
         <div className={cn('flex items-center gap-1.5 min-w-0', isSubtask && 'pl-6')}>
+          {/* 6-Dot Drag Handle (left of checkbox, shown on hover/dragging) */}
+          {isDraggable && (
+            <span
+              title="Drag untuk memindahkan posisi atau status task"
+              className={cn(
+                'inline-flex items-center justify-center w-3.5 h-4 text-[var(--label-tertiary)] hover:text-[var(--label-primary)] cursor-grab active:cursor-grabbing shrink-0 transition-opacity',
+                draggingTaskId === taskId ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+              )}
+            >
+              <GripVertical className="w-3.5 h-3.5" />
+            </span>
+          )}
+
           {/* Hover Checkbox */}
           <input
             type="checkbox"
@@ -771,65 +880,68 @@ export function TaskQueueList({
             <MoreHorizontal className="w-3.5 h-3.5" />
           </button>
 
-          {isActionsOpen && (
-            <div
-              style={popoverStyle}
-              className="w-[190px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl overflow-hidden py-1"
-            >
-              {/* Top Header Bar: Copy link */}
-              <button
-                type="button"
-                onClick={() => {
-                  onCopyLink?.(taskId);
-                  setPopover(null);
-                }}
-                className="w-full px-3 py-2 text-left text-[12.5px] font-medium text-[var(--label-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-center gap-1.5 border-b border-[var(--separator)] cursor-pointer"
+          {isActionsOpen &&
+            createPortal(
+              <div
+                data-taskqueue-popover
+                style={popoverStyle}
+                className="w-[190px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl overflow-hidden py-1"
               >
-                <Link2 className="w-3.5 h-3.5 text-[var(--label-secondary)]" />
-                <span>Copy link</span>
-              </button>
-
-              <div className="p-1 space-y-0.5">
+                {/* Top Header Bar: Copy link */}
                 <button
                   type="button"
                   onClick={() => {
-                    setRenameDraft(title);
-                    setRenamingRow({ taskId, subtaskId });
+                    onCopyLink?.(taskId);
                     setPopover(null);
                   }}
-                  className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] text-[var(--label-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                  className="w-full px-3 py-2 text-left text-[12.5px] font-medium text-[var(--label-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-center gap-1.5 border-b border-[var(--separator)] cursor-pointer"
                 >
-                  <Pencil className="w-3.5 h-3.5 text-[var(--label-secondary)]" />
-                  <span>Rename</span>
+                  <Link2 className="w-3.5 h-3.5 text-[var(--label-secondary)]" />
+                  <span>Copy link</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    onDuplicateTask?.(taskId, subtaskId);
-                    setPopover(null);
-                  }}
-                  className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] text-[var(--label-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5 text-[var(--label-secondary)]" />
-                  <span>Duplicate</span>
-                </button>
+                <div className="p-1 space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRenameDraft(title);
+                      setRenamingRow({ taskId, subtaskId });
+                      setPopover(null);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] text-[var(--label-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-[var(--label-secondary)]" />
+                    <span>Rename</span>
+                  </button>
 
-                <div className="my-1 border-t border-[var(--separator)]" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDeleteConfirm({ taskId, subtaskId, title, code });
-                    setPopover(null);
-                  }}
-                  className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] text-[var(--sys-red)] hover:bg-[var(--sys-red)]/10 flex items-center gap-2 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete</span>
-                </button>
-              </div>
-            </div>
-          )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDuplicateTask?.(taskId, subtaskId);
+                      setPopover(null);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] text-[var(--label-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-[var(--label-secondary)]" />
+                    <span>Duplicate</span>
+                  </button>
+
+                  <div className="my-1 border-t border-[var(--separator)]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteConfirm({ taskId, subtaskId, title, code });
+                      setPopover(null);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] text-[var(--sys-red)] hover:bg-[var(--sys-red)]/10 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>,
+              document.body
+            )}
         </div>
       </div>
     );
@@ -961,12 +1073,23 @@ export function TaskQueueList({
             loading={deleting}
             onClick={async () => {
               if (!deleteConfirm) return;
+              const target = deleteConfirm;
+              const rowKey = target.subtaskId
+                ? `sub-${target.taskId}-${target.subtaskId}`
+                : `task-${target.taskId}`;
+              setDeleteConfirm(null);
+              setBreakingRowKeys((prev) => ({ ...prev, [rowKey]: true }));
+              await new Promise((r) => window.setTimeout(r, 320));
               setDeleting(true);
               try {
-                await onDeleteTask?.(deleteConfirm.taskId, deleteConfirm.subtaskId);
-                setDeleteConfirm(null);
+                await onDeleteTask?.(target.taskId, target.subtaskId);
               } finally {
                 setDeleting(false);
+                setBreakingRowKeys((prev) => {
+                  const next = { ...prev };
+                  delete next[rowKey];
+                  return next;
+                });
               }
             }}
           >

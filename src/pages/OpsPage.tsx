@@ -3,7 +3,8 @@ import { Terminal, Database, CreditCard, RefreshCw } from 'lucide-react';
 import { opsApi } from '../lib/api';
 import type { MongoLogListResponse } from '../types/api';
 import { formatDateTime } from '../lib/utils';
-import { Button, SearchField, SegmentedControl, Skeleton } from '../components/ui/Primitives';
+import { Button, SearchField, SegmentedControl, SkeletonTransition } from '../components/ui/Primitives';
+import { TableListSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
 
 type OpsTab = 'mongolog' | 'xendit' | 'monit';
@@ -86,9 +87,7 @@ export function OpsPage() {
             <SearchField value={search} onChange={setSearch} placeholder="Search message or key:value…" className="flex-1 min-w-[220px]" />
           </div>
 
-          {loading ? (
-            <Skeleton className="h-64 w-full" />
-          ) : (
+          <SkeletonTransition loading={loading} skeleton={<TableListSkeleton rows={5} />}>
             <div className="space-y-3">
               {(logs?.items || []).map((item) => (
                 <div key={item.id} className="apple-card p-4 space-y-2">
@@ -119,7 +118,7 @@ export function OpsPage() {
                 </div>
               ))}
             </div>
-          )}
+          </SkeletonTransition>
         </div>
       ) : (
         <div className="apple-card p-5 space-y-3">
@@ -131,13 +130,11 @@ export function OpsPage() {
               <RefreshCw className="w-3.5 h-3.5" /> Refresh
             </Button>
           </div>
-          {loading ? (
-            <Skeleton className="h-48 w-full" />
-          ) : (
+          <SkeletonTransition loading={loading} skeleton={<TableListSkeleton rows={3} />}>
             <pre className="font-mono-code text-[12px] p-4 rounded-xl bg-[var(--bg-surface-secondary)]/70 border border-[var(--separator)] overflow-x-auto text-[var(--label-primary)]">
               {JSON.stringify(rawData, null, 2)}
             </pre>
-          )}
+          </SkeletonTransition>
         </div>
       )}
     </div>

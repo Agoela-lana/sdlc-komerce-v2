@@ -3,12 +3,18 @@ import {
   Bug,
   Calendar,
   Check,
+  ChevronDown,
+  ChevronUp,
   CircleDot,
   CornerDownRight,
   FileText,
   Flag,
   FlaskConical,
   GitBranch,
+  Globe,
+  Heading1,
+  Heading2,
+  Heading3,
   Layers,
   Link2,
   List,
@@ -48,16 +54,96 @@ import { useToast } from '../../context/ToastContext';
 
 type MetaEditor = 'status' | 'assignee' | 'priority' | 'points' | 'product' | null;
 type SectionTab = 'acceptance' | 'subtasks' | 'testCases' | 'bugs' | 'git';
-type DescSlashAction = 'file' | 'bullet' | 'number' | 'divider';
+type DescSlashAction = 'h1' | 'h2' | 'h3' | 'link' | 'file' | 'bullet' | 'number' | 'divider';
 
 const PRIORITY_OPTIONS = ['urgent', 'high', 'normal', 'low'] as const;
 const FIBONACCI_POINTS = [1, 2, 3, 5, 8, 13] as const;
 const DESC_SLASH_ITEMS: { id: DescSlashAction; label: string; hint: string }[] = [
+  { id: 'h1', label: 'Heading 1', hint: '#' },
+  { id: 'h2', label: 'Heading 2', hint: '##' },
+  { id: 'h3', label: 'Heading 3', hint: '###' },
+  { id: 'link', label: 'Add link', hint: 'url' },
   { id: 'file', label: 'Add file', hint: '/' },
   { id: 'bullet', label: 'Bulleted list', hint: '-' },
   { id: 'number', label: 'Numbered list', hint: '1.' },
   { id: 'divider', label: 'Divider', hint: '---' },
 ];
+
+function formatDescLinkLabel(url: string): string {
+  const clean = url.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+  return clean.length > 15 ? `${clean.slice(0, 15)}…` : clean;
+}
+
+function getWebsiteFavicon(url: string): string | null {
+  try {
+    const host = new URL(url).hostname;
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`;
+  } catch {
+    return null;
+  }
+}
+
+function renderCreateTaskDescription(text: string): React.ReactNode {
+  const lines = text.split('\n');
+  return lines.map((line, lineIdx) => {
+    if (line.trim() === '---') {
+      return <hr key={lineIdx} className="my-2 border-[var(--separator)]" />;
+    }
+    const h1 = line.match(/^#\s+(.*)$/);
+    const h2 = line.match(/^##\s+(.*)$/);
+    const h3 = line.match(/^###\s+(.*)$/);
+    const headingText = h1?.[1] ?? h2?.[1] ?? h3?.[1];
+    const headingClass = h1
+      ? 'text-[18px] font-bold text-[var(--label-primary)] mt-1.5 mb-0.5 leading-snug'
+      : h2
+        ? 'text-[15.5px] font-semibold text-[var(--label-primary)] mt-1 mb-0.5 leading-snug'
+        : h3
+          ? 'text-[14px] font-semibold text-[var(--label-primary)] mt-1 mb-0.5 leading-snug'
+          : '';
+
+    const rawLine = headingText ?? line;
+    const parts = rawLine.split(/(https?:\/\/[^\s]+)/g);
+
+    const renderedParts = parts.map((part, idx) => {
+      if (/^https?:\/\//.test(part)) {
+        const favicon = getWebsiteFavicon(part);
+        return (
+          <a
+            key={idx}
+            href={part}
+            target="_blank"
+            rel="noreferrer"
+            title={part}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 mx-0.5 rounded-[7px] bg-[var(--sys-blue)]/12 text-[var(--sys-blue)] hover:bg-[var(--sys-blue)]/20 text-[12px] font-medium align-baseline transition-colors"
+          >
+            {favicon ? (
+              <img src={favicon} alt="" className="w-3.5 h-3.5 rounded-xs shrink-0" />
+            ) : (
+              <Globe className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>{formatDescLinkLabel(part)}</span>
+          </a>
+        );
+      }
+      return <React.Fragment key={idx}>{part}</React.Fragment>;
+    });
+
+    if (headingText !== undefined) {
+      return (
+        <div key={lineIdx} className={headingClass}>
+          {renderedParts}
+        </div>
+      );
+    }
+
+    return (
+      <div key={lineIdx} className={line === '' ? 'h-2' : 'leading-relaxed'}>
+        {renderedParts}
+      </div>
+    );
+  });
+}
 
 function autoGrowEl(el: HTMLTextAreaElement | null, minHeight = 96) {
   if (!el) return;
@@ -97,6 +183,12 @@ export function CreateTaskModal({
   const [productId, setProductId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [editingDesc, setEditingDesc] = useState(false);
+  const [descDraft, setDescDraft] = useState('');
+  const [descExpanded, setDescExpanded] = useState(false);
+  const [descLinkInputOpen, setDescLinkInputOpen] = useState(false);
+  const [descLinkUrl, setDescLinkUrl] = useState('');
+  const [descHeadingInput, setDescHeadingInput] = useState<{ level: 1 | 2 | 3; text: string } | null>(null);
   const [status, setStatus] = useState('');
   const [priority, setPriority] = useState('');
   const [startDate, setStartDate] = useState<string | null>(null);
@@ -142,6 +234,11 @@ export function CreateTaskModal({
     setProductId(null);
     setTitle('');
     setDescription('');
+    setEditingDesc(false);
+    setDescDraft('');
+    setDescExpanded(false);
+    setDescLinkInputOpen(false);
+    setDescLinkUrl('');
     setStatus('');
     setPriority('');
     setStartDate(null);
@@ -331,7 +428,7 @@ export function CreateTaskModal({
       const created = await taskApi.create({
         product_id: Number(resolvedProductId),
         title: title.trim(),
-        description: description.trim() || undefined,
+        description: (editingDesc ? descDraft : description).trim() || undefined,
         status: resolvedStatus,
         priority: resolvedPriority,
         due_date: dueDate || undefined,
@@ -892,20 +989,50 @@ export function CreateTaskModal({
               </div>
             </div>
 
-            {/* ── DESCRIPTION (Auto-Grow + Notion "/" Slash Blocks Above 5 Section Tabs) ── */}
+            {/* ── DESCRIPTION (Auto-Grow + Notion "/" Slash Blocks + Save/Cancel) ── */}
             {(() => {
+              const enterDescEdit = () => {
+                setDescDraft(description);
+                setEditingDesc(true);
+                window.setTimeout(() => {
+                  const ta = descTextareaRef.current;
+                  if (ta) {
+                    ta.focus();
+                    const end = ta.value.length;
+                    ta.setSelectionRange(end, end);
+                    autoGrowEl(ta);
+                  }
+                }, 0);
+              };
+
               const applySlashAction = (action: DescSlashAction) => {
                 const el = descTextareaRef.current;
-                const cursor = el?.selectionStart ?? description.length;
-                const before = description.slice(0, cursor).replace(/\/$/, '');
-                const after = description.slice(cursor);
+                const cursor = el?.selectionStart ?? descDraft.length;
+                const before = descDraft.slice(0, cursor).replace(/\/$/, '');
+                const after = descDraft.slice(cursor);
                 setSlashMenuOpen(false);
                 setSlashActiveIdx(0);
 
                 if (action === 'file') {
                   descCursorRef.current = before.length;
-                  setDescription(`${before}${after}`);
+                  setDescDraft(`${before}${after}`);
                   descFileInputRef.current?.click();
+                  return;
+                }
+
+                if (action === 'link') {
+                  descCursorRef.current = before.length;
+                  setDescDraft(`${before}${after}`);
+                  setDescLinkUrl('');
+                  setDescLinkInputOpen(true);
+                  return;
+                }
+
+                if (action === 'h1' || action === 'h2' || action === 'h3') {
+                  const level = action === 'h1' ? 1 : action === 'h2' ? 2 : 3;
+                  descCursorRef.current = before.length;
+                  setDescDraft(`${before}${after}`);
+                  setDescHeadingInput({ level, text: '' });
                   return;
                 }
 
@@ -919,7 +1046,7 @@ export function CreateTaskModal({
 
                 const nextVal = `${before}${snippet}${after}`;
                 const nextCursor = before.length + snippet.length;
-                setDescription(nextVal);
+                setDescDraft(nextVal);
                 window.setTimeout(() => {
                   const ta = descTextareaRef.current;
                   if (ta) {
@@ -941,8 +1068,12 @@ export function CreateTaskModal({
                       size="sm"
                       variant="ghost"
                       onClick={() => {
-                        if (descTextareaRef.current) {
-                          descCursorRef.current = descTextareaRef.current.selectionStart ?? description.length;
+                        if (!editingDesc) {
+                          setDescDraft(description);
+                          setEditingDesc(true);
+                          descCursorRef.current = description.length;
+                        } else if (descTextareaRef.current) {
+                          descCursorRef.current = descTextareaRef.current.selectionStart ?? descDraft.length;
                         }
                         descFileInputRef.current?.click();
                       }}
@@ -961,14 +1092,16 @@ export function CreateTaskModal({
                       e.target.value = '';
                       if (files.length === 0) return;
                       const tokens = files.map((f) => `[file:${f.name}]`).join(' ');
-                      const pos = descCursorRef.current ?? description.length;
+                      const baseText = editingDesc ? descDraft : description;
+                      const pos = descCursorRef.current ?? baseText.length;
                       descCursorRef.current = null;
-                      const before = description.slice(0, pos).trimEnd();
-                      const after = description.slice(pos).trimStart();
+                      const before = baseText.slice(0, pos).trimEnd();
+                      const after = baseText.slice(pos).trimStart();
                       const inserted = before ? `${before}\n${tokens}\n` : `${tokens}\n`;
                       const nextVal = after ? `${inserted}${after}` : inserted;
                       const nextCursor = inserted.length;
-                      setDescription(nextVal);
+                      setDescDraft(nextVal);
+                      setEditingDesc(true);
                       window.setTimeout(() => {
                         const ta = descTextareaRef.current;
                         if (ta) {
@@ -980,124 +1113,311 @@ export function CreateTaskModal({
                     }}
                   />
 
-                  <textarea
-                    ref={descTextareaRef}
-                    rows={3}
-                    value={description}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const cursor = e.target.selectionStart ?? val.length;
-                      setDescription(val);
-                      autoGrowEl(e.currentTarget);
-                      const openSlash = /(?:^|\s)\/$/.test(val.slice(0, cursor));
-                      if (openSlash && !slashMenuOpen) setSlashActiveIdx(0);
-                      setSlashMenuOpen(openSlash);
-                    }}
-                    onKeyDown={(e) => {
-                      if (slashMenuOpen) {
-                        if (e.key === 'ArrowDown') {
-                          e.preventDefault();
-                          setSlashActiveIdx((prev) => (prev + 1) % DESC_SLASH_ITEMS.length);
-                          return;
-                        }
-                        if (e.key === 'ArrowUp') {
-                          e.preventDefault();
-                          setSlashActiveIdx(
-                            (prev) => (prev - 1 + DESC_SLASH_ITEMS.length) % DESC_SLASH_ITEMS.length
-                          );
-                          return;
-                        }
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          applySlashAction(DESC_SLASH_ITEMS[slashActiveIdx]?.id || 'file');
-                          return;
-                        }
-                        if (e.key === 'Escape') {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setSlashMenuOpen(false);
-                          return;
-                        }
-                      }
+                  {editingDesc ? (
+                    <div className="space-y-2">
+                      <textarea
+                        ref={descTextareaRef}
+                        rows={3}
+                        value={descDraft}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const cursor = e.target.selectionStart ?? val.length;
+                          setDescDraft(val);
+                          autoGrowEl(e.currentTarget);
+                          const openSlash = /(?:^|\s)\/$/.test(val.slice(0, cursor));
+                          if (openSlash && !slashMenuOpen) setSlashActiveIdx(0);
+                          setSlashMenuOpen(openSlash);
+                        }}
+                        onKeyDown={(e) => {
+                          if (slashMenuOpen) {
+                            if (e.key === 'ArrowDown') {
+                              e.preventDefault();
+                              setSlashActiveIdx((prev) => (prev + 1) % DESC_SLASH_ITEMS.length);
+                              return;
+                            }
+                            if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              setSlashActiveIdx(
+                                (prev) => (prev - 1 + DESC_SLASH_ITEMS.length) % DESC_SLASH_ITEMS.length
+                              );
+                              return;
+                            }
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              applySlashAction(DESC_SLASH_ITEMS[slashActiveIdx]?.id || 'file');
+                              return;
+                            }
+                            if (e.key === 'Escape') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setSlashMenuOpen(false);
+                              return;
+                            }
+                          }
 
-                      // Smart list continuation & exit on Shift+Enter and Enter
-                      if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                        const el = e.currentTarget;
-                        const start = el.selectionStart ?? description.length;
-                        const end = el.selectionEnd ?? start;
-                        const lineStart = description.lastIndexOf('\n', start - 1) + 1;
-                        const lineEndIdx = description.indexOf('\n', end);
-                        const lineEnd = lineEndIdx === -1 ? description.length : lineEndIdx;
-                        const beforeCursorOnLine = description.slice(lineStart, start);
-                        const afterCursorOnLine = description.slice(end, lineEnd);
-                        const bulletLine =
-                          beforeCursorOnLine.match(/^(\s*)(•|-)\s(.*)$/) ||
-                          beforeCursorOnLine.match(/^(\s*)(•)()$/);
-                        const numLine =
-                          beforeCursorOnLine.match(/^(\s*)(\d+)\.\s(.*)$/) ||
-                          beforeCursorOnLine.match(/^(\s*)(\d+)\.()$/);
-                        if (bulletLine) {
-                          e.preventDefault();
-                          if (!(bulletLine[3] || '').trim() && !afterCursorOnLine.trim()) {
-                            const nextVal = `${description.slice(0, lineStart)}${description.slice(lineEnd)}`;
-                            setDescription(nextVal);
-                            window.setTimeout(() => {
-                              el.setSelectionRange(lineStart, lineStart);
-                              autoGrowEl(el);
-                            }, 0);
-                          } else {
-                            const ins = `\n${bulletLine[1]}${bulletLine[2]} `;
-                            const nextVal = `${description.slice(0, start)}${ins}${description.slice(end)}`;
-                            const nextPos = start + ins.length;
-                            setDescription(nextVal);
-                            window.setTimeout(() => {
-                              el.setSelectionRange(nextPos, nextPos);
-                              autoGrowEl(el);
-                            }, 0);
+                          // Smart list continuation & exit on Shift+Enter and Enter
+                          if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                            const el = e.currentTarget;
+                            const start = el.selectionStart ?? descDraft.length;
+                            const end = el.selectionEnd ?? start;
+                            const lineStart = descDraft.lastIndexOf('\n', start - 1) + 1;
+                            const lineEndIdx = descDraft.indexOf('\n', end);
+                            const lineEnd = lineEndIdx === -1 ? descDraft.length : lineEndIdx;
+                            const beforeCursorOnLine = descDraft.slice(lineStart, start);
+                            const afterCursorOnLine = descDraft.slice(end, lineEnd);
+                            const bulletLine =
+                              beforeCursorOnLine.match(/^(\s*)(•|-)\s(.*)$/) ||
+                              beforeCursorOnLine.match(/^(\s*)(•)()$/);
+                            const numLine =
+                              beforeCursorOnLine.match(/^(\s*)(\d+)\.\s(.*)$/) ||
+                              beforeCursorOnLine.match(/^(\s*)(\d+)\.()$/);
+                            if (bulletLine) {
+                              e.preventDefault();
+                              if (!(bulletLine[3] || '').trim() && !afterCursorOnLine.trim()) {
+                                const nextVal = `${descDraft.slice(0, lineStart)}${descDraft.slice(lineEnd)}`;
+                                setDescDraft(nextVal);
+                                window.setTimeout(() => {
+                                  el.setSelectionRange(lineStart, lineStart);
+                                  autoGrowEl(el);
+                                }, 0);
+                              } else {
+                                const ins = `\n${bulletLine[1]}${bulletLine[2]} `;
+                                const nextVal = `${descDraft.slice(0, start)}${ins}${descDraft.slice(end)}`;
+                                const nextPos = start + ins.length;
+                                setDescDraft(nextVal);
+                                window.setTimeout(() => {
+                                  el.setSelectionRange(nextPos, nextPos);
+                                  autoGrowEl(el);
+                                }, 0);
+                              }
+                            } else if (numLine) {
+                              e.preventDefault();
+                              if (!(numLine[3] || '').trim() && !afterCursorOnLine.trim()) {
+                                const nextVal = `${descDraft.slice(0, lineStart)}${descDraft.slice(lineEnd)}`;
+                                setDescDraft(nextVal);
+                                window.setTimeout(() => {
+                                  el.setSelectionRange(lineStart, lineStart);
+                                  autoGrowEl(el);
+                                }, 0);
+                              } else {
+                                const ins = `\n${numLine[1]}${Number(numLine[2]) + 1}. `;
+                                const nextVal = `${descDraft.slice(0, start)}${ins}${descDraft.slice(end)}`;
+                                const nextPos = start + ins.length;
+                                setDescDraft(nextVal);
+                                window.setTimeout(() => {
+                                  el.setSelectionRange(nextPos, nextPos);
+                                  autoGrowEl(el);
+                                }, 0);
+                              }
+                            }
                           }
-                        } else if (numLine) {
-                          e.preventDefault();
-                          if (!(numLine[3] || '').trim() && !afterCursorOnLine.trim()) {
-                            const nextVal = `${description.slice(0, lineStart)}${description.slice(lineEnd)}`;
-                            setDescription(nextVal);
-                            window.setTimeout(() => {
-                              el.setSelectionRange(lineStart, lineStart);
-                              autoGrowEl(el);
-                            }, 0);
-                          } else {
-                            const ins = `\n${numLine[1]}${Number(numLine[2]) + 1}. `;
-                            const nextVal = `${description.slice(0, start)}${ins}${description.slice(end)}`;
-                            const nextPos = start + ins.length;
-                            setDescription(nextVal);
-                            window.setTimeout(() => {
-                              el.setSelectionRange(nextPos, nextPos);
-                              autoGrowEl(el);
-                            }, 0);
+                        }}
+                        placeholder='Add description… (ketik "/" untuk menu blok)'
+                        className={cn(textareaClass, 'resize-none overflow-hidden min-h-[96px]')}
+                      />
+
+                      {descHeadingInput && (
+                        <input
+                          type="text"
+                          autoFocus
+                          value={descHeadingInput.text}
+                          onChange={(e) =>
+                            setDescHeadingInput((prev) => (prev ? { ...prev, text: e.target.value } : null))
                           }
-                        }
-                      }
-                    }}
-                    placeholder='Add description… (ketik "/" untuk menu blok)'
-                    className={cn(textareaClass, 'resize-none overflow-hidden min-h-[96px]')}
-                  />
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const trimmed = descHeadingInput.text.trim();
+                              if (trimmed) {
+                                const prefix = '#'.repeat(descHeadingInput.level);
+                                const pos = descCursorRef.current ?? descDraft.length;
+                                const before = descDraft.slice(0, pos);
+                                const after = descDraft.slice(pos);
+                                const lead = before.length > 0 && !before.endsWith('\n') ? '\n' : '';
+                                const trail = after.length > 0 && !after.startsWith('\n') ? '\n' : '';
+                                setDescDraft(`${before}${lead}${prefix} ${trimmed}${trail}${after}`);
+                              }
+                              setDescHeadingInput(null);
+                              window.setTimeout(() => descTextareaRef.current?.focus(), 0);
+                            } else if (e.key === 'Escape') {
+                              e.preventDefault();
+                              setDescHeadingInput(null);
+                              window.setTimeout(() => descTextareaRef.current?.focus(), 0);
+                            }
+                          }}
+                          placeholder={`Heading ${descHeadingInput.level}`}
+                          className={cn(
+                            'w-full bg-transparent border-0 focus:outline-none px-1 py-0.5 text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)]',
+                            descHeadingInput.level === 1
+                              ? 'text-[18px] font-bold'
+                              : descHeadingInput.level === 2
+                                ? 'text-[15.5px] font-semibold'
+                                : 'text-[14px] font-semibold'
+                          )}
+                        />
+                      )}
+
+                      {descLinkInputOpen && (
+                        <div className="flex items-center gap-2 p-2 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)]">
+                          <Link2 className="w-3.5 h-3.5 text-[var(--sys-blue)] shrink-0" />
+                          <input
+                            type="url"
+                            autoFocus
+                            value={descLinkUrl}
+                            onChange={(e) => setDescLinkUrl(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const raw = descLinkUrl.trim();
+                                if (!raw) return;
+                                const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+                                const pos = descCursorRef.current ?? descDraft.length;
+                                const before = descDraft.slice(0, pos);
+                                const after = descDraft.slice(pos);
+                                const spacer = before && !before.endsWith(' ') && !before.endsWith('\n') ? ' ' : '';
+                                setDescDraft(`${before}${spacer}${normalized} ${after}`);
+                                setDescLinkInputOpen(false);
+                                setDescLinkUrl('');
+                                window.setTimeout(() => descTextareaRef.current?.focus(), 0);
+                              } else if (e.key === 'Escape') {
+                                e.preventDefault();
+                                setDescLinkInputOpen(false);
+                              }
+                            }}
+                            placeholder="Tempel URL (https://…) lalu Enter"
+                            className="flex-1 bg-transparent text-[12.5px] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:outline-none"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              const raw = descLinkUrl.trim();
+                              if (!raw) return;
+                              const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+                              const pos = descCursorRef.current ?? descDraft.length;
+                              const before = descDraft.slice(0, pos);
+                              const after = descDraft.slice(pos);
+                              const spacer = before && !before.endsWith(' ') && !before.endsWith('\n') ? ' ' : '';
+                              setDescDraft(`${before}${spacer}${normalized} ${after}`);
+                              setDescLinkInputOpen(false);
+                              setDescLinkUrl('');
+                              window.setTimeout(() => descTextareaRef.current?.focus(), 0);
+                            }}
+                          >
+                            Insert
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setDescLinkInputOpen(false)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setSlashMenuOpen(false);
+                            setDescDraft(description);
+                            setEditingDesc(false);
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            setSlashMenuOpen(false);
+                            setDescription(descDraft.trim());
+                            setEditingDesc(false);
+                          }}
+                        >
+                          Save
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={enterDescEdit}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            enterDescEdit();
+                          }
+                        }}
+                        className={cn(
+                          'relative min-h-[44px] py-1.5 rounded-[10px] hover:bg-[var(--bg-hover)]/60 transition-colors cursor-text break-words text-[13.5px]',
+                          !descExpanded && description.split('\n').length > 10 && 'max-h-[220px] overflow-hidden'
+                        )}
+                      >
+                        {description.trim() ? (
+                          <div className="text-[var(--label-primary)]">
+                            {renderCreateTaskDescription(description)}
+                          </div>
+                        ) : (
+                          <span className="text-[var(--label-tertiary)]">
+                            Add description… (klik untuk menulis)
+                          </span>
+                        )}
+                        {!descExpanded && description.split('\n').length > 10 && (
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[var(--bg-surface)] to-transparent" />
+                        )}
+                      </div>
+                      {description.split('\n').length > 10 && (
+                        <button
+                          type="button"
+                          onClick={() => setDescExpanded((v) => !v)}
+                          className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--sys-blue)] hover:underline cursor-pointer"
+                        >
+                          {descExpanded ? (
+                            <>
+                              <ChevronUp className="w-3.5 h-3.5" /> Sembunyikan
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown className="w-3.5 h-3.5" /> Tampilkan semua ({description.split('\n').length} baris)
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   {slashMenuOpen && (
                     <div className="absolute left-0 top-full mt-1 z-40 w-[240px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl overflow-hidden">
                       <div className="px-3 pt-2.5 pb-1 text-[11px] font-semibold text-[var(--label-tertiary)]">
                         Basic blocks
                       </div>
-                      <div className="p-1 space-y-0.5">
+                      <div className="p-1 space-y-0.5 max-h-[168px] overflow-y-auto">
                         {DESC_SLASH_ITEMS.map((item, idx) => {
                           const active = idx === slashActiveIdx;
                           const Icon =
-                            item.id === 'file'
-                              ? Paperclip
-                              : item.id === 'bullet'
-                                ? List
-                                : item.id === 'number'
-                                  ? ListOrdered
-                                  : Minus;
+                            item.id === 'h1'
+                              ? Heading1
+                              : item.id === 'h2'
+                                ? Heading2
+                                : item.id === 'h3'
+                                  ? Heading3
+                                  : item.id === 'link'
+                                    ? Link2
+                                    : item.id === 'file'
+                                      ? Paperclip
+                                      : item.id === 'bullet'
+                                        ? List
+                                        : item.id === 'number'
+                                          ? ListOrdered
+                                          : Minus;
                           return (
                             <button
                               key={item.id}

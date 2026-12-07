@@ -10,12 +10,13 @@ import {
   ProgressBar,
   SearchField,
   SheetModal,
-  Skeleton,
+  SkeletonTransition,
   StatusPill,
   inputClass,
   labelClass,
   textareaClass,
 } from '../components/ui/Primitives';
+import { TableListSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
 
 export function RoadmapPage() {
@@ -127,12 +128,8 @@ export function RoadmapPage() {
         <SearchField value={search} onChange={setSearch} placeholder="Search features…" className="w-full sm:w-64" />
       </div>
 
-      {loading ? (
-        <div className="space-y-4">
-          <Skeleton className="h-48 w-full" />
-          <Skeleton className="h-48 w-full" />
-        </div>
-      ) : groups.length === 0 ? (
+      <SkeletonTransition loading={loading} skeleton={<TableListSkeleton rows={5} />}>
+      {groups.length === 0 ? (
         <EmptyState
           icon={<Map className="w-6 h-6" />}
           title="No roadmap milestones found"
@@ -231,6 +228,7 @@ export function RoadmapPage() {
           ))}
         </div>
       )}
+      </SkeletonTransition>
 
       <SheetModal
         open={createOpen}

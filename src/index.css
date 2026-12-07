@@ -498,3 +498,111 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Lightweight Smooth Page & Content Appear Transition */
+@keyframes pageAppear {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-page-enter {
+  animation: pageAppear 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Task Break & Vanish Animation on Delete */
+@keyframes taskBreakOut {
+  0% {
+    opacity: 1;
+    transform: scale(1) skewX(0deg) translateX(0);
+  }
+  28% {
+    opacity: 0.92;
+    transform: scale(0.985) skewX(-2.5deg) translateX(-5px);
+  }
+  58% {
+    opacity: 0.55;
+    transform: scale(0.96) skewX(2.5deg) translateX(6px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.92) translateY(-6px);
+  }
+}
+
+.animate-task-break {
+  animation: taskBreakOut 340ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  background-color: rgba(255, 59, 48, 0.08);
+  pointer-events: none;
+}
+
+/* New Task Slide-Down Appear Animation */
+@keyframes taskSlideInTop {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-task-slide-top {
+  animation: taskSlideInTop 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-enter {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* LED Strip Drop Indicator (expands outward from center with neon glow) */
+@keyframes led-strip-expand {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes led-strip-pulse {
+  0%, 100% {
+    filter: brightness(1);
+    box-shadow: 0 0 8px rgba(10, 132, 255, 0.75), 0 0 18px rgba(56, 189, 248, 0.45);
+  }
+  50% {
+    filter: brightness(1.25);
+    box-shadow: 0 0 12px rgba(10, 132, 255, 0.95), 0 0 26px rgba(56, 189, 248, 0.75);
+  }
+}
+
+.led-drop-strip {
+  height: 3px;
+  border-radius: 9999px;
+  transform-origin: center center;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 122, 255, 0.15) 0%,
+    #007aff 18%,
+    #38bdf8 42%,
+    #ffffff 50%,
+    #38bdf8 58%,
+    #007aff 82%,
+    rgba(0, 122, 255, 0.15) 100%
+  );
+  animation:
+    led-strip-expand 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    led-strip-pulse 1.2s ease-in-out infinite;
+}

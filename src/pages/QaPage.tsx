@@ -8,11 +8,12 @@ import {
   PriorityBadge,
   SearchField,
   SheetModal,
-  Skeleton,
+  SkeletonTransition,
   inputClass,
   labelClass,
   textareaClass,
 } from '../components/ui/Primitives';
+import { TableListSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
 
 export function QaPage() {
@@ -153,9 +154,8 @@ export function QaPage() {
         <SearchField value={search} onChange={setSearch} placeholder="Search test cases…" className="w-full sm:w-64" />
       </div>
 
-      {loading ? (
-        <Skeleton className="h-72 w-full" />
-      ) : items.length === 0 ? (
+      <SkeletonTransition loading={loading} skeleton={<TableListSkeleton rows={5} />}>
+      {items.length === 0 ? (
         <EmptyState
           icon={<FlaskConical className="w-6 h-6" />}
           title="No master test cases found"
@@ -217,6 +217,7 @@ export function QaPage() {
           </div>
         </div>
       )}
+      </SkeletonTransition>
 
       <SheetModal open={createOpen} onClose={() => setCreateOpen(false)} title="New Master Test Case">
         <form onSubmit={handleCreate} className="space-y-4">

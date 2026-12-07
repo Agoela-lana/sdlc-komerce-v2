@@ -10,9 +10,10 @@ import {
   EmptyState,
   PriorityBadge,
   SearchField,
-  Skeleton,
+  SkeletonTransition,
   StatusPill,
 } from '../components/ui/Primitives';
+import { TableListSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
 
 export function TicketsPage() {
@@ -80,9 +81,8 @@ export function TicketsPage() {
         <SearchField value={search} onChange={setSearch} placeholder="Search ticket code or title…" className="w-full sm:w-64" />
       </div>
 
-      {loading ? (
-        <Skeleton className="h-64 w-full" />
-      ) : items.length === 0 ? (
+      <SkeletonTransition loading={loading} skeleton={<TableListSkeleton rows={5} />}>
+      {items.length === 0 ? (
         <EmptyState
           icon={<Ticket className="w-6 h-6" />}
           title="No support tickets in queue"
@@ -129,6 +129,7 @@ export function TicketsPage() {
           ))}
         </div>
       )}
+      </SkeletonTransition>
     </div>
   );
 }

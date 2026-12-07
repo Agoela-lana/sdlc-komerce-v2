@@ -19,6 +19,9 @@ import {
   FlaskConical,
   GitBranch,
   GitPullRequest,
+  Heading1,
+  Heading2,
+  Heading3,
   Image as ImageIcon,
   Layers,
   Link2,
@@ -224,6 +227,30 @@ function renderRichDescriptionBlock(text: string): React.ReactNode {
         if (trimmed === '---') {
           return <hr key={i} className="my-2 border-t border-[var(--separator)]" />;
         }
+        const h1 = line.match(/^#\s+(.*)$/);
+        if (h1) {
+          return (
+            <div key={i} className="text-[18px] font-bold text-[var(--label-primary)] mt-1.5 mb-0.5 leading-snug break-words">
+              {renderDescriptionTextWithLinks(h1[1])}
+            </div>
+          );
+        }
+        const h2 = line.match(/^##\s+(.*)$/);
+        if (h2) {
+          return (
+            <div key={i} className="text-[15.5px] font-semibold text-[var(--label-primary)] mt-1 mb-0.5 leading-snug break-words">
+              {renderDescriptionTextWithLinks(h2[1])}
+            </div>
+          );
+        }
+        const h3 = line.match(/^###\s+(.*)$/);
+        if (h3) {
+          return (
+            <div key={i} className="text-[14px] font-semibold text-[var(--label-primary)] mt-1 mb-0.5 leading-snug break-words">
+              {renderDescriptionTextWithLinks(h3[1])}
+            </div>
+          );
+        }
         const bulletMatch = line.match(/^\s*(?:•|-)\s+(.*)$/);
         if (bulletMatch) {
           return (
@@ -257,8 +284,12 @@ function renderRichDescriptionBlock(text: string): React.ReactNode {
   );
 }
 
-type DescSlashAction = 'file' | 'bullet' | 'number' | 'divider';
+type DescSlashAction = 'h1' | 'h2' | 'h3' | 'link' | 'file' | 'bullet' | 'number' | 'divider';
 const DESC_SLASH_ITEMS: { id: DescSlashAction; label: string; hint: string }[] = [
+  { id: 'h1', label: 'Heading 1', hint: '#' },
+  { id: 'h2', label: 'Heading 2', hint: '##' },
+  { id: 'h3', label: 'Heading 3', hint: '###' },
+  { id: 'link', label: 'Add link', hint: 'url' },
   { id: 'file', label: 'Add file', hint: '/' },
   { id: 'bullet', label: 'Bulleted list', hint: '-' },
   { id: 'number', label: 'Numbered list', hint: '1.' },
@@ -334,6 +365,10 @@ export function TaskInspectorDrawer({
 
   const [editingDesc, setEditingDesc] = useState(false);
   const [descDraft, setDescDraft] = useState('');
+  const [descExpanded, setDescExpanded] = useState(false);
+  const [descLinkInputOpen, setDescLinkInputOpen] = useState(false);
+  const [descLinkUrl, setDescLinkUrl] = useState('');
+  const [descHeadingInput, setDescHeadingInput] = useState<{ level: 1 | 2 | 3; text: string } | null>(null);
   const [slashMenuOpen, setSlashMenuOpen] = useState(false);
   const [slashActiveIdx, setSlashActiveIdx] = useState(0);
   const [localFiles, setLocalFiles] = useState<Record<string, LocalFileMeta>>({});
@@ -1639,6 +1674,22 @@ export function TaskInspectorDrawer({
                     return;
                   }
 
+                  if (action === 'link') {
+                    descCursorRef.current = before.length;
+                    setDescDraft(`${before}${after}`);
+                    setDescLinkUrl('');
+                    setDescLinkInputOpen(true);
+                    return;
+                  }
+
+                  if (action === 'h1' || action === 'h2' || action === 'h3') {
+                    const level = action === 'h1' ? 1 : action === 'h2' ? 2 : 3;
+                    descCursorRef.current = before.length;
+                    setDescDraft(`${before}${after}`);
+                    setDescHeadingInput({ level, text: '' });
+                    return;
+                  }
+
                   const needsLeadingNewline = before.length > 0 && !before.endsWith('\n');
                   const snippet =
                     action === 'bullet'
@@ -2072,17 +2123,25 @@ export function TaskInspectorDrawer({
                             <div className="px-3 pt-2.5 pb-1 text-[11px] font-semibold text-[var(--label-tertiary)]">
                               Basic blocks
                             </div>
-                            <div className="p-1 space-y-0.5">
+                            <div className="p-1 space-y-0.5 max-h-[168px] overflow-y-auto">
                               {DESC_SLASH_ITEMS.map((item, idx) => {
                                 const active = idx === slashActiveIdx;
                                 const Icon =
-                                  item.id === 'file'
-                                    ? Paperclip
-                                    : item.id === 'bullet'
-                                      ? List
-                                      : item.id === 'number'
-                                        ? ListOrdered
-                                        : Minus;
+                                  item.id === 'h1'
+                                    ? Heading1
+                                    : item.id === 'h2'
+                                      ? Heading2
+                                      : item.id === 'h3'
+                                        ? Heading3
+                                        : item.id === 'link'
+                                          ? Link2
+                                          : item.id === 'file'
+                                            ? Paperclip
+                                            : item.id === 'bullet'
+                                              ? List
+                                              : item.id === 'number'
+                                                ? ListOrdered
+                                                : Minus;
                                 return (
                                   <button
                                     key={item.id}
@@ -2117,6 +2176,107 @@ export function TaskInspectorDrawer({
                               <span>Close menu</span>
                               <span className="text-[11px] font-mono-code text-[var(--label-tertiary)]">esc</span>
                             </button>
+                          </div>
+                        )}
+
+                        {descHeadingInput && (
+                          <input
+                            type="text"
+                            autoFocus
+                            value={descHeadingInput.text}
+                            onChange={(e) =>
+                              setDescHeadingInput((prev) => (prev ? { ...prev, text: e.target.value } : null))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const trimmed = descHeadingInput.text.trim();
+                                if (trimmed) {
+                                  const prefix = '#'.repeat(descHeadingInput.level);
+                                  const pos = descCursorRef.current ?? descDraft.length;
+                                  const before = descDraft.slice(0, pos);
+                                  const after = descDraft.slice(pos);
+                                  const lead = before.length > 0 && !before.endsWith('\n') ? '\n' : '';
+                                  const trail = after.length > 0 && !after.startsWith('\n') ? '\n' : '';
+                                  setDescDraft(`${before}${lead}${prefix} ${trimmed}${trail}${after}`);
+                                }
+                                setDescHeadingInput(null);
+                                window.setTimeout(() => descTextareaRef.current?.focus(), 0);
+                              } else if (e.key === 'Escape') {
+                                e.preventDefault();
+                                setDescHeadingInput(null);
+                                window.setTimeout(() => descTextareaRef.current?.focus(), 0);
+                              }
+                            }}
+                            placeholder={`Heading ${descHeadingInput.level}`}
+                            className={cn(
+                              'w-full bg-transparent border-0 focus:outline-none px-1 py-0.5 text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)]',
+                              descHeadingInput.level === 1
+                                ? 'text-[18px] font-bold'
+                                : descHeadingInput.level === 2
+                                  ? 'text-[15.5px] font-semibold'
+                                  : 'text-[14px] font-semibold'
+                            )}
+                          />
+                        )}
+
+                        {descLinkInputOpen && (
+                          <div className="flex items-center gap-2 p-2 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)]">
+                            <Link2 className="w-3.5 h-3.5 text-[var(--sys-blue)] shrink-0" />
+                            <input
+                              type="url"
+                              autoFocus
+                              value={descLinkUrl}
+                              onChange={(e) => setDescLinkUrl(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  const raw = descLinkUrl.trim();
+                                  if (!raw) return;
+                                  const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+                                  const pos = descCursorRef.current ?? descDraft.length;
+                                  const before = descDraft.slice(0, pos);
+                                  const after = descDraft.slice(pos);
+                                  const spacer = before && !before.endsWith(' ') && !before.endsWith('\n') ? ' ' : '';
+                                  setDescDraft(`${before}${spacer}${normalized} ${after}`);
+                                  setDescLinkInputOpen(false);
+                                  setDescLinkUrl('');
+                                  window.setTimeout(() => descTextareaRef.current?.focus(), 0);
+                                } else if (e.key === 'Escape') {
+                                  e.preventDefault();
+                                  setDescLinkInputOpen(false);
+                                }
+                              }}
+                              placeholder="Tempel URL (https://…) lalu Enter"
+                              className="flex-1 bg-transparent text-[12.5px] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:outline-none"
+                            />
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => {
+                                const raw = descLinkUrl.trim();
+                                if (!raw) return;
+                                const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+                                const pos = descCursorRef.current ?? descDraft.length;
+                                const before = descDraft.slice(0, pos);
+                                const after = descDraft.slice(pos);
+                                const spacer = before && !before.endsWith(' ') && !before.endsWith('\n') ? ' ' : '';
+                                setDescDraft(`${before}${spacer}${normalized} ${after}`);
+                                setDescLinkInputOpen(false);
+                                setDescLinkUrl('');
+                                window.setTimeout(() => descTextareaRef.current?.focus(), 0);
+                              }}
+                            >
+                              Insert
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setDescLinkInputOpen(false)}
+                            >
+                              Cancel
+                            </Button>
                           </div>
                         )}
 

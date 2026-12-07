@@ -60,8 +60,9 @@ import {
   SegmentedControl,
   SelectField,
   SheetModal,
-  Skeleton,
+  SkeletonTransition,
 } from '../components/ui/Primitives';
+import { DashboardSkeleton } from '../components/ui/PageSkeletons';
 import { MetricCard, type MetricCardProps } from '../components/ui/MetricCard';
 import { SectionCard } from '../components/ui/SectionCard';
 import { ActionBanner } from '../components/ui/ActionBanner';
@@ -1059,27 +1060,8 @@ export function DashboardPage() {
     toast('Link copied', 'success', url);
   };
 
-  // ── Loading & Error States ─────────────────────────────────────────────────
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-16 w-full" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Skeleton className="h-80 lg:col-span-8" />
-          <Skeleton className="h-80 lg:col-span-4" />
-        </div>
-        <Skeleton className="h-44 w-full" />
-      </div>
-    );
-  }
-
-  if (error && !dashboard) {
+  // ── Error State ────────────────────────────────────────────────────────────
+  if (error && !dashboard && !loading) {
     return (
       <div className="apple-card p-8 text-center space-y-3">
         <AlertCircle className="w-8 h-8 text-[var(--sys-red)] mx-auto" />
@@ -1112,6 +1094,7 @@ export function DashboardPage() {
   const hasActiveQueueFilter = selectedStaffId !== null || selectedStatusFilter !== 'all';
 
   return (
+    <SkeletonTransition loading={loading} skeleton={<DashboardSkeleton />}>
     <div className="space-y-6">
       {/* ── HEADER: Greeting + Role Badge | Q1–Q4 Tabs + Year Picker + Project Dropdown ── */}
       <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
@@ -1674,5 +1657,6 @@ export function DashboardPage() {
         })()}
       </SheetModal>
     </div>
+    </SkeletonTransition>
   );
 }

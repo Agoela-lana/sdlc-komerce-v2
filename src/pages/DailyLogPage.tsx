@@ -8,11 +8,12 @@ import {
   Button,
   ProgressBar,
   SegmentedControl,
-  Skeleton,
+  SkeletonTransition,
   StatusPill,
   labelClass,
   textareaClass,
 } from '../components/ui/Primitives';
+import { DailyLogSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
 
 export function DailyLogPage() {
@@ -122,9 +123,8 @@ export function DailyLogPage() {
         </div>
       </div>
 
-      {loading ? (
-        <Skeleton className="h-80 w-full" />
-      ) : tab === 'my' ? (
+      <SkeletonTransition loading={loading} skeleton={<DailyLogSkeleton />}>
+      {tab === 'my' ? (
         <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Task Picker */}
           <div className="lg:col-span-7 space-y-4">
@@ -252,6 +252,7 @@ export function DailyLogPage() {
           </div>
         </div>
       )}
+      </SkeletonTransition>
     </div>
   );
 }

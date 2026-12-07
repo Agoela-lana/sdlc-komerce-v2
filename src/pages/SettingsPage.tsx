@@ -8,10 +8,11 @@ import {
   Avatar,
   Button,
   SegmentedControl,
-  Skeleton,
+  SkeletonTransition,
   inputClass,
   labelClass,
 } from '../components/ui/Primitives';
+import { SettingsSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
 
 type SettingsTab = 'team' | 'products' | 'integrations';
@@ -155,9 +156,8 @@ export function SettingsPage() {
         ]}
       />
 
-      {loading ? (
-        <Skeleton className="h-72 w-full" />
-      ) : tab === 'team' ? (
+      <SkeletonTransition loading={loading} skeleton={<SettingsSkeleton />}>
+      {tab === 'team' ? (
         <div className="space-y-5">
           <form onSubmit={handleAddMember} className="apple-card p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
             <div>
@@ -352,6 +352,7 @@ export function SettingsPage() {
           </form>
         </div>
       )}
+      </SkeletonTransition>
     </div>
   );
 }
