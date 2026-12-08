@@ -31,13 +31,18 @@ import type {
 import { todayISO } from './utils';
 
 export const DEMO_ROLES: RoleResponse[] = [
-  { id: 1, name: 'Lead', description: 'Engineering Lead & Workspace Admin' },
+  { id: 1, name: 'Lead', description: 'Tech Lead (FE, BE & Mobile) & Workspace Admin' },
   { id: 2, name: 'Product Manager', description: 'Product strategy, roadmap, sprints, and releases' },
   { id: 3, name: 'Backend', description: 'Go & database services engineering' },
   { id: 4, name: 'Frontend', description: 'Web UI/UX engineering' },
   { id: 5, name: 'Mobile', description: 'iOS & Android engineering' },
   { id: 6, name: 'Quality Assurance', description: 'Test cases, bug verification, release sign-off' },
   { id: 7, name: 'UI/UX', description: 'Product Design & Design Systems' },
+  { id: 8, name: 'QA Lead', description: 'Quality Assurance Lead — testing queues, bugs & pass rate' },
+  { id: 9, name: 'FE Lead', description: 'Frontend Lead — FE MRs, revisions & sprint breakdown' },
+  { id: 10, name: 'BE Lead', description: 'Backend Lead — BE MRs, revisions & ERD/Swagger readiness' },
+  { id: 11, name: 'PM Lead', description: 'Product Management Lead — delivery rate & roadmap' },
+  { id: 12, name: 'UI/UX Lead', description: 'UI/UX Design Lead — single-room design pipeline' },
 ];
 
 export const DEMO_USERS: UserResponse[] = [

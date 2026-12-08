@@ -50,6 +50,7 @@ import {
 } from '../../lib/dashboardPov';
 import { CommandPalette } from './CommandPalette';
 import { AppleNotificationCenter } from './AppleNotificationCenter';
+import { EventOverlay } from '../../event';
 import { CreateTaskModal } from '../tasks/CreateTaskModal';
 import { TaskInspectorDrawer } from '../tasks/TaskInspectorDrawer';
 import sdlcLogo from '../../../sdlclogo.svg';
@@ -590,10 +591,18 @@ export function AppShell() {
                 switchDemoRole(val).then(() => setRefreshTrigger((n) => n + 1));
               }}
               options={[
-                { value: 'Lead', label: 'Lead / Admin View' },
+                { value: 'Lead', label: 'Tech Lead / Admin View' },
+                { value: 'QA Lead', label: 'QA Lead View' },
+                { value: 'FE Lead', label: 'FE Lead View' },
+                { value: 'BE Lead', label: 'BE Lead View' },
+                { value: 'PM Lead', label: 'PM Lead View' },
+                { value: 'UI/UX Lead', label: 'UI/UX Lead View' },
                 { value: 'Product Manager', label: 'Product Manager View' },
                 { value: 'Backend', label: 'Backend Engineer View' },
+                { value: 'Frontend', label: 'Frontend Engineer View' },
+                { value: 'Mobile', label: 'Mobile Engineer View' },
                 { value: 'Quality Assurance', label: 'QA Engineer View' },
+                { value: 'UI/UX', label: 'UI/UX Designer View' },
               ]}
               className="w-full"
             />
@@ -915,6 +924,7 @@ export function AppShell() {
       )}
 
       {/* Global Overlays */}
+      <EventOverlay />
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}

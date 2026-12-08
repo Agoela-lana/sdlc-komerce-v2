@@ -74,6 +74,7 @@ import {
   textareaClass,
 } from '../ui/Primitives';
 import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
 
 type MetaEditor = 'status' | 'assignee' | 'priority' | 'points' | 'product' | null;
 type SectionTab = 'acceptance' | 'subtasks' | 'testCases' | 'bugs' | 'git';
@@ -263,8 +264,8 @@ function renderRichDescriptionBlock(text: string): React.ReactNode {
         const numMatch = line.match(/^\s*(\d+)\.\s+(.*)$/);
         if (numMatch) {
           return (
-            <div key={i} className="flex items-start gap-2 pl-1">
-              <span className="text-[var(--label-tertiary)] tabular-nums select-none shrink-0">
+            <div key={i} className="flex items-start gap-2 pl-1 font-semibold text-[var(--label-primary)]">
+              <span className="text-[var(--label-secondary)] tabular-nums select-none shrink-0">
                 {numMatch[1]}.
               </span>
               <span className="flex-1 break-words">{renderDescriptionTextWithLinks(numMatch[2])}</span>
@@ -302,6 +303,22 @@ function autoGrowEl(el: HTMLTextAreaElement | null, minHeight = 96) {
   el.style.height = `${Math.max(minHeight, el.scrollHeight)}px`;
 }
 
+function keepCaretCentered(el: HTMLTextAreaElement | null) {
+  if (!el) return;
+  const scroller = el.closest('.overflow-y-auto') as HTMLElement | null;
+  if (!scroller) return;
+  const cursor = el.selectionStart ?? el.value.length;
+  const totalLines = Math.max(1, el.value.split('\n').length);
+  const currentLine = el.value.slice(0, cursor).split('\n').length;
+  const ratio = currentLine / totalLines;
+  const elRect = el.getBoundingClientRect();
+  const scrollerRect = scroller.getBoundingClientRect();
+  const caretOffsetInScroller =
+    elRect.top - scrollerRect.top + scroller.scrollTop + elRect.height * ratio;
+  const targetScrollTop = Math.max(0, caretOffsetInScroller - scroller.clientHeight * 0.5);
+  scroller.scrollTo({ top: targetScrollTop, behavior: 'auto' });
+}
+
 export function TaskInspectorDrawer({
   taskId,
   initialSubtaskId = null,
@@ -320,6 +337,17 @@ export function TaskInspectorDrawer({
   isUiUxRoom?: boolean;
 }) {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const canEditDescription = useMemo(() => {
+    const r = (user?.role_name || '').toLowerCase();
+    return (
+      r.includes('lead') ||
+      r.includes('product manager') ||
+      r === 'pm' ||
+      r === 'apm' ||
+      r.includes('admin')
+    );
+  }, [user?.role_name]);
   const [loading, setLoading] = useState(false);
   const [task, setTask] = useState<TaskResponse | null>(null);
   const [activeSubtaskId, setActiveSubtaskId] = useState<number | null>(initialSubtaskId);
@@ -2009,7 +2037,7 @@ export function TaskInspectorDrawer({
                       }}
                     />
 
-                    {editingDesc ? (
+                    {editingDesc && canEditDescription ? (
                       <div data-popover-root className="relative space-y-2">
                         <textarea
                           ref={descTextareaRef}
@@ -2021,7 +2049,8 @@ export function TaskInspectorDrawer({
                             const cursor = e.target.selectionStart ?? val.length;
                             setDescDraft(val);
                             autoGrowEl(e.currentTarget);
-                            const openSlash = /(?:^|\s)\/$/.test(val.slice(0, cursor));
+                            keepCaretCentered(e.currentTarget);
+                            const openSlash = /\/$/.test(val.slice(0, cursor));
                             if (openSlash && !slashMenuOpen) setSlashActiveIdx(0);
                             setSlashMenuOpen(openSlash);
                           }}
@@ -2307,37 +2336,71 @@ export function TaskInspectorDrawer({
                       </div>
                     ) : (
                       /* View Mode: Borderless Interleaved Text & Square File Preview Blocks */
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => {
-                          setDescDraft(currentDescription);
-                          setSlashMenuOpen(false);
-                          setEditingDesc(true);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            setDescDraft(currentDescription);
-                            setSlashMenuOpen(false);
-                            setEditingDesc(true);
-                          }
-                        }}
-                        className="py-1 cursor-text space-y-2"
-                      >
-                        {parsedView.blocks.length === 0 ? (
-                          <p className="text-[13.5px] text-[var(--label-tertiary)] leading-relaxed">
-                            Add description…
-                          </p>
-                        ) : (
-                          parsedView.blocks.map((block, bIdx) =>
-                            block.type === 'text' ? (
-                              <div key={`text-${bIdx}`}>{renderRichDescriptionBlock(block.content)}</div>
+                        <div className="space-y-1.5">
+                          <div
+                            role={canEditDescription ? 'button' : undefined}
+                            tabIndex={canEditDescription ? 0 : undefined}
+                            onClick={
+                              canEditDescription
+                                ? () => {
+                                    setDescDraft(currentDescription);
+                                    setSlashMenuOpen(false);
+                                    setEditingDesc(true);
+                                  }
+                                : undefined
+                            }
+                            onKeyDown={
+                              canEditDescription
+                                ? (e) => {
+                                    if (e.key === 'Enter') {
+                                      setDescDraft(currentDescription);
+                                      setSlashMenuOpen(false);
+                                      setEditingDesc(true);
+                                    }
+                                  }
+                                : undefined
+                            }
+                            className={cn(
+                              'relative py-1 space-y-2',
+                              canEditDescription ? 'cursor-text' : 'cursor-default',
+                              !descExpanded && currentDescription.split('\n').length > 5 && 'max-h-[120px] overflow-hidden'
+                            )}
+                          >
+                            {parsedView.blocks.length === 0 ? (
+                              <p className="text-[13.5px] text-[var(--label-tertiary)] leading-relaxed">
+                                Add description…
+                              </p>
                             ) : (
-                              <div key={`files-${bIdx}`}>{renderSquareFileGrid(block.items)}</div>
-                            )
-                          )
-                        )}
-                      </div>
+                              parsedView.blocks.map((block, bIdx) =>
+                                block.type === 'text' ? (
+                                  <div key={`text-${bIdx}`}>{renderRichDescriptionBlock(block.content)}</div>
+                                ) : (
+                                  <div key={`files-${bIdx}`}>{renderSquareFileGrid(block.items)}</div>
+                                )
+                              )
+                            )}
+                            {!descExpanded && currentDescription.split('\n').length > 5 && (
+                              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[var(--bg-surface)] to-transparent" />
+                            )}
+                          </div>
+                          {currentDescription.split('\n').length > 5 && (
+                            <button
+                              type="button"
+                              onClick={() => setDescExpanded((v) => !v)}
+                              className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--sys-blue)] hover:underline cursor-pointer"
+                            >
+                              {descExpanded ? (
+                                <>
+                                  <ChevronUp className="w-3.5 h-3.5" /> Sembunyikan
+                                </>
+                              ) : (
+                                <>
+                                  <ChevronDown className="w-3.5 h-3.5" /> Tampilkan semua ({currentDescription.split('\n').length} baris)
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
                     )}
                     {/* File Preview Popup Modal */}
                     {previewFileName && (() => {

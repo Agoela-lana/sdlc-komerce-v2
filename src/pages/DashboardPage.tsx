@@ -1588,18 +1588,6 @@ export function DashboardPage() {
             })}
           </div>
         </SectionCard>
-      ) : pov === 'staff_uiux' ? (
-        /* Staff UI/UX Row 3: Single-Room Design Pipeline Counters (No Project Filter/Cards) */
-        <SectionCard
-          title="My UI/UX Room Design Pipeline"
-          subtitle="Alur 1 room gabungan UI/UX tanpa pemisahan project · Klik stage untuk filter task"
-        >
-          <PipelineStrip
-            stages={pipelineStages}
-            activeKey={selectedStatusFilter !== 'all' ? selectedStatusFilter : null}
-            onSelect={(key) => toggleStatusCard(key)}
-          />
-        </SectionCard>
       ) : null}
 
       {/* Bulk Confirm Delete Popup */}

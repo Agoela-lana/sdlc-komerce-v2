@@ -557,6 +557,36 @@ body {
   animation: taskSlideInTop 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Lightweight December Snowfall */
+@keyframes snowFall {
+  0% {
+    transform: translate3d(0, -16px, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.85;
+  }
+  90% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(var(--snow-drift, 24px), calc(100vh - 52px), 0);
+    opacity: 0;
+  }
+}
+
+.snowflake-dot {
+  animation: snowFall var(--snow-dur, 11s) linear var(--snow-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake-dot {
+    animation: none;
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-page-enter {
     animation: none;

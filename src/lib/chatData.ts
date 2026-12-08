@@ -44,6 +44,8 @@ export interface ChatMessage {
   timestamp: string; // e.g. '08:27 AM'
   dateLabel: string; // e.g. 'Hari ini', 'Kemarin', 'Wednesday, November 4th'
   edited?: boolean;
+  deleted?: boolean;
+  deletedBy?: string;
   pinned?: boolean;
   attachments?: ChatAttachment[];
   linkedTasks?: ChatLinkedTask[];

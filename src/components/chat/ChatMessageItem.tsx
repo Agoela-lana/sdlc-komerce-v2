@@ -21,6 +21,7 @@ interface ChatMessageItemProps {
   senderParticipant?: ChatParticipant;
   isStakeholderReadOnly: boolean;
   highlightQuery?: string;
+  isJumpHighlighted?: boolean;
   onClickTask: (task: ChatLinkedTask) => void;
   onStartPersonalChat?: (person: ChatParticipant) => void;
   onTogglePin: (messageId: string) => void;
@@ -73,15 +74,25 @@ function renderFormattedText(content: string) {
             );
           }
           if (/^https?:\/\//.test(part)) {
+            let favicon: string | null = null;
+            try {
+              const host = new URL(part).hostname;
+              favicon = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`;
+            } catch {
+              favicon = null;
+            }
             return (
               <a
                 key={idx}
                 href={part}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[var(--sys-blue)] hover:underline break-all"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 mx-0.5 rounded-[7px] bg-[var(--sys-blue)]/10 text-[var(--sys-blue)] hover:bg-[var(--sys-blue)]/18 font-medium break-all align-baseline transition-colors"
               >
-                {part}
+                {favicon && (
+                  <img src={favicon} alt="" className="w-3.5 h-3.5 rounded-xs shrink-0" />
+                )}
+                <span>{part}</span>
               </a>
             );
           }
@@ -119,6 +130,7 @@ export function ChatMessageItem({
   senderParticipant,
   isStakeholderReadOnly,
   highlightQuery,
+  isJumpHighlighted,
   onClickTask,
   onStartPersonalChat,
   onTogglePin,
@@ -188,10 +200,12 @@ export function ChatMessageItem({
 
   return (
     <div
+      id={`chat-msg-${message.id}`}
       className={cn(
         'group relative flex items-start gap-3 px-4 py-2 transition-colors hover:bg-[var(--bg-hover)]/70',
         message.pinned && 'bg-[var(--sys-yellow)]/[0.06]',
-        isHighlighted && 'bg-[var(--sys-blue)]/[0.08] ring-1 ring-inset ring-[var(--sys-blue)]/25'
+        (isHighlighted || isJumpHighlighted) &&
+          'bg-[var(--sys-blue)]/[0.1] ring-1 ring-inset ring-[var(--sys-blue)]/35'
       )}
     >
       <div ref={avatarMenuRef} className="relative pt-0.5 shrink-0">
@@ -256,8 +270,13 @@ export function ChatMessageItem({
           )}
         </div>
 
-        {/* Message Body or Inline Editor */}
-        {editing ? (
+        {/* Message Body or Inline Editor or Deleted Tombstone */}
+        {message.deleted ? (
+          <div className="mt-0.5 inline-flex items-center gap-1.5 text-[12.5px] italic text-[var(--label-tertiary)]">
+            <Trash2 className="w-3 h-3 shrink-0" />
+            <span>{message.deletedBy || message.senderName} deleted message</span>
+          </div>
+        ) : editing ? (
           <div className="mt-1.5 space-y-2">
             <textarea
               rows={2}
@@ -304,7 +323,7 @@ export function ChatMessageItem({
         )}
 
         {/* Linked SDLC Task Cards */}
-        {message.linkedTasks && message.linkedTasks.length > 0 && (
+        {!message.deleted && message.linkedTasks && message.linkedTasks.length > 0 && (
           <div className="mt-2 flex flex-col gap-1.5 max-w-[460px]">
             {message.linkedTasks.map((task) => (
               <button
@@ -341,7 +360,7 @@ export function ChatMessageItem({
         )}
 
         {/* Attachments */}
-        {message.attachments && message.attachments.length > 0 && (
+        {!message.deleted && message.attachments && message.attachments.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-2">
             {message.attachments.map((att) =>
               att.type === 'image' ? (
@@ -381,7 +400,7 @@ export function ChatMessageItem({
       </div>
 
       {/* Hover Floating Action Bar */}
-      {!editing && (
+      {!editing && !message.deleted && (
         <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute right-4 -top-2.5 flex items-center gap-0.5 p-0.5 rounded-[9px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-md z-10">
           <button
             type="button"

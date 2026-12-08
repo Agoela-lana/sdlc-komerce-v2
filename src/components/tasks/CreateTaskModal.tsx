@@ -137,8 +137,16 @@ function renderCreateTaskDescription(text: string): React.ReactNode {
       );
     }
 
+    const isNumberedLine = /^\s*\d+\.\s+/.test(line);
+
     return (
-      <div key={lineIdx} className={line === '' ? 'h-2' : 'leading-relaxed'}>
+      <div
+        key={lineIdx}
+        className={cn(
+          line === '' ? 'h-2' : 'leading-relaxed',
+          isNumberedLine && 'font-semibold text-[var(--label-primary)]'
+        )}
+      >
         {renderedParts}
       </div>
     );
@@ -149,6 +157,22 @@ function autoGrowEl(el: HTMLTextAreaElement | null, minHeight = 96) {
   if (!el) return;
   el.style.height = 'auto';
   el.style.height = `${Math.max(minHeight, el.scrollHeight)}px`;
+}
+
+function keepCaretCentered(el: HTMLTextAreaElement | null) {
+  if (!el) return;
+  const scroller = el.closest('.overflow-y-auto') as HTMLElement | null;
+  if (!scroller) return;
+  const cursor = el.selectionStart ?? el.value.length;
+  const totalLines = Math.max(1, el.value.split('\n').length);
+  const currentLine = el.value.slice(0, cursor).split('\n').length;
+  const ratio = currentLine / totalLines;
+  const elRect = el.getBoundingClientRect();
+  const scrollerRect = scroller.getBoundingClientRect();
+  const caretOffsetInScroller =
+    elRect.top - scrollerRect.top + scroller.scrollTop + elRect.height * ratio;
+  const targetScrollTop = Math.max(0, caretOffsetInScroller - scroller.clientHeight * 0.5);
+  scroller.scrollTo({ top: targetScrollTop, behavior: 'auto' });
 }
 
 interface DraftAssignee {
@@ -1124,7 +1148,8 @@ export function CreateTaskModal({
                           const cursor = e.target.selectionStart ?? val.length;
                           setDescDraft(val);
                           autoGrowEl(e.currentTarget);
-                          const openSlash = /(?:^|\s)\/$/.test(val.slice(0, cursor));
+                          keepCaretCentered(e.currentTarget);
+                          const openSlash = /\/$/.test(val.slice(0, cursor));
                           if (openSlash && !slashMenuOpen) setSlashActiveIdx(0);
                           setSlashMenuOpen(openSlash);
                         }}
@@ -1358,7 +1383,7 @@ export function CreateTaskModal({
                         }}
                         className={cn(
                           'relative min-h-[44px] py-1.5 rounded-[10px] hover:bg-[var(--bg-hover)]/60 transition-colors cursor-text break-words text-[13.5px]',
-                          !descExpanded && description.split('\n').length > 10 && 'max-h-[220px] overflow-hidden'
+                          !descExpanded && description.split('\n').length > 5 && 'max-h-[120px] overflow-hidden'
                         )}
                       >
                         {description.trim() ? (
@@ -1370,11 +1395,11 @@ export function CreateTaskModal({
                             Add description… (klik untuk menulis)
                           </span>
                         )}
-                        {!descExpanded && description.split('\n').length > 10 && (
+                        {!descExpanded && description.split('\n').length > 5 && (
                           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[var(--bg-surface)] to-transparent" />
                         )}
                       </div>
-                      {description.split('\n').length > 10 && (
+                      {description.split('\n').length > 5 && (
                         <button
                           type="button"
                           onClick={() => setDescExpanded((v) => !v)}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useOutletContext } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -51,6 +52,7 @@ import { ChatMessageItem } from '../components/chat/ChatMessageItem';
 import {
   CreateGroupModal,
   DeleteChatConfirmModal,
+  DeleteMessageConfirmModal,
   EditGroupDescriptionModal,
   GroupInfoCardModal,
   NewPersonalChatModal,
@@ -102,6 +104,8 @@ export function ChatPage() {
   const [roomSubTab, setRoomSubTab] = useState<'messages' | 'files'>('messages');
   const [chatSearchOpen, setChatSearchOpen] = useState(false);
   const [chatSearchQuery, setChatSearchQuery] = useState('');
+  const [pinnedJumpIdx, setPinnedJumpIdx] = useState(0);
+  const [jumpedMessageId, setJumpedMessageId] = useState<string | null>(null);
 
   // 3-dot More popover state (either a room row id in left pane or 'header' in right pane)
   const [openMoreMenuId, setOpenMoreMenuId] = useState<string | null>(null);
@@ -109,6 +113,7 @@ export function ChatPage() {
   const [newDmOpen, setNewDmOpen] = useState(false);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [confirmDeleteRoom, setConfirmDeleteRoom] = useState<ChatRoom | null>(null);
+  const [confirmDeleteMessageId, setConfirmDeleteMessageId] = useState<string | null>(null);
   const [editingDescRoom, setEditingDescRoom] = useState<ChatRoom | null>(null);
   const [groupInfoOpen, setGroupInfoOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
@@ -471,11 +476,29 @@ export function ChatPage() {
     }));
   };
 
-  const handleDeleteMessage = (messageId: string) => {
-    if (!activeRoom) return;
+  const handleRequestDeleteMessage = (messageId: string) => {
+    setConfirmDeleteMessageId(messageId);
+  };
+
+  const handleConfirmDeleteMessage = () => {
+    if (!activeRoom || !confirmDeleteMessageId) return;
+    const targetId = confirmDeleteMessageId;
+    setConfirmDeleteMessageId(null);
     updateRoom(activeRoom.id, activeRoom.kind, (room) => ({
       ...room,
-      messages: room.messages.filter((m) => m.id !== messageId),
+      messages: room.messages.map((m) =>
+        m.id === targetId
+          ? {
+              ...m,
+              deleted: true,
+              deletedBy: activeSender.name,
+              content: '',
+              attachments: undefined,
+              linkedTasks: undefined,
+              pinned: false,
+            }
+          : m
+      ),
     }));
     toast('Pesan dihapus', 'info');
   };
@@ -550,6 +573,31 @@ export function ChatPage() {
 
   const totalResourcesCount =
     roomResources.files.length + roomResources.links.length + roomResources.tasks.length;
+
+  const pinnedMessages = useMemo(
+    () => (activeRoom ? activeRoom.messages.filter((m) => m.pinned && !m.deleted) : []),
+    [activeRoom]
+  );
+
+  const activePinnedMessage =
+    pinnedMessages.length > 0 ? pinnedMessages[pinnedJumpIdx % pinnedMessages.length] : null;
+
+  const handleJumpToPinned = () => {
+    if (pinnedMessages.length === 0) return;
+    const target = pinnedMessages[pinnedJumpIdx % pinnedMessages.length];
+    setRoomSubTab('messages');
+    setJumpedMessageId(target.id);
+    if (pinnedMessages.length > 1) {
+      setPinnedJumpIdx((i) => (i + 1) % pinnedMessages.length);
+    }
+    window.setTimeout(() => {
+      const el = document.getElementById(`chat-msg-${target.id}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 40);
+    window.setTimeout(() => {
+      setJumpedMessageId((curr) => (curr === target.id ? null : curr));
+    }, 1800);
+  };
 
   const renderRoomBadge = (room: ChatRoom, size: 'sm' | 'md' | 'lg' = 'md') => {
     if (room.kind === 'personal') {
@@ -1159,6 +1207,49 @@ export function ChatPage() {
                 </button>
               </div>
 
+              {/* Pinned Message Banner (below Messages | Files & Links tabs) */}
+              {activePinnedMessage && (
+                <div
+                  onClick={handleJumpToPinned}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleJumpToPinned();
+                    }
+                  }}
+                  title="Klik untuk langsung menuju pesan yang di-pin"
+                  className="px-4 py-2 border-t border-[var(--separator)] bg-[var(--sys-orange)]/[0.07] hover:bg-[var(--sys-orange)]/[0.12] flex items-center justify-between gap-3 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Pin className="w-3.5 h-3.5 text-[var(--sys-orange)] shrink-0 fill-current" />
+                    <div className="min-w-0 flex items-center gap-1.5 text-[12.5px]">
+                      <span className="font-semibold text-[var(--sys-orange)] shrink-0">
+                        Pinned{pinnedMessages.length > 1 ? ` (${(pinnedJumpIdx % pinnedMessages.length) + 1}/${pinnedMessages.length})` : ''}:
+                      </span>
+                      <span className="font-medium text-[var(--label-primary)] shrink-0">
+                        {activePinnedMessage.senderName}
+                      </span>
+                      <span className="text-[var(--label-secondary)] truncate">
+                        {activePinnedMessage.content || '📎 Lampiran / Task'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    title="Lepas pin pesan ini"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleTogglePinMessage(activePinnedMessage.id);
+                    }}
+                    className="p-1 rounded text-[var(--label-tertiary)] hover:text-[var(--label-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
               {/* Inline Search Bar inside Active Room */}
               {chatSearchOpen && (
                 <div className="px-4 py-2 border-t border-[var(--separator)] bg-[var(--bg-surface-secondary)]/50 flex items-center gap-2">
@@ -1234,11 +1325,12 @@ export function ChatPage() {
                                 )}
                                 isStakeholderReadOnly={chatPov === 'stakeholder_business'}
                                 highlightQuery={chatSearchQuery}
+                                isJumpHighlighted={jumpedMessageId === msg.id}
                                 onClickTask={handleClickLinkedTask}
                                 onStartPersonalChat={handleStartPersonalChat}
                                 onTogglePin={handleTogglePinMessage}
                                 onEdit={handleEditMessage}
-                                onDelete={handleDeleteMessage}
+                                onDelete={handleRequestDeleteMessage}
                                 onPreviewImage={(url, name) => setPreviewImage({ url, name })}
                               />
                             ))}
@@ -1425,6 +1517,12 @@ export function ChatPage() {
         onConfirm={handleConfirmDeletePersonalRoom}
       />
 
+      <DeleteMessageConfirmModal
+        open={Boolean(confirmDeleteMessageId)}
+        onClose={() => setConfirmDeleteMessageId(null)}
+        onConfirm={handleConfirmDeleteMessage}
+      />
+
       <EditGroupDescriptionModal
         room={editingDescRoom}
         onClose={() => setEditingDescRoom(null)}
@@ -1453,30 +1551,32 @@ export function ChatPage() {
 
       <ReadOnlyTaskPreviewModal task={readOnlyTask} onClose={() => setReadOnlyTask(null)} />
 
-      {/* Lightbox Image Preview */}
-      {previewImage && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-6"
-          onClick={() => setPreviewImage(null)}
-        >
-          <div className="relative max-w-[90vw] max-h-[85vh]" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              onClick={() => setPreviewImage(null)}
-              aria-label="Tutup preview"
-              className="absolute -top-10 right-0 p-2 rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <img
-              src={previewImage.url}
-              alt={previewImage.name}
-              className="max-w-full max-h-[80vh] rounded-[12px] shadow-2xl object-contain"
-            />
-            <div className="mt-2 text-center text-[12.5px] text-white/85">{previewImage.name}</div>
-          </div>
-        </div>
-      )}
+      {/* Fullscreen Lightbox Image Preview */}
+      {previewImage &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 backdrop-blur-xs p-6"
+            onClick={() => setPreviewImage(null)}
+          >
+            <div className="relative max-w-[92vw] max-h-[88vh]" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setPreviewImage(null)}
+                aria-label="Tutup preview"
+                className="absolute -top-10 right-0 p-2 rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              <img
+                src={previewImage.url}
+                alt={previewImage.name}
+                className="max-w-full max-h-[82vh] rounded-[12px] shadow-2xl object-contain"
+              />
+              <div className="mt-2 text-center text-[12.5px] text-white/85">{previewImage.name}</div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
     </SkeletonTransition>
   );

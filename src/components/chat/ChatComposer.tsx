@@ -10,6 +10,7 @@ import {
   List,
   ListOrdered,
   Paperclip,
+  Search,
   SendHorizontal,
   Smile,
   Strikethrough,
@@ -54,6 +55,7 @@ export function ChatComposer({
   const [mentionQuery, setMentionQuery] = useState('');
   const [taskPickerOpen, setTaskPickerOpen] = useState(false);
   const [taskQuery, setTaskQuery] = useState('');
+  const [taskStatusFilter, setTaskStatusFilter] = useState<string>('all');
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -236,8 +238,15 @@ export function ChatComposer({
     return aMatch - bMatch;
   });
 
+  const availableTaskStatuses = Array.from(
+    new Set(tasks.map((t) => t.status).filter(Boolean))
+  );
+
   const filteredTasks = sortedTasks
     .filter((t) => {
+      if (taskStatusFilter !== 'all' && t.status.toLowerCase() !== taskStatusFilter.toLowerCase()) {
+        return false;
+      }
       const q = taskQuery.trim().toLowerCase();
       if (!q) return true;
       return (
@@ -246,7 +255,7 @@ export function ChatComposer({
         (t.product_name || '').toLowerCase().includes(q)
       );
     })
-    .slice(0, 8);
+    .slice(0, 12);
 
   return (
     <div ref={composerRef} className="relative px-4 pb-4 pt-2 shrink-0 bg-[var(--bg-surface)]">
@@ -279,35 +288,64 @@ export function ChatComposer({
 
       {/* #Task Link Popover */}
       {taskPickerOpen && (
-        <div className="absolute bottom-full left-4 mb-1.5 w-[340px] max-h-[260px] overflow-y-auto rounded-[12px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-1.5 z-30">
-          <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
+        <div className="absolute bottom-full left-4 mb-1.5 w-[380px] max-w-[calc(100vw-32px)] rounded-[12px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2 z-30 space-y-2">
+          <div className="px-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
             Tautkan Task SDLC (#Kode-Task)
           </div>
-          {filteredTasks.length === 0 ? (
-            <div className="px-2.5 py-3 text-[12px] text-[var(--label-tertiary)]">Task tidak ditemukan.</div>
-          ) : (
-            filteredTasks.map((task) => (
-              <button
-                key={task.id}
-                type="button"
-                onClick={() => insertTaskLink(task)}
-                className="w-full flex items-start justify-between gap-2 px-2 py-1.5 rounded-[8px] hover:bg-[var(--bg-hover)] text-left cursor-pointer transition-colors"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono-code text-[11px] font-semibold text-[var(--sys-blue)]">
-                      #{task.task_code}
-                    </span>
-                    {task.product_name && (
-                      <span className="text-[10.5px] text-[var(--label-tertiary)] truncate">{task.product_name}</span>
-                    )}
+          <div className="flex items-center gap-1.5">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-3.5 h-3.5 text-[var(--label-tertiary)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={taskQuery}
+                onChange={(e) => setTaskQuery(e.target.value)}
+                placeholder="Cari kode, judul, atau produk…"
+                className="w-full h-8 pl-8 pr-2.5 rounded-[8px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:outline-none focus:border-[var(--sys-blue)]"
+              />
+            </div>
+            <select
+              aria-label="Filter status task"
+              value={taskStatusFilter}
+              onChange={(e) => setTaskStatusFilter(e.target.value)}
+              className="h-8 px-2 rounded-[8px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[11.5px] text-[var(--label-primary)] focus:outline-none focus:border-[var(--sys-blue)] cursor-pointer shrink-0 max-w-[130px]"
+            >
+              <option value="all">All Status</option>
+              {availableTaskStatuses.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="max-h-[220px] overflow-y-auto space-y-0.5">
+            {filteredTasks.length === 0 ? (
+              <div className="px-2.5 py-4 text-center text-[12px] text-[var(--label-tertiary)]">
+                Task tidak ditemukan.
+              </div>
+            ) : (
+              filteredTasks.map((task) => (
+                <button
+                  key={task.id}
+                  type="button"
+                  onClick={() => insertTaskLink(task)}
+                  className="w-full flex items-start justify-between gap-2 px-2 py-1.5 rounded-[8px] hover:bg-[var(--bg-hover)] text-left cursor-pointer transition-colors"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono-code text-[11px] font-semibold text-[var(--sys-blue)]">
+                        #{task.task_code}
+                      </span>
+                      {task.product_name && (
+                        <span className="text-[10.5px] text-[var(--label-tertiary)] truncate">{task.product_name}</span>
+                      )}
+                    </div>
+                    <div className="text-[12px] text-[var(--label-primary)] truncate">{task.title}</div>
                   </div>
-                  <div className="text-[12px] text-[var(--label-primary)] truncate">{task.title}</div>
-                </div>
-                <StatusPill status={task.status} size="xs" />
-              </button>
-            ))
-          )}
+                  <StatusPill status={task.status} size="xs" />
+                </button>
+              ))
+            )}
+          </div>
         </div>
       )}
 

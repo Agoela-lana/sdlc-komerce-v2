@@ -435,6 +435,57 @@ export function DeleteChatConfirmModal({
   );
 }
 
+// ── 4b. Delete Single Message Confirmation Modal ─────────────────────────────
+export function DeleteMessageConfirmModal({
+  open,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  if (!open) return null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-[390px] rounded-[16px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="p-5 space-y-3">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-[11px] bg-[var(--sys-red)]/12 text-[var(--sys-red)] flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-[15px] font-semibold font-display text-[var(--label-primary)]">
+                Hapus pesan ini?
+              </h3>
+              <p className="text-[12.5px] text-[var(--label-secondary)] mt-1 leading-relaxed">
+                Pesan yang dihapus akan digantikan dengan keterangan bahwa pesan telah dihapus di room chat.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button variant="secondary" size="sm" onClick={onClose}>
+              Batal
+            </Button>
+            <Button variant="destructive" size="sm" onClick={onConfirm}>
+              Hapus Pesan
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 // ── 5. Add / Edit Group Description Modal ────────────────────────────────────
 export function EditGroupDescriptionModal({
   room,
