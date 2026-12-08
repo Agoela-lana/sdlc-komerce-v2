@@ -445,15 +445,40 @@ export function DeleteMessageConfirmModal({
   onClose: () => void;
   onConfirm: () => void;
 }) {
-  if (!open) return null;
+  const [rendered, setRendered] = useState(open);
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      setClosing(false);
+      return;
+    }
+    if (rendered) {
+      setClosing(true);
+      const t = window.setTimeout(() => {
+        setRendered(false);
+        setClosing(false);
+      }, 275);
+      return () => window.clearTimeout(t);
+    }
+  }, [open, rendered]);
+
+  if (!rendered) return null;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4"
+      className={cn(
+        'fixed inset-0 z-[80] flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4',
+        closing ? 'animate-backdrop-fade-out pointer-events-none' : 'animate-backdrop-fade'
+      )}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[390px] rounded-[16px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl overflow-hidden"
+        className={cn(
+          'w-full max-w-[390px] rounded-[16px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl overflow-hidden',
+          closing ? 'animate-popup-bounce-out' : 'animate-popup-bounce'
+        )}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-5 space-y-3">

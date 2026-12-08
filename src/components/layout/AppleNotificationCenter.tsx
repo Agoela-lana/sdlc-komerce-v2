@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  AtSign,
   Bell,
   CheckCheck,
   Inbox,
+  ListTodo,
+  MessageSquare,
   Sparkles,
   Volume2,
   VolumeX,
@@ -23,6 +26,17 @@ import { Avatar } from '../ui/Primitives';
 import { cn } from '../../lib/utils';
 
 const INITIAL_NOTIFICATIONS: AppNotificationItem[] = [
+  {
+    id: 'seed-mention-1',
+    kind: 'mention',
+    mentionSource: 'task',
+    title: 'Bima Santoso menyebut kamu di #KC-101',
+    subtitle: 'Task Comment · Komcards',
+    body: '@Alya Pratama boleh bantu review rule Virtual Card Spending Limit sebelum demo?',
+    timestamp: '2m lalu',
+    unread: true,
+    taskId: 101,
+  },
   {
     id: 'seed-1',
     kind: 'chat',
@@ -53,6 +67,8 @@ const INITIAL_NOTIFICATIONS: AppNotificationItem[] = [
   },
 ];
 
+type NotificationTab = 'all' | 'task' | 'mention' | 'chat';
+
 export function AppleNotificationCenter({
   onOpenTask,
 }: {
@@ -65,12 +81,32 @@ export function AppleNotificationCenter({
     getSystemNotificationPermission()
   );
   const [items, setItems] = useState<AppNotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [activeTab, setActiveTab] = useState<NotificationTab>('all');
   const [activeBanner, setActiveBanner] = useState<AppNotificationItem | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const bannerTimerRef = useRef<number | null>(null);
 
   const unreadCount = items.filter((i) => i.unread).length;
+  const taskItems = items.filter((i) => i.kind === 'task');
+  const mentionItems = items.filter((i) => i.kind === 'mention');
+  const chatItems = items.filter((i) => i.kind === 'chat');
+
+  const visibleItems =
+    activeTab === 'all'
+      ? items
+      : activeTab === 'task'
+        ? taskItems
+        : activeTab === 'mention'
+          ? mentionItems
+          : chatItems;
+
+  const tabs: { id: NotificationTab; label: string; count: number; icon: React.ReactNode }[] = [
+    { id: 'all', label: 'All', count: items.length, icon: <Bell className="w-3 h-3" /> },
+    { id: 'task', label: 'Activity Task', count: taskItems.length, icon: <ListTodo className="w-3 h-3" /> },
+    { id: 'mention', label: 'Mentions', count: mentionItems.length, icon: <AtSign className="w-3 h-3" /> },
+    { id: 'chat', label: 'Chat', count: chatItems.length, icon: <MessageSquare className="w-3 h-3" /> },
+  ];
 
   useEffect(() => {
     const onNotif = (e: Event) => {
@@ -119,7 +155,7 @@ export function AppleNotificationCenter({
     setItems((prev) => prev.map((x) => (x.id === item.id ? { ...x, unread: false } : x)));
     setOpen(false);
     setActiveBanner(null);
-    if (item.kind === 'chat') {
+    if (item.kind === 'chat' || item.mentionSource === 'chat') {
       navigate('/chat');
     } else if (item.taskId) {
       onOpenTask(item.taskId);
@@ -185,7 +221,7 @@ export function AppleNotificationCenter({
 
         {/* Apple macOS Liquid Glass Notification Center Popover */}
         {open && (
-          <div className="absolute right-0 top-11 z-50 w-[356px] max-w-[calc(100vw-24px)] rounded-[18px] bg-[var(--glass-elevated)] backdrop-blur-2xl border border-[var(--separator)] shadow-2xl overflow-hidden">
+          <div className="absolute right-0 top-11 z-50 w-[392px] max-w-[calc(100vw-24px)] rounded-[18px] bg-[var(--glass-elevated)] backdrop-blur-2xl border border-[var(--separator)] shadow-2xl overflow-hidden">
             {/* Header */}
             <div className="px-4 py-3 border-b border-[var(--separator)] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -254,22 +290,63 @@ export function AppleNotificationCenter({
               </div>
             )}
 
+            {/* Category Tabs (All | Activity Task | Mentions | Chat) with count badges */}
+            <div
+              role="tablist"
+              aria-label="Filter notifikasi"
+              className="px-2.5 py-2 border-b border-[var(--separator)] bg-[var(--bg-surface-secondary)]/45 flex items-center gap-1 overflow-x-auto no-scrollbar"
+            >
+              {tabs.map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    role="tab"
+                    type="button"
+                    aria-selected={isActive}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={cn(
+                      'inline-flex items-center gap-1 px-2 py-1 rounded-[8px] text-[11.5px] font-medium whitespace-nowrap transition-all cursor-pointer shrink-0',
+                      isActive
+                        ? 'bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-xs'
+                        : 'text-[var(--label-secondary)] hover:text-[var(--label-primary)] hover:bg-[var(--bg-hover)]'
+                    )}
+                  >
+                    {tab.icon}
+                    <span>{tab.label}</span>
+                    <span
+                      className={cn(
+                        'px-1.5 py-0.2 rounded-full text-[10.5px] font-semibold tabular-nums',
+                        isActive
+                          ? 'bg-[var(--sys-blue)]/15 text-[var(--sys-blue)]'
+                          : 'bg-[var(--bg-surface-tertiary)] text-[var(--label-secondary)]'
+                      )}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Notification Stack */}
-            <div className="max-h-[380px] overflow-y-auto p-2 space-y-1.5">
-              {items.length === 0 ? (
+            <div className="max-h-[360px] overflow-y-auto p-2 space-y-1.5">
+              {visibleItems.length === 0 ? (
                 <div className="py-10 text-center">
                   <div className="w-10 h-10 rounded-[12px] bg-[var(--bg-surface-secondary)] flex items-center justify-center text-[var(--label-tertiary)] mx-auto mb-2.5">
                     <Bell className="w-5 h-5" />
                   </div>
                   <div className="text-[13px] font-medium text-[var(--label-primary)]">
-                    Tidak ada notifikasi
+                    {activeTab === 'all'
+                      ? 'Tidak ada notifikasi'
+                      : `Belum ada notifikasi ${tabs.find((t) => t.id === activeTab)?.label}`}
                   </div>
                   <p className="text-[11.5px] text-[var(--label-tertiary)] mt-0.5">
-                    Pesan masuk dan update workspace akan tampil di sini.
+                    Pesan masuk, mention, dan update task akan tampil di sini.
                   </p>
                 </div>
               ) : (
-                items.map((item) => (
+                visibleItems.map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -284,6 +361,10 @@ export function AppleNotificationCenter({
                     <div className="relative shrink-0 mt-0.5">
                       {item.kind === 'chat' ? (
                         <Avatar name={item.title} size="xs" />
+                      ) : item.kind === 'mention' ? (
+                        <div className="w-7 h-7 rounded-[8px] bg-[var(--sys-purple,#AF52DE)]/12 text-[#AF52DE] dark:text-[#DA8FFF] flex items-center justify-center">
+                          <AtSign className="w-3.5 h-3.5" />
+                        </div>
                       ) : (
                         <div className="w-7 h-7 rounded-[8px] bg-[var(--sys-blue)]/12 text-[var(--sys-blue)] flex items-center justify-center">
                           <Inbox className="w-3.5 h-3.5" />
