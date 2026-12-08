@@ -233,13 +233,13 @@ body {
     opacity: 1;
     transform: scale(1) translateY(0);
   }
-  30% {
+  32% {
     opacity: 1;
-    transform: scale(1.018) translateY(-2px);
+    transform: scale(1.032) translateY(-3px);
   }
   100% {
     opacity: 0;
-    transform: scale(0.9) translateY(10px);
+    transform: scale(0.88) translateY(10px);
   }
 }
 
@@ -266,16 +266,16 @@ body {
 }
 
 .animate-backdrop-fade-out {
-  animation: backdropFadeOut 200ms ease-in both;
+  animation: backdropFadeOut 260ms ease-out both;
 }
 
 .animate-popup-bounce {
-  animation: popupBounceIn 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: popupBounceIn 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
   transform-origin: center center;
 }
 
 .animate-popup-bounce-out {
-  animation: popupBounceOut 220ms cubic-bezier(0.36, 0, 0.66, -0.56) both;
+  animation: popupBounceOut 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
   transform-origin: center center;
 }
 
@@ -635,4 +635,80 @@ body {
   animation:
     led-strip-expand 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
     led-strip-pulse 1.2s ease-in-out infinite;
+}
+
+/* Empty State — Animated Grey Box with Emotion */
+@keyframes emptyBoxFloat {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(-1deg);
+  }
+}
+
+@keyframes emptyBoxShadow {
+  0%, 100% {
+    transform: scaleX(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleX(0.84);
+    opacity: 0.25;
+  }
+}
+
+@keyframes emptyBoxBlink {
+  0%, 44%, 49%, 92%, 97%, 100% {
+    transform: scaleY(1);
+  }
+  46.5%, 94.5% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes emptyBoxMote {
+  0%, 100% {
+    transform: translateY(0px) scale(0.95);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-4px) scale(1.06);
+    opacity: 0.85;
+  }
+}
+
+.empty-box-float {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: emptyBoxFloat 3.2s ease-in-out infinite;
+}
+
+.empty-box-shadow {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: emptyBoxShadow 3.2s ease-in-out infinite;
+}
+
+.empty-box-eye-left,
+.empty-box-eye-right {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: emptyBoxBlink 4.6s ease-in-out infinite;
+}
+
+.empty-box-mote {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: emptyBoxMote 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-box-float,
+  .empty-box-shadow,
+  .empty-box-eye-left,
+  .empty-box-eye-right,
+  .empty-box-mote {
+    animation: none;
+  }
 }

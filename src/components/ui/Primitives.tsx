@@ -70,6 +70,8 @@ export function SegmentedControl<T extends string>({
   onChange,
   size = 'md',
   maxVisible,
+  showZeroBadge = false,
+  overflowPlacement = 'bottom',
   className,
 }: {
   options: { value: T; label: string; icon?: React.ReactNode; badge?: number }[];
@@ -77,6 +79,8 @@ export function SegmentedControl<T extends string>({
   onChange: (val: T) => void;
   size?: 'sm' | 'md';
   maxVisible?: number;
+  showZeroBadge?: boolean;
+  overflowPlacement?: 'bottom' | 'top';
   className?: string;
 }) {
   const [overflowOpen, setOverflowOpen] = useState(false);
@@ -136,13 +140,15 @@ export function SegmentedControl<T extends string>({
           >
             {opt.icon}
             <span>{opt.label}</span>
-            {typeof opt.badge === 'number' && opt.badge > 0 && (
+            {typeof opt.badge === 'number' && (showZeroBadge || opt.badge > 0) && (
               <span
                 className={cn(
                   'px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums',
                   active
                     ? 'bg-[var(--sys-blue)]/15 text-[var(--sys-blue)]'
-                    : 'bg-[var(--bg-surface-tertiary)] text-[var(--label-secondary)]'
+                    : opt.badge === 0
+                      ? 'bg-[var(--bg-surface-tertiary)] text-[var(--label-tertiary)]'
+                      : 'bg-[var(--bg-surface-tertiary)] text-[var(--label-secondary)]'
                 )}
               >
                 {opt.badge}
@@ -173,7 +179,10 @@ export function SegmentedControl<T extends string>({
           {overflowOpen && (
             <div
               role="menu"
-              className="absolute right-0 top-full mt-1.5 z-30 min-w-[180px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl py-1.5"
+              className={cn(
+                'absolute right-0 z-30 min-w-[180px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl py-1.5',
+                overflowPlacement === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+              )}
             >
               {overflowOptions.map((opt) => {
                 const active = opt.value === value;
@@ -198,8 +207,13 @@ export function SegmentedControl<T extends string>({
                       <span className="truncate">{opt.label}</span>
                     </span>
                     <span className="flex items-center gap-1.5 shrink-0">
-                      {typeof opt.badge === 'number' && opt.badge > 0 && (
-                        <span className="px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--bg-surface-secondary)] text-[var(--label-secondary)]">
+                      {typeof opt.badge === 'number' && (showZeroBadge || opt.badge > 0) && (
+                        <span
+                          className={cn(
+                            'px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--bg-surface-secondary)]',
+                            opt.badge === 0 ? 'text-[var(--label-tertiary)]' : 'text-[var(--label-secondary)]'
+                          )}
+                        >
                           {opt.badge}
                         </span>
                       )}
@@ -647,7 +661,7 @@ export function SheetModal({
       const t = window.setTimeout(() => {
         setRendered(false);
         setClosing(false);
-      }, 210);
+      }, 275);
       return () => window.clearTimeout(t);
     }
   }, [open, rendered]);
@@ -706,20 +720,35 @@ export function SheetModal({
 // ── Helpful Empty State (Uxcel ux-empty-states core) ─────────────────────────
 export function EmptyState({
   icon,
+  illustration,
   title,
   description,
   action,
+  borderless = false,
 }: {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
+  illustration?: React.ReactNode;
   title: string;
   description: string;
   action?: React.ReactNode;
+  borderless?: boolean;
 }) {
   return (
-    <div className="apple-card py-14 px-6 flex flex-col items-center text-center">
-      <div className="w-12 h-12 rounded-2xl bg-[var(--bg-surface-secondary)] flex items-center justify-center text-[var(--label-secondary)] mb-3.5">
-        {icon}
-      </div>
+    <div
+      className={cn(
+        'py-12 px-6 flex flex-col items-center text-center',
+        !borderless && 'apple-card'
+      )}
+    >
+      {illustration ? (
+        <div className="mb-3">{illustration}</div>
+      ) : (
+        icon && (
+          <div className="w-12 h-12 rounded-2xl bg-[var(--bg-surface-secondary)] flex items-center justify-center text-[var(--label-secondary)] mb-3.5">
+            {icon}
+          </div>
+        )
+      )}
       <h3 className="text-[15px] font-semibold text-[var(--label-primary)]">{title}</h3>
       <p className="text-[13px] text-[var(--label-secondary)] max-w-sm mt-1 leading-relaxed">{description}</p>
       {action && <div className="mt-4">{action}</div>}

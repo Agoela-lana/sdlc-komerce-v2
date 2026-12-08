@@ -120,6 +120,8 @@ export function TaskQueueList({
   onSelectedIdsChange,
   emptyTitle = 'Semua task bersih',
   emptyDescription = 'Tidak ada task aktif yang perlu tindakan saat ini.',
+  emptyIllustration,
+  emptyAction,
   showProject = true,
   scrollHeightClass = 'h-[396px]',
   onTaskDragStart,
@@ -163,6 +165,8 @@ export function TaskQueueList({
   onSelectedIdsChange?: (next: Record<string, boolean>) => void;
   emptyTitle?: string;
   emptyDescription?: string;
+  emptyIllustration?: React.ReactNode;
+  emptyAction?: React.ReactNode;
   showProject?: boolean;
   scrollHeightClass?: string;
   onTaskDragStart?: (e: React.DragEvent<HTMLElement>, taskId: number) => void;
@@ -315,9 +319,12 @@ export function TaskQueueList({
     return (
       <div className={cn('px-5 flex items-center justify-center', scrollHeightClass)}>
         <EmptyState
-          icon={<CheckCircle2 className="w-6 h-6 text-[var(--sys-green)]" />}
+          borderless
+          illustration={emptyIllustration}
+          icon={emptyIllustration ? undefined : <CheckCircle2 className="w-6 h-6 text-[var(--sys-green)]" />}
           title={emptyTitle}
           description={emptyDescription}
+          action={emptyAction}
         />
       </div>
     );

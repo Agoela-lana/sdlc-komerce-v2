@@ -69,6 +69,7 @@ import { ActionBanner } from '../components/ui/ActionBanner';
 import { PipelineStrip, type PipelineStage } from '../components/dashboard/PipelineStrip';
 import { TaskQueueList, type TaskQueueItem } from '../components/dashboard/TaskQueueList';
 import { LeaderboardCard, type LeaderboardMember } from '../components/dashboard/LeaderboardCard';
+import { EmptyBoxIllustration } from '../components/ui/EmptyBoxIllustration';
 import {
   getPovMeta,
   getTaskSortRank,
@@ -76,6 +77,7 @@ import {
   matchesLeadDivision,
 } from '../lib/dashboardPov';
 import { DEFAULT_TASK_STATUSES, UIUX_TASK_STATUSES, getScoreColor, getStatusMeta } from '../lib/status';
+import { emitAppNotification } from '../lib/notificationSound';
 import { cn, getCurrentQuarter, round1 } from '../lib/utils';
 
 export function DashboardPage() {
@@ -90,6 +92,51 @@ export function DashboardPage() {
   const [selectedProjectId, setSelectedProjectId] = useState<string>('all');
   const [selectedStaffId, setSelectedStaffId] = useState<number | null>(null);
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all');
+  const [pickExistingOpen, setPickExistingOpen] = useState(false);
+  const [pickExistingSearch, setPickExistingSearch] = useState('');
+  const pickExistingRef = useRef<HTMLDivElement>(null);
+  const [responsiveMaxTabs, setResponsiveMaxTabs] = useState<number>(4);
+  const tabBarRowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = tabBarRowRef.current;
+    if (!el) return;
+    const updateTabsCount = (width: number) => {
+      if (width >= 760) {
+        setResponsiveMaxTabs(5);
+      } else if (width >= 630) {
+        setResponsiveMaxTabs(4);
+      } else {
+        setResponsiveMaxTabs(3);
+      }
+    };
+    updateTabsCount(el.getBoundingClientRect().width);
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        updateTabsCount(entry.contentRect.width);
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!pickExistingOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (pickExistingRef.current && !pickExistingRef.current.contains(e.target as Node)) {
+        setPickExistingOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPickExistingOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [pickExistingOpen]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<Record<string, boolean>>({});
   const [bulkMoreOpen, setBulkMoreOpen] = useState(false);
   const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
@@ -310,8 +357,18 @@ export function DashboardPage() {
 
   const statusTabOptions = useMemo(() => {
     const counts = new Map<string, { label: string; count: number; dotColor: string }>();
+    const roleStatuses = povMeta.isUiUxRoom ? UIUX_TASK_STATUSES : DEFAULT_TASK_STATUSES;
+
+    // Seed all workflow statuses belonging to the active role/POV so 0-count tabs are always visible
+    roleStatuses.forEach((st) => {
+      const key = st.toLowerCase().trim();
+      const meta = getStatusMeta(st);
+      counts.set(key, { label: meta.label, count: 0, dotColor: meta.dotColor });
+    });
+
     staffScopedTasks.forEach((t) => {
-      const key = (t.status || 'backlog').toLowerCase().trim();
+      const rawKey = (t.status || 'backlog').toLowerCase().trim();
+      const key = !povMeta.isUiUxRoom && rawKey === 'in progress' ? 'lagi dikerjain' : rawKey;
       const meta = getStatusMeta(t.status);
       const cur = counts.get(key);
       if (cur) {
@@ -321,9 +378,15 @@ export function DashboardPage() {
       }
     });
 
-    const orderedStatuses = Array.from(counts.entries()).sort(
-      (a, b) => getTaskSortRank(a[0], povMeta.isUiUxRoom) - getTaskSortRank(b[0], povMeta.isUiUxRoom)
-    );
+    const roleOrder = new Map<string, number>();
+    roleStatuses.forEach((st, idx) => roleOrder.set(st.toLowerCase().trim(), idx));
+
+    const orderedStatuses = Array.from(counts.entries()).sort((a, b) => {
+      const idxA = roleOrder.get(a[0]) ?? 999;
+      const idxB = roleOrder.get(b[0]) ?? 999;
+      if (idxA !== idxB) return idxA - idxB;
+      return getTaskSortRank(a[0], povMeta.isUiUxRoom) - getTaskSortRank(b[0], povMeta.isUiUxRoom);
+    });
 
     return [
       { value: 'all', label: 'All', badge: staffScopedTasks.length },
@@ -905,6 +968,7 @@ export function DashboardPage() {
         await taskApi.update(taskId, apiPatch);
       }
 
+      const targetTask = tasks.find((t) => t.id === taskId);
       setTasks((prev) =>
         prev.map((t) =>
           t.id === taskId
@@ -915,6 +979,28 @@ export function DashboardPage() {
               }
             : t
         )
+      );
+      const changeSummary =
+        patch.status !== undefined
+          ? `Status diubah ke ${getStatusMeta(patch.status).label}`
+          : patch.priority !== undefined
+            ? `Prioritas diubah ke ${patch.priority}`
+            : patch.due_date !== undefined
+              ? 'Due date diperbarui'
+              : patch.total_points !== undefined
+                ? `Points diubah menjadi ${patch.total_points} pts`
+                : patch.title !== undefined
+                  ? `Judul diubah ke "${patch.title}"`
+                  : 'Assignee diperbarui';
+      emitAppNotification(
+        {
+          kind: 'task',
+          title: `Task ${targetTask?.task_code ? `#${targetTask.task_code}` : `#${taskId}`} diperbarui`,
+          subtitle: targetTask?.product_name || 'Dashboard Task',
+          body: `${changeSummary}${targetTask?.title ? ` — ${targetTask.title}` : ''}`,
+          taskId,
+        },
+        { playSound: false, showSystem: false }
       );
       toast('Task updated', 'success');
     } catch (err) {
@@ -1218,18 +1304,26 @@ export function DashboardPage() {
                 : 'Urutan prioritas: Revisi → In Progress / Testing → Ready to Sprint · Klik untuk inspeksi'
             }
           >
-            {/* Status Tabs (max 3 visible +N) & Bulk More Action — Always below Title & Subtitle */}
-            <div className="px-5 py-2.5 border-b border-[var(--separator)] flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
+            {/* Status Tabs (responsive 3-4-5 visible +N overflow above) & Bulk More Action */}
+            <div
+              ref={tabBarRowRef}
+              className="px-5 py-2.5 border-b border-[var(--separator)] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
+            >
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <SegmentedControl
                   size="sm"
-                  maxVisible={3}
+                  maxVisible={responsiveMaxTabs}
+                  showZeroBadge
+                  overflowPlacement="top"
+                  className="max-w-full"
                   value={selectedStatusFilter}
                   onChange={(val) => {
                     setSelectedStatusFilter(val);
                     setSelectedRowKeys({});
                     setBulkMoreOpen(false);
                     setBulkMoveOpen(false);
+                    setPickExistingOpen(false);
+                    setPickExistingSearch('');
                   }}
                   options={statusTabOptions}
                 />
@@ -1432,11 +1526,183 @@ export function DashboardPage() {
               onDeleteTask={handleDeleteTask}
               onCopyLink={handleCopyTaskLink}
               showProject={!povMeta.hideProjectFilter}
-              emptyTitle="Tidak ada task pada filter ini"
+              emptyIllustration={<EmptyBoxIllustration />}
+              emptyTitle={
+                selectedStatusFilter !== 'all'
+                  ? `Belum ada task di ${getStatusMeta(selectedStatusFilter).label}`
+                  : 'Tidak ada task pada filter ini'
+              }
               emptyDescription={
-                hasActiveQueueFilter
-                  ? 'Coba reset filter staff atau status untuk melihat seluruh antrean aktif.'
-                  : 'Semua task prioritas sudah selesai atau belum ada penugasan baru.'
+                selectedStatusFilter === 'backlog'
+                  ? 'Buat task baru di Backlog atau pindahkan task yang ada ke sini.'
+                  : selectedStatusFilter !== 'all'
+                    ? `Ambil dan pindahkan task yang sudah ada ke status ${getStatusMeta(selectedStatusFilter).label}.`
+                    : hasActiveQueueFilter
+                      ? 'Coba reset filter staff atau status untuk melihat seluruh antrean aktif.'
+                      : 'Semua task prioritas sudah selesai atau belum ada penugasan baru.'
+              }
+              emptyAction={
+                selectedStatusFilter === 'backlog' ? (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        openCreateTask(
+                          selectedProjectId !== 'all' ? Number(selectedProjectId) : undefined,
+                          'backlog'
+                        )
+                      }
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Buat Task</span>
+                    </Button>
+                    {selectedStaffId && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedStaffId(null)}
+                      >
+                        <span>Lihat Semua Staff</span>
+                      </Button>
+                    )}
+                  </div>
+                ) : selectedStatusFilter !== 'all' ? (
+                  <div className="flex items-center gap-2">
+                    {(() => {
+                      const movableTasks = staffScopedTasks.filter(
+                        (t) => (t.status || '').toLowerCase().trim() !== selectedStatusFilter.toLowerCase().trim()
+                      );
+                      const q = pickExistingSearch.trim().toLowerCase();
+                      const filteredMovable = q
+                        ? movableTasks.filter(
+                            (t) =>
+                              (t.taskCode || '').toLowerCase().includes(q) ||
+                              (t.title || '').toLowerCase().includes(q) ||
+                              (t.productName || '').toLowerCase().includes(q)
+                          )
+                        : movableTasks;
+
+                      return (
+                        <div ref={pickExistingRef} className="relative">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={movableTasks.length === 0}
+                            onClick={() => {
+                              setPickExistingOpen((v) => !v);
+                              setPickExistingSearch('');
+                            }}
+                          >
+                            <Layers className="w-3.5 h-3.5" />
+                            <span>
+                              {movableTasks.length > 0
+                                ? 'Ambil Task yang Ada'
+                                : 'Belum Ada Task Tersedia'}
+                            </span>
+                          </Button>
+
+                          {pickExistingOpen && (
+                            <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-40 w-[300px] sm:w-[330px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2 text-left">
+                              <div className="px-1.5 pb-1.5">
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)] mb-1.5">
+                                  Pindahkan ke {getStatusMeta(selectedStatusFilter).label}
+                                </p>
+                                <input
+                                  type="text"
+                                  value={pickExistingSearch}
+                                  onChange={(e) => setPickExistingSearch(e.target.value)}
+                                  placeholder="Cari kode atau judul task..."
+                                  autoFocus
+                                  className="w-full px-2.5 py-1.5 text-[12px] rounded-lg bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--sys-blue)]/30"
+                                />
+                              </div>
+
+                              <div className="max-h-48 overflow-y-auto divide-y divide-[var(--separator)]/60">
+                                {filteredMovable.length === 0 ? (
+                                  <div className="py-5 px-3 text-center text-[12px] text-[var(--label-tertiary)]">
+                                    Task tidak ditemukan.
+                                  </div>
+                                ) : (
+                                  filteredMovable.map((t) => {
+                                    const stMeta = getStatusMeta(t.status);
+                                    return (
+                                      <button
+                                        key={t.id}
+                                        type="button"
+                                        onClick={async () => {
+                                          setPickExistingOpen(false);
+                                          await handleInlineUpdateTask(t.id, { status: selectedStatusFilter });
+                                        }}
+                                        className="w-full px-2 py-2 rounded-lg hover:bg-[var(--bg-hover)] transition-colors flex items-start justify-between gap-2 text-left cursor-pointer"
+                                      >
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex items-center gap-1.5">
+                                            {t.taskCode && (
+                                              <span className="text-[11px] font-semibold text-[var(--sys-blue)] tabular-nums shrink-0">
+                                                #{t.taskCode}
+                                              </span>
+                                            )}
+                                            {t.productName && (
+                                              <span className="text-[10.5px] text-[var(--label-tertiary)] truncate">
+                                                {t.productName}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <p className="text-[12.5px] font-medium text-[var(--label-primary)] truncate mt-0.5">
+                                            {t.title}
+                                          </p>
+                                        </div>
+                                        <span
+                                          className={cn(
+                                            'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10.5px] font-medium shrink-0 mt-0.5',
+                                            stMeta.bgClass,
+                                            stMeta.textClass
+                                          )}
+                                        >
+                                          <span
+                                            className="w-1.5 h-1.5 rounded-full"
+                                            style={{ backgroundColor: stMeta.dotColor }}
+                                          />
+                                          {stMeta.label}
+                                        </span>
+                                      </button>
+                                    );
+                                  })
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                    {selectedStaffId && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedStaffId(null)}
+                      >
+                        <span>Lihat Semua Staff</span>
+                      </Button>
+                    )}
+                  </div>
+                ) : hasActiveQueueFilter ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedStaffId(null);
+                      setSelectedStatusFilter('all');
+                    }}
+                  >
+                    <span>Reset Filter</span>
+                  </Button>
+                ) : undefined
               }
             />
           </SectionCard>
