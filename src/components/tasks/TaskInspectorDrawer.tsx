@@ -42,6 +42,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { productApi, taskApi, userApi } from '../../lib/api';
+import { emitAppNotification, extractMentionTargets } from '../../lib/notificationSound';
 import type {
   BugResponse,
   ProductResponse,
@@ -650,9 +651,29 @@ export function TaskInspectorDrawer({
       if (activeSubtask) {
         await taskApi.updateSubtask(task.id, activeSubtask.id, { status: nextStatus });
         toast('Subtask status updated', 'success', `${activeSubtask.subtask_code} → ${getStatusMeta(nextStatus).label}`);
+        emitAppNotification(
+          {
+            kind: 'task',
+            title: `Subtask #${activeSubtask.subtask_code} diperbarui`,
+            subtitle: task.task_code,
+            body: `Status diubah ke ${getStatusMeta(nextStatus).label}.`,
+            taskId: task.id,
+          },
+          { playSound: false, showSystem: false }
+        );
       } else {
         await taskApi.updateStatus(task.id, nextStatus);
         toast('Status updated', 'success', `${task.task_code} → ${getStatusMeta(nextStatus).label}`);
+        emitAppNotification(
+          {
+            kind: 'task',
+            title: `Task #${task.task_code} diperbarui`,
+            subtitle: task.product_name || 'Task Activity',
+            body: `Status diubah ke ${getStatusMeta(nextStatus).label}.`,
+            taskId: task.id,
+          },
+          { playSound: false, showSystem: false }
+        );
       }
       setOpenMeta(null);
       await loadAll(task.id);
@@ -699,6 +720,16 @@ export function TaskInspectorDrawer({
         await taskApi.update(task.id, patch);
       }
       toast(successLabel, 'success');
+      emitAppNotification(
+        {
+          kind: 'task',
+          title: `Task #${activeSubtask ? activeSubtask.subtask_code : task.task_code} diperbarui`,
+          subtitle: task.product_name || 'Task Activity',
+          body: `${successLabel} — ${activeSubtask ? activeSubtask.title : task.title}`,
+          taskId: task.id,
+        },
+        { playSound: false, showSystem: false }
+      );
       if (!options?.keepPopoverOpen) {
         setOpenMeta(null);
       }
@@ -912,6 +943,28 @@ export function TaskInspectorDrawer({
         [subId]: [...(prev[subId] || []), newSubComment],
       }));
       setNewComment('');
+      const { targets } = extractMentionTargets(content, users);
+      if (targets.length > 0) {
+        emitAppNotification({
+          kind: 'mention',
+          mentionSource: 'task',
+          title: `${users[0]?.name || 'Team Member'} menyebut ${targets.map((t) => `@${t}`).join(', ')} di #${activeSubtask.subtask_code}`,
+          subtitle: `Task Comment · ${task.task_code}`,
+          body: content,
+          taskId: task.id,
+        });
+      } else {
+        emitAppNotification(
+          {
+            kind: 'task',
+            title: `Komentar baru di #${activeSubtask.subtask_code}`,
+            subtitle: task.task_code,
+            body: content,
+            taskId: task.id,
+          },
+          { playSound: false, showSystem: false }
+        );
+      }
       return;
     }
 
@@ -919,6 +972,28 @@ export function TaskInspectorDrawer({
     try {
       await taskApi.addActivity(task.id, content);
       setNewComment('');
+      const { targets } = extractMentionTargets(content, users);
+      if (targets.length > 0) {
+        emitAppNotification({
+          kind: 'mention',
+          mentionSource: 'task',
+          title: `${users[0]?.name || 'Team Member'} menyebut ${targets.map((t) => `@${t}`).join(', ')} di #${task.task_code}`,
+          subtitle: `Task Comment · ${task.product_name || 'SDLC'}`,
+          body: content,
+          taskId: task.id,
+        });
+      } else {
+        emitAppNotification(
+          {
+            kind: 'task',
+            title: `Komentar baru di #${task.task_code}`,
+            subtitle: task.product_name || 'Task Activity',
+            body: content,
+            taskId: task.id,
+          },
+          { playSound: false, showSystem: false }
+        );
+      }
       await loadAll(task.id);
     } catch (err) {
       toast('Failed posting comment', 'error', err instanceof Error ? err.message : '');

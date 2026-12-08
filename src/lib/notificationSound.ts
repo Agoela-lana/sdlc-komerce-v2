@@ -3,9 +3,12 @@
 const SOUND_PREF_KEY = 'sdlc_notification_sound_enabled_v1';
 export const APP_NOTIFICATION_EVENT = 'sdlc-app-notification';
 
+export type AppNotificationKind = 'chat' | 'task' | 'mention' | 'system';
+
 export interface AppNotificationItem {
   id: string;
-  kind: 'chat' | 'task' | 'system';
+  kind: AppNotificationKind;
+  mentionSource?: 'chat' | 'task';
   title: string;
   subtitle?: string;
   body: string;
@@ -13,6 +16,64 @@ export interface AppNotificationItem {
   unread: boolean;
   roomId?: string;
   taskId?: number;
+}
+
+/**
+ * Extract @mention names from a message or task comment.
+ * Matches known user names (including multi-word names) or fallback @token.
+ */
+export function extractMentionTargets(
+  text: string,
+  knownUsers: { name: string }[] = [],
+  currentUserName?: string | null
+): { targets: string[]; mentionsCurrentUser: boolean } {
+  if (!text || !text.includes('@')) {
+    return { targets: [], mentionsCurrentUser: false };
+  }
+
+  const lower = text.toLowerCase();
+  const matched = new Set<string>();
+
+  // Check multi-word known user names first (e.g. "@Alya Pratama")
+  for (const u of knownUsers) {
+    const name = (u.name || '').trim();
+    if (!name) continue;
+    if (lower.includes(`@${name.toLowerCase()}`)) {
+      matched.add(name);
+    }
+  }
+
+  // Fallback regex for @singleword or @firstname
+  const regex = /@([A-Za-z0-9_.-]+)/g;
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(text)) !== null) {
+    const token = m[1];
+    if (!token) continue;
+    const alreadyCovered = Array.from(matched).some((full) =>
+      full.toLowerCase().startsWith(token.toLowerCase())
+    );
+    if (!alreadyCovered) {
+      const userMatch = knownUsers.find((u) =>
+        (u.name || '').toLowerCase().startsWith(token.toLowerCase())
+      );
+      matched.add(userMatch ? userMatch.name : token);
+    }
+  }
+
+  const targets = Array.from(matched);
+  const curLower = (currentUserName || '').trim().toLowerCase();
+  const mentionsCurrentUser =
+    targets.some((t) => {
+      const tl = t.toLowerCase();
+      return (
+        tl === 'all' ||
+        tl === 'everyone' ||
+        tl === 'channel' ||
+        (curLower !== '' && (curLower.includes(tl) || tl.includes(curLower)))
+      );
+    });
+
+  return { targets, mentionsCurrentUser };
 }
 
 let sharedAudioCtx: AudioContext | null = null;

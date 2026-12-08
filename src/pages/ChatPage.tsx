@@ -25,6 +25,7 @@ import type { WorkspaceOutletContext } from '../components/layout/AppShell';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { productApi, taskApi } from '../lib/api';
+import { emitAppNotification, extractMentionTargets } from '../lib/notificationSound';
 import { DEMO_PRODUCTS, DEMO_TASKS } from '../lib/demoData';
 import {
   CHAT_PARTICIPANTS,
@@ -437,6 +438,20 @@ export function ChatPage() {
       attachments: payload.attachments.length ? payload.attachments : undefined,
       linkedTasks: payload.linkedTasks.length ? payload.linkedTasks : undefined,
     };
+
+    // Emit mention notification if message contains @mention
+    const { targets } = extractMentionTargets(payload.content, CHAT_PARTICIPANTS, user?.name);
+    if (targets.length > 0) {
+      const roomLabel = activeRoom.kind === 'group_dev' ? `#${activeRoom.name}` : 'Personal Chat';
+      emitAppNotification({
+        kind: 'mention',
+        mentionSource: 'chat',
+        roomId: activeRoom.id,
+        title: `${activeSender.name} menyebut ${targets.map((t) => `@${t}`).join(', ')} di ${roomLabel}`,
+        subtitle: activeRoom.kind === 'group_dev' ? 'Group Chat' : 'Personal Chat',
+        body: payload.content,
+      });
+    }
 
     // If sending the first message in a draft personal chat, commit it to personalRooms
     if (draftPersonalRoom && activeRoom.id === draftPersonalRoom.id) {

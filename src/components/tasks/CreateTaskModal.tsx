@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { prdApi, productApi, taskApi, userApi } from '../../lib/api';
+import { emitAppNotification, extractMentionTargets } from '../../lib/notificationSound';
 import type { PrdResponse, ProductResponse, TaskResponse, UserResponse } from '../../types/api';
 import {
   DEFAULT_TASK_STATUSES,
@@ -484,7 +485,29 @@ export function CreateTaskModal({
 
       for (const cmt of draftComments) {
         await taskApi.addActivity(created.id, cmt.content).catch(() => {});
+        const { targets } = extractMentionTargets(cmt.content, users);
+        if (targets.length > 0) {
+          emitAppNotification({
+            kind: 'mention',
+            mentionSource: 'task',
+            title: `Mention ${targets.map((t) => `@${t}`).join(', ')} di #${created.task_code}`,
+            subtitle: `New Task Comment · ${created.product_name || 'SDLC'}`,
+            body: cmt.content,
+            taskId: created.id,
+          });
+        }
       }
+
+      emitAppNotification(
+        {
+          kind: 'task',
+          title: `Task baru #${created.task_code}`,
+          subtitle: created.product_name || 'SDLC Workspace',
+          body: `${created.title} ditambahkan ke ${getStatusMeta(created.status).label}.`,
+          taskId: created.id,
+        },
+        { playSound: false, showSystem: false }
+      );
 
       toast('Task created', 'success', `${created.task_code} added to ${getStatusMeta(created.status).label}`);
       onCreated?.(created);
