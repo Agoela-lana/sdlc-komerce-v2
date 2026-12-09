@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import {
   List,
@@ -70,6 +71,8 @@ export function TasksPage() {
 
   // Drag & Drop state (Board & List views)
   const [draggingTaskId, setDraggingTaskId] = useState<number | null>(null);
+  const [justDroppedTaskId, setJustDroppedTaskId] = useState<number | null>(null);
+  const [justDroppedStatus, setJustDroppedStatus] = useState<string | null>(null);
   const [draggingSourceStatus, setDraggingSourceStatus] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<string | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
@@ -583,6 +586,13 @@ export function TasksPage() {
     e.preventDefault();
     e.stopPropagation();
     const payload = dragTaskRef.current;
+    setJustDroppedStatus(targetStatus);
+    window.setTimeout(() => setJustDroppedStatus((curr) => (curr === targetStatus ? null : curr)), 750);
+    if (payload?.task?.id) {
+      const droppedId = payload.task.id;
+      setJustDroppedTaskId(droppedId);
+      window.setTimeout(() => setJustDroppedTaskId((curr) => (curr === droppedId ? null : curr)), 700);
+    }
     const insertIdx =
       typeof explicitInsertIndex === 'number'
         ? explicitInsertIndex
@@ -815,12 +825,18 @@ export function TasksPage() {
                 }}
                 onDrop={(e) => handleDropOnStatus(e, st)}
                 className={cn(
-                  'w-[300px] shrink-0 rounded-2xl border flex flex-col max-h-[calc(100vh-195px)] transition-all duration-150',
+                  'relative overflow-hidden w-[300px] shrink-0 rounded-2xl border flex flex-col max-h-[calc(100vh-195px)] transition-all duration-150',
                   isOverColumn
                     ? 'bg-[var(--sys-blue)]/[0.05] border-[var(--sys-blue)] ring-2 ring-[var(--sys-blue)]/20'
                     : 'bg-[var(--bg-surface-secondary)]/65 border-[var(--separator)]'
                 )}
               >
+                {justDroppedStatus === st && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-1/2 top-1/2 w-[420px] h-[420px] rounded-full animate-column-water-ripple z-10"
+                  />
+                )}
                 {/* Column Header */}
                 <div className="px-3.5 py-3 flex items-center justify-between border-b border-[var(--separator)] shrink-0">
                   <div className="flex items-center gap-2 min-w-0">
@@ -864,10 +880,20 @@ export function TasksPage() {
                         return (
                           <React.Fragment key={task.id}>
                             {showDropLineBefore && (
-                              <div className="h-1 rounded-full bg-[var(--sys-blue)] mx-1 transition-all" />
+                              <motion.div
+                                layout
+                                initial={{ opacity: 0, scaleX: 0.6 }}
+                                animate={{ opacity: 1, scaleX: 1 }}
+                                transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                                className="h-1 rounded-full bg-[var(--sys-blue)] mx-1"
+                              />
                             )}
-                            <div
-                              draggable
+                            <motion.div
+                              layout="position"
+                              transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
+                            >
+                              <div
+                                draggable
                               onDragStart={(e) => handleDragStart(e, task, st)}
                               onDragEnd={handleDragEnd}
                               onDragOver={(e) => handleCardDragOver(e, st, idx)}
@@ -877,7 +903,8 @@ export function TasksPage() {
                               }}
                               className={cn(
                                 'group apple-card p-3.5 space-y-2.5 hover:border-[var(--sys-blue)]/45 transition-all cursor-grab active:cursor-grabbing select-none',
-                                isDragging && 'opacity-40 scale-[0.98] ring-2 ring-[var(--sys-blue)]/40'
+                                isDragging && 'opacity-55 ring-2 ring-[var(--accent-amber)]/60 animate-card-drag-wobble',
+                                justDroppedTaskId === task.id && 'animate-card-drop-glow'
                               )}
                             >
                               <div className="flex items-center justify-between gap-2">
@@ -923,7 +950,8 @@ export function TasksPage() {
                                   ) : null}
                                 </div>
                               )}
-                            </div>
+                              </div>
+                            </motion.div>
                           </React.Fragment>
                         );
                       })}

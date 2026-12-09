@@ -696,17 +696,25 @@ export function ChatPage() {
           <div
             role="tablist"
             aria-label="Chat categories"
-            className="grid grid-cols-2 p-0.5 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)]"
+            className="relative grid grid-cols-2 p-0.5 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)]"
           >
+            <div
+              aria-hidden="true"
+              className="absolute top-0.5 bottom-0.5 left-0.5 rounded-[8px] bg-[var(--bg-surface)] shadow-xs pointer-events-none transition-transform duration-250 ease-out"
+              style={{
+                width: 'calc((100% - 4px) / 2)',
+                transform: `translateX(${activeTab === 'group_dev' ? 100 : 0}%)`,
+              }}
+            />
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'personal'}
               onClick={() => setActiveTab('personal')}
               className={cn(
-                'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-[8px] text-[12.5px] font-medium transition-all cursor-pointer',
+                'relative z-10 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-[8px] text-[12.5px] font-medium transition-colors cursor-pointer',
                 activeTab === 'personal'
-                  ? 'bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-xs'
+                  ? 'text-[var(--label-primary)]'
                   : 'text-[var(--label-secondary)] hover:text-[var(--label-primary)]'
               )}
             >
@@ -724,9 +732,9 @@ export function ChatPage() {
               aria-selected={activeTab === 'group_dev'}
               onClick={() => setActiveTab('group_dev')}
               className={cn(
-                'flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-[8px] text-[12.5px] font-medium transition-all cursor-pointer',
+                'relative z-10 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-[8px] text-[12.5px] font-medium transition-colors cursor-pointer',
                 activeTab === 'group_dev'
-                  ? 'bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-xs'
+                  ? 'text-[var(--label-primary)]'
                   : 'text-[var(--label-secondary)] hover:text-[var(--label-primary)]'
               )}
             >

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowRight,
@@ -38,7 +38,7 @@ export function Button({
     'inline-flex items-center justify-center gap-1.5 font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-blue)]/50 disabled:opacity-50 disabled:pointer-events-none cursor-pointer select-none';
   const variants = {
     primary:
-      'bg-[var(--sys-blue)] text-white hover:bg-[var(--sys-blue-hover)] shadow-xs active:scale-[0.98]',
+      'bg-[var(--sys-blue)] text-white hover:bg-[var(--sys-blue-hover)] dark:bg-[var(--accent-amber)] dark:text-[#111214] dark:hover:bg-[var(--accent-amber-deep)] shadow-xs active:scale-[0.98]',
     secondary:
       'bg-[var(--bg-surface-secondary)] text-[var(--label-primary)] hover:bg-[var(--bg-surface-tertiary)] border border-[var(--separator)]',
     ghost:
@@ -84,12 +84,42 @@ export function SegmentedControl<T extends string>({
   className?: string;
 }) {
   const [overflowOpen, setOverflowOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number; placeTop: boolean }>({
+    top: 0,
+    left: 0,
+    placeTop: overflowPlacement === 'top',
+  });
   const containerRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const overflowBtnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [indicatorStyle, setIndicatorStyle] = useState<{ left: number; width: number; opacity: number }>({
+    left: 0,
+    width: 0,
+    opacity: 0,
+  });
 
   useEffect(() => {
     if (!overflowOpen) return;
+    const updatePos = () => {
+      const btn = overflowBtnRef.current;
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const placeTop = overflowPlacement === 'top' || rect.bottom + 240 > window.innerHeight;
+      setMenuPos({
+        top: placeTop ? rect.top - 6 : rect.bottom + 6,
+        left: Math.max(8, Math.min(rect.right - 190, window.innerWidth - 198)),
+        placeTop,
+      });
+    };
+    updatePos();
     const onPointerDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
+      ) {
         setOverflowOpen(false);
       }
     };
@@ -98,16 +128,42 @@ export function SegmentedControl<T extends string>({
     };
     document.addEventListener('mousedown', onPointerDown);
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', updatePos);
+    window.addEventListener('scroll', updatePos, true);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', updatePos);
+      window.removeEventListener('scroll', updatePos, true);
     };
-  }, [overflowOpen]);
+  }, [overflowOpen, overflowPlacement]);
 
   const hasOverflow = typeof maxVisible === 'number' && options.length > maxVisible;
   const visibleOptions = hasOverflow ? options.slice(0, maxVisible) : options;
   const overflowOptions = hasOverflow ? options.slice(maxVisible) : [];
   const activeInOverflow = overflowOptions.find((o) => o.value === value);
+
+  useLayoutEffect(() => {
+    const updateIndicator = () => {
+      const targetEl = activeInOverflow ? overflowBtnRef.current : tabRefs.current[value];
+      if (!targetEl) {
+        setIndicatorStyle((prev) => ({ ...prev, opacity: 0 }));
+        return;
+      }
+      setIndicatorStyle({
+        left: targetEl.offsetLeft,
+        width: targetEl.offsetWidth,
+        opacity: 1,
+      });
+    };
+
+    updateIndicator();
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(updateIndicator);
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [value, activeInOverflow, maxVisible, options.length, size]);
 
   return (
     <div
@@ -118,11 +174,25 @@ export function SegmentedControl<T extends string>({
         className
       )}
     >
+      {/* Smooth sliding active tab indicator */}
+      <div
+        aria-hidden="true"
+        className="absolute top-0.5 bottom-0.5 rounded-[8px] bg-[var(--bg-surface)] shadow-xs pointer-events-none transition-[left,width,opacity] duration-250 ease-out"
+        style={{
+          left: `${indicatorStyle.left}px`,
+          width: `${indicatorStyle.width}px`,
+          opacity: indicatorStyle.opacity,
+        }}
+      />
+
       {visibleOptions.map((opt) => {
         const active = opt.value === value;
         return (
           <button
             key={opt.value}
+            ref={(el) => {
+              tabRefs.current[opt.value] = el;
+            }}
             role="tab"
             type="button"
             aria-selected={active}
@@ -131,10 +201,10 @@ export function SegmentedControl<T extends string>({
               setOverflowOpen(false);
             }}
             className={cn(
-              'inline-flex items-center gap-1.5 font-medium rounded-[8px] transition-all duration-150 cursor-pointer whitespace-nowrap',
+              'relative z-10 inline-flex items-center gap-1.5 font-medium rounded-[8px] transition-colors duration-150 cursor-pointer whitespace-nowrap',
               size === 'sm' ? 'px-2.5 py-1 text-[12px]' : 'px-3 py-1.5 text-[13px]',
               active
-                ? 'bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-xs'
+                ? 'text-[var(--label-primary)]'
                 : 'text-[var(--label-secondary)] hover:text-[var(--label-primary)]'
             )}
           >
@@ -161,69 +231,76 @@ export function SegmentedControl<T extends string>({
       {hasOverflow && (
         <div className="relative">
           <button
+            ref={overflowBtnRef}
             type="button"
             aria-haspopup="menu"
             aria-expanded={overflowOpen}
             onClick={() => setOverflowOpen((v) => !v)}
             className={cn(
-              'inline-flex items-center gap-1 font-medium rounded-[8px] transition-all duration-150 cursor-pointer whitespace-nowrap tabular-nums',
+              'relative z-10 inline-flex items-center gap-1 font-medium rounded-[8px] transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums',
               size === 'sm' ? 'px-2.5 py-1 text-[12px]' : 'px-3 py-1.5 text-[13px]',
               activeInOverflow || overflowOpen
-                ? 'bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-xs'
+                ? 'text-[var(--label-primary)]'
                 : 'text-[var(--label-secondary)] hover:text-[var(--label-primary)]'
             )}
           >
             <span>+{overflowOptions.length}</span>
           </button>
 
-          {overflowOpen && (
-            <div
-              role="menu"
-              className={cn(
-                'absolute right-0 z-30 min-w-[180px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl py-1.5',
-                overflowPlacement === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-              )}
-            >
-              {overflowOptions.map((opt) => {
-                const active = opt.value === value;
-                return (
-                  <button
-                    key={opt.value}
-                    role="menuitem"
-                    type="button"
-                    onClick={() => {
-                      onChange(opt.value);
-                      setOverflowOpen(false);
-                    }}
-                    className={cn(
-                      'w-full px-3.5 py-2 text-left text-[13px] flex items-center justify-between gap-3 transition-colors cursor-pointer',
-                      active
-                        ? 'bg-[var(--bg-active)] text-[var(--sys-blue)] font-medium'
-                        : 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)]'
-                    )}
-                  >
-                    <span className="flex items-center gap-2 truncate">
-                      {opt.icon}
-                      <span className="truncate">{opt.label}</span>
-                    </span>
-                    <span className="flex items-center gap-1.5 shrink-0">
-                      {typeof opt.badge === 'number' && (showZeroBadge || opt.badge > 0) && (
-                        <span
-                          className={cn(
-                            'px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--bg-surface-secondary)]',
-                            opt.badge === 0 ? 'text-[var(--label-tertiary)]' : 'text-[var(--label-secondary)]'
-                          )}
-                        >
-                          {opt.badge}
-                        </span>
+          {overflowOpen &&
+            createPortal(
+              <div
+                ref={menuRef}
+                role="menu"
+                style={{
+                  position: 'fixed',
+                  top: `${menuPos.top}px`,
+                  left: `${menuPos.left}px`,
+                  transform: menuPos.placeTop ? 'translateY(-100%)' : undefined,
+                }}
+                className="z-[90] min-w-[190px] max-h-[196px] overflow-y-auto rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl py-1.5"
+              >
+                {overflowOptions.map((opt) => {
+                  const active = opt.value === value;
+                  return (
+                    <button
+                      key={opt.value}
+                      role="menuitem"
+                      type="button"
+                      onClick={() => {
+                        onChange(opt.value);
+                        setOverflowOpen(false);
+                      }}
+                      className={cn(
+                        'w-full px-3.5 py-2 text-left text-[13px] flex items-center justify-between gap-3 transition-colors cursor-pointer',
+                        active
+                          ? 'bg-[var(--bg-active)] text-[var(--sys-blue)] font-medium'
+                          : 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)]'
                       )}
-                      {active && <Check className="w-3.5 h-3.5 text-[var(--sys-blue)]" />}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        {opt.icon}
+                        <span className="truncate">{opt.label}</span>
+                      </span>
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        {typeof opt.badge === 'number' && (showZeroBadge || opt.badge > 0) && (
+                          <span
+                            className={cn(
+                              'px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--bg-surface-secondary)]',
+                              opt.badge === 0 ? 'text-[var(--label-tertiary)]' : 'text-[var(--label-secondary)]'
+                            )}
+                          >
+                            {opt.badge}
+                          </span>
+                        )}
+                        {active && <Check className="w-3.5 h-3.5 text-[var(--sys-blue)]" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>,
+              document.body
+            )}
         </div>
       )}
     </div>
@@ -364,11 +441,11 @@ export function ProgressBar({
 
 // ── Avatar & Stacked Group ───────────────────────────────────────────────────
 const AVATAR_GRADIENTS = [
-  'from-[#007AFF] to-[#5856D6]',
-  'from-[#34C759] to-[#30B0C7]',
-  'from-[#AF52DE] to-[#FF2D55]',
-  'from-[#FF9500] to-[#FF3B30]',
-  'from-[#30B0C7] to-[#007AFF]',
+  'bg-[#1BA958]',
+  'bg-[#1C75E8]',
+  'bg-[#EE8B2E]',
+  'bg-[#DE429A]',
+  'bg-[#6366F1]',
 ];
 
 export function Avatar({
@@ -404,7 +481,7 @@ export function Avatar({
     <div
       title={name}
       className={cn(
-        'rounded-full bg-gradient-to-br text-white font-semibold flex items-center justify-center shrink-0 select-none ring-1 ring-white/20',
+        'rounded-full text-white font-semibold flex items-center justify-center shrink-0 select-none ring-2 ring-[var(--bg-surface)]',
         grad,
         sizes[size],
         className
@@ -613,7 +690,7 @@ export function SelectField<T extends string = string>({
           role="listbox"
           aria-label={ariaLabel}
           style={menuStyle}
-          className="rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 max-h-[260px] overflow-y-auto space-y-0.5"
+          className="rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 max-h-[196px] overflow-y-auto space-y-0.5"
         >
           {grouped
             ? Object.entries(grouped).map(([groupLabel, groupOpts], gIdx) => (
@@ -931,11 +1008,17 @@ export function DateRangePicker({
   const [recDraft, setRecDraft] = useState<TaskRecurringConfig>(() => recurring || DEFAULT_RECURRING);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        rootRef.current &&
+        !rootRef.current.contains(target) &&
+        (!popoverRef.current || !popoverRef.current.contains(target))
+      ) {
         setOpen(false);
       }
     };
@@ -1168,12 +1251,14 @@ export function DateRangePicker({
         </button>
       )}
 
-      {open && (
-        <div
-          style={menuStyle}
-          onClick={(e) => e.stopPropagation()}
-          className="rounded-[16px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl overflow-hidden text-[var(--label-primary)]"
-        >
+      {open &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            style={menuStyle}
+            onClick={(e) => e.stopPropagation()}
+            className="rounded-[16px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl overflow-hidden text-[var(--label-primary)]"
+          >
           {/* Top Bar: Start date & Due date input pills */}
           <div className="grid grid-cols-2 gap-2.5 p-2.5 border-b border-[var(--separator)] bg-[var(--bg-surface)]">
             <div
@@ -1538,8 +1623,9 @@ export function DateRangePicker({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

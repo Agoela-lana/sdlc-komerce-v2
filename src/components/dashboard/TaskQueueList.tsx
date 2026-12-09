@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import {
   Check,
@@ -405,9 +406,13 @@ export function TaskQueueList({
     const isNewlyAdded = !isSubtask && Boolean(newTaskIds[taskId]);
 
     return (
-      <div
+      <motion.div
         key={rowKey}
-        draggable={isDraggable}
+        layout="position"
+        transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
+      >
+        <div
+          draggable={isDraggable}
         onDragStart={isDraggable ? (e) => onTaskDragStart?.(e, taskId) : undefined}
         onDragEnd={isDraggable ? () => onTaskDragEnd?.() : undefined}
         onDragOver={
@@ -433,7 +438,7 @@ export function TaskQueueList({
           isSubtask && 'bg-[var(--bg-surface-secondary)]/30',
           checked && 'bg-[var(--bg-active)]/50',
           isDraggable && 'cursor-grab active:cursor-grabbing',
-          !isSubtask && draggingTaskId === taskId && 'opacity-45',
+          !isSubtask && draggingTaskId === taskId && 'opacity-50 scale-[0.99] shadow-lg ring-1 ring-[var(--accent-amber)]/50 bg-[var(--bg-surface-secondary)]/80',
           isBreaking && 'animate-task-break',
           isNewlyAdded && 'animate-task-slide-top'
         )}
@@ -950,7 +955,8 @@ export function TaskQueueList({
               document.body
             )}
         </div>
-      </div>
+        </div>
+      </motion.div>
     );
   };
 

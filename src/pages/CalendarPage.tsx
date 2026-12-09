@@ -708,8 +708,16 @@ export function CalendarPage() {
           <div className="md:hidden">
             <div
               role="tablist"
-              className="grid grid-cols-4 p-0.5 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)]"
+              className="relative grid grid-cols-4 p-0.5 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)]"
             >
+              <div
+                aria-hidden="true"
+                className="absolute top-0.5 bottom-0.5 left-0.5 rounded-[8px] bg-[var(--bg-surface)] shadow-xs pointer-events-none transition-transform duration-250 ease-out"
+                style={{
+                  width: 'calc((100% - 4px) / 4)',
+                  transform: `translateX(${Math.max(0, VIEW_OPTIONS.findIndex((o) => o.value === viewMode)) * 100}%)`,
+                }}
+              />
               {VIEW_OPTIONS.map((opt) => {
                 const active = viewMode === opt.value;
                 return (
@@ -720,9 +728,9 @@ export function CalendarPage() {
                     aria-selected={active}
                     onClick={() => setViewMode(opt.value)}
                     className={cn(
-                      'min-h-[34px] text-[12.5px] font-medium rounded-[8px] transition-all cursor-pointer',
+                      'relative z-10 min-h-[34px] text-[12.5px] font-medium rounded-[8px] transition-colors cursor-pointer',
                       active
-                        ? 'bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-xs'
+                        ? 'text-[var(--label-primary)]'
                         : 'text-[var(--label-secondary)]'
                     )}
                   >

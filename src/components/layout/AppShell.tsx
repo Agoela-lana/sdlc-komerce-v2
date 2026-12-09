@@ -285,10 +285,12 @@ export function AppShell() {
     (collapsed: boolean) =>
     ({ isActive }: { isActive: boolean }) =>
       cn(
-        'relative flex items-center rounded-[9px] text-[13.5px] font-medium transition-colors',
-        collapsed ? 'justify-center px-0 py-2' : 'justify-between gap-2.5 px-2.5 py-1.5',
+        'relative flex items-center text-[13.5px] font-medium transition-colors',
+        collapsed
+          ? 'justify-center px-0 py-2 rounded-full'
+          : 'justify-between gap-2.5 px-3 py-2 rounded-[11px]',
         isActive
-          ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
+          ? 'bg-[var(--bg-surface-secondary)] text-[var(--label-primary)] font-semibold dark:bg-white/[0.08] dark:text-white'
           : 'text-[var(--label-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--label-primary)]'
       );
 
@@ -296,11 +298,11 @@ export function AppShell() {
     const navLinkClass = makeNavLinkClass(collapsed);
     return (
     <div className="flex flex-col h-full">
-      {/* Top-Left Brand Home Anchor (Apple + ClickUp Workspace Header) */}
+      {/* Top-Left Brand Home Anchor + Collapse Toggle */}
       <div
         className={cn(
-          'h-[52px] flex items-center border-b border-[var(--separator)] shrink-0',
-          collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
+          'h-[54px] flex items-center border-b border-[var(--separator)] shrink-0',
+          collapsed ? 'justify-center px-2 gap-1' : 'justify-between px-3.5'
         )}
       >
         <Link
@@ -324,16 +326,32 @@ export function AppShell() {
             </div>
           )}
         </Link>
-        {!collapsed && (
+
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={() => setMobileMenuOpen(false)}
-            className="lg:hidden p-1 rounded-lg text-[var(--label-secondary)]"
-            aria-label="Close navigation"
+            onClick={toggleSidebarCollapsed}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-lg text-[var(--label-secondary)] hover:text-[var(--label-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
           >
-            <X className="w-4 h-4" />
+            {collapsed ? (
+              <PanelLeftOpen className="w-4 h-4" />
+            ) : (
+              <PanelLeftClose className="w-4 h-4" />
+            )}
           </button>
-        )}
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="lg:hidden p-1 rounded-lg text-[var(--label-secondary)]"
+              aria-label="Close navigation"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Scrollable Outline Navigation */}
@@ -358,7 +376,7 @@ export function AppShell() {
               (collapsed ? (
                 <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[var(--sys-blue)]" />
               ) : (
-                <span className="px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--sys-blue)] text-white">
+                <span className="px-1.5 min-w-[20px] h-[20px] inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums bg-[#EE8B2E] text-white">
                   {chatUnreadCount}
                 </span>
               ))}
@@ -720,14 +738,16 @@ export function AppShell() {
         isChatRoute ? 'h-screen overflow-hidden' : 'min-h-screen'
       )}
     >
-      {/* Desktop Translucent Liquid Glass Sidebar (Collapsible & Expandable) */}
+      {/* Desktop Floating Adaptive Sidebar (Light & Dark Mode) */}
       <aside
         className={cn(
-          'hidden lg:block shrink-0 sticky top-0 h-screen glass-sidebar z-30 transition-[width] duration-200 ease-out',
-          sidebarCollapsed ? 'w-[68px]' : 'w-[252px]'
+          'hidden lg:block shrink-0 sticky top-0 h-screen p-2.5 z-30 transition-[width] duration-200 ease-out',
+          sidebarCollapsed ? 'w-[88px]' : 'w-[264px]'
         )}
       >
-        {renderSidebarContent(sidebarCollapsed)}
+        <div className="h-full rounded-[20px] bg-[var(--bg-surface)] text-[var(--label-primary)] border border-[var(--separator)] shadow-sm dark:shadow-xl overflow-hidden">
+          {renderSidebarContent(sidebarCollapsed)}
+        </div>
       </aside>
 
       {/* Mobile Drawer Sidebar */}
@@ -743,7 +763,7 @@ export function AppShell() {
         >
           <aside
             className={cn(
-              'w-[268px] h-full bg-[var(--bg-surface)] shadow-2xl',
+              'w-[268px] h-full bg-[var(--bg-surface)] text-[var(--label-primary)] border-r border-[var(--separator)] shadow-2xl',
               mobileDrawerClosing ? 'animate-drawer-slide-left-out' : 'animate-drawer-slide-left'
             )}
           >
@@ -754,42 +774,30 @@ export function AppShell() {
 
       {/* Main Content Split Pane */}
       <div className={cn('flex-1 min-w-0 flex flex-col', isChatRoute && 'h-screen overflow-hidden')}>
-        {/* Sticky Liquid Glass Top Toolbar */}
-        <header className="sticky top-0 z-20 h-[52px] shrink-0 glass-toolbar px-4 lg:px-6 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open menu"
-              className="lg:hidden p-1.5 rounded-lg text-[var(--label-secondary)] hover:bg-[var(--bg-hover)]"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              onClick={toggleSidebarCollapsed}
-              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--label-secondary)] hover:text-[var(--label-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors shrink-0"
-            >
-              {sidebarCollapsed ? (
-                <PanelLeftOpen className="w-4 h-4" />
-              ) : (
-                <PanelLeftClose className="w-4 h-4" />
-              )}
-            </button>
-            <h1 className="text-[15px] font-semibold text-[var(--label-primary)] font-display truncate">
-              {pageTitle}
-            </h1>
-            {activeProductId && (
-              <span className="hidden sm:inline-flex items-center gap-1 text-[12px] text-[var(--label-secondary)]">
-                <span>/</span>
-                <span className="font-medium text-[var(--label-primary)]">
-                  {products.find((p) => String(p.id) === activeProductId)?.name}
+        {/* Floating Bento Top Toolbar */}
+        <header className="sticky top-0 z-20 pt-2.5 px-4 lg:px-6 pb-1 shrink-0">
+          <div className="h-[50px] rounded-[16px] bg-[var(--bg-surface)]/92 backdrop-blur-md border border-[var(--separator)] px-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open menu"
+                className="lg:hidden p-1.5 rounded-lg text-[var(--label-secondary)] hover:bg-[var(--bg-hover)]"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+              <h1 className="text-[15px] font-semibold text-[var(--label-primary)] font-display truncate">
+                {pageTitle}
+              </h1>
+              {activeProductId && (
+                <span className="hidden sm:inline-flex items-center gap-1 text-[12px] text-[var(--label-secondary)]">
+                  <span>/</span>
+                  <span className="font-medium text-[var(--label-primary)]">
+                    {products.find((p) => String(p.id) === activeProductId)?.name}
+                  </span>
                 </span>
-              </span>
-            )}
-          </div>
+              )}
+            </div>
 
           <div className="flex items-center gap-2.5">
             <button
@@ -818,6 +826,7 @@ export function AppShell() {
                 <span className="hidden sm:inline">New Task</span>
               </Button>
             )}
+          </div>
           </div>
         </header>
 
@@ -923,8 +932,8 @@ export function AppShell() {
         </div>
       )}
 
-      {/* Global Overlays */}
-      <EventOverlay />
+      {/* Global Overlays (Seasonal Event scoped to Home menu only) */}
+      {location.pathname === '/' && <EventOverlay />}
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}

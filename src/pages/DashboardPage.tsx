@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useOutletContext } from 'react-router-dom';
 import {
   AlertCircle,
@@ -26,6 +27,8 @@ import {
   Ticket,
   Trash2,
   TrendingUp,
+  Users,
+  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -54,6 +57,7 @@ import type {
 } from '../types/api';
 import type { WorkspaceOutletContext } from '../components/layout/AppShell';
 import {
+  Avatar,
   Button,
   GaugeRing,
   ProgressBar,
@@ -139,6 +143,26 @@ export function DashboardPage() {
   }, [pickExistingOpen]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<Record<string, boolean>>({});
   const [bulkMoreOpen, setBulkMoreOpen] = useState(false);
+  const [bulkPopover, setBulkPopover] = useState<null | 'status' | 'assignees' | 'date' | 'product'>(null);
+  const bulkBarRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!bulkPopover) return;
+    const onDown = (e: MouseEvent) => {
+      if (bulkBarRef.current && !bulkBarRef.current.contains(e.target as Node)) {
+        setBulkPopover(null);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setBulkPopover(null);
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [bulkPopover]);
   const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
   const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -1289,6 +1313,9 @@ export function DashboardPage() {
         {/* LEFT (65% = 8 cols): Active Tasks Queue (ClickUp-style Fixed Height + Scroll) */}
         <div className="lg:col-span-8">
           <SectionCard
+            variant="folder"
+            tabIcon={<FolderKanban className="w-4 h-4 text-[var(--label-secondary)]" />}
+            tabDot
             className="h-full"
             noPadding
             title={
@@ -1297,11 +1324,6 @@ export function DashboardPage() {
                 : pov === 'staff_uiux'
                   ? `My Assigned & Active Design Tasks (${filteredQueueTasks.length})`
                   : `My Active Tasks (${filteredQueueTasks.length})`
-            }
-            subtitle={
-              povMeta.isUiUxRoom
-                ? 'Urutan prioritas: Revisi → Design Process → Request Design → Review APM/PM · Klik untuk inspeksi'
-                : 'Urutan prioritas: Revisi → In Progress / Testing → Ready to Sprint · Klik untuk inspeksi'
             }
           >
             {/* Status Tabs (responsive 3-4-5 visible +N overflow above) & Bulk More Action */}
@@ -1342,155 +1364,202 @@ export function DashboardPage() {
 
                   if (selectedEntries.length === 0) return null;
 
-                  const selectedStatuses = new Set(
-                    selectedEntries
-                      .map((entry) => {
-                        const parent = filteredQueueTasks.find((t) => t.id === entry.taskId);
-                        if (!parent) return '';
-                        if (entry.subtaskId) {
-                          return (parent.subtasks?.find((s) => s.id === entry.subtaskId)?.status || '').toLowerCase();
-                        }
-                        return (parent.status || '').toLowerCase();
-                      })
-                      .filter(Boolean)
-                  );
-                  const canMoveAndDuplicate = selectedStatusFilter !== 'all' && selectedStatuses.size <= 1;
-
                   const moveStatuses = povMeta.isUiUxRoom ? [...UIUX_TASK_STATUSES] : [...DEFAULT_TASK_STATUSES];
 
-                  return (
-                    <div ref={bulkMenuRef} className="relative">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        loading={bulkBusy}
-                        onClick={() => {
-                          setBulkMoreOpen((v) => !v);
-                          setBulkMoveOpen(false);
-                        }}
-                      >
-                        <MoreHorizontal className="w-3.5 h-3.5" />
-                        <span>More ({selectedEntries.length})</span>
-                      </Button>
+                  const applyBulkUpdate = async (patch: Record<string, unknown>) => {
+                    setBulkBusy(true);
+                    setBulkPopover(null);
+                    try {
+                      for (const entry of selectedEntries) {
+                        if (entry.subtaskId) {
+                          await handleInlineUpdateSubtask(entry.taskId, entry.subtaskId, patch);
+                        } else {
+                          await handleInlineUpdateTask(entry.taskId, patch);
+                        }
+                      }
+                      setSelectedRowKeys({});
+                    } finally {
+                      setBulkBusy(false);
+                    }
+                  };
 
-                      {bulkMoreOpen && (
-                        <div className="absolute left-0 top-full mt-1.5 z-50 w-[180px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 space-y-0.5">
+                  return createPortal(
+                    <div
+                      ref={bulkBarRef}
+                      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] max-w-[calc(100vw-24px)]"
+                    >
+                      <div className="relative flex flex-wrap sm:flex-nowrap items-center gap-1.5 px-3 py-2 rounded-[16px] bg-[#18191C] text-[#F2F3F5] border border-white/[0.12] shadow-2xl">
+                        {/* Selected count pill */}
+                        <div className="flex items-center gap-2 px-2.5 py-1 rounded-[10px] bg-white/[0.08] text-[12.5px] font-medium whitespace-nowrap">
+                          <span className="tabular-nums">
+                            {selectedEntries.length} {selectedEntries.length === 1 ? 'Task' : 'Tasks'} selected
+                          </span>
                           <button
                             type="button"
-                            disabled={!canMoveAndDuplicate}
-                            title={!canMoveAndDuplicate ? 'Pilih tab status tertentu (selain All) untuk Duplicate' : undefined}
-                            onMouseEnter={() => setBulkMoveOpen(false)}
-                            onClick={async () => {
-                              if (!canMoveAndDuplicate) return;
-                              setBulkMoreOpen(false);
-                              setBulkMoveOpen(false);
-                              setBulkBusy(true);
-                              try {
-                                for (const entry of selectedEntries) {
-                                  await handleDuplicateTask(entry.taskId, entry.subtaskId);
-                                }
-                                setSelectedRowKeys({});
-                              } finally {
-                                setBulkBusy(false);
-                              }
-                            }}
-                            className={cn(
-                              'w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] flex items-center gap-2',
-                              canMoveAndDuplicate
-                                ? 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)] cursor-pointer'
-                                : 'text-[var(--label-tertiary)] opacity-45 cursor-not-allowed'
-                            )}
-                          >
-                            <Copy className="w-3.5 h-3.5 text-[var(--label-secondary)]" />
-                            <span>Duplicate</span>
-                          </button>
-
-                          {/* Move to (Opens side popover on hover; disabled when on All tab or mixed statuses) */}
-                          <div
-                            className="relative"
-                            onMouseEnter={() => {
-                              if (canMoveAndDuplicate) setBulkMoveOpen(true);
-                            }}
-                          >
-                            <button
-                              type="button"
-                              disabled={!canMoveAndDuplicate}
-                              title={!canMoveAndDuplicate ? 'Pilih tab status tertentu (selain All) untuk Move to' : undefined}
-                              onClick={() => {
-                                if (canMoveAndDuplicate) setBulkMoveOpen((v) => !v);
-                              }}
-                              className={cn(
-                                'w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] flex items-center justify-between gap-2',
-                                canMoveAndDuplicate
-                                  ? 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)] cursor-pointer'
-                                  : 'text-[var(--label-tertiary)] opacity-45 cursor-not-allowed'
-                              )}
-                            >
-                              <span className="flex items-center gap-2">
-                                <ArrowRightLeft className="w-3.5 h-3.5 text-[var(--label-secondary)]" />
-                                <span>Move to</span>
-                              </span>
-                              <ChevronRight className="w-3.5 h-3.5 text-[var(--label-tertiary)]" />
-                            </button>
-
-                            {canMoveAndDuplicate && bulkMoveOpen && (
-                              <div className="absolute left-full top-0 ml-1.5 z-50 w-[200px] max-h-[260px] overflow-y-auto rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 space-y-0.5">
-                                {moveStatuses.map((st) => {
-                                  const meta = getStatusMeta(st);
-                                  return (
-                                    <button
-                                      key={st}
-                                      type="button"
-                                      onClick={async () => {
-                                        setBulkMoreOpen(false);
-                                        setBulkMoveOpen(false);
-                                        setBulkBusy(true);
-                                        try {
-                                          for (const entry of selectedEntries) {
-                                            if (entry.subtaskId) {
-                                              await handleInlineUpdateSubtask(entry.taskId, entry.subtaskId, { status: st });
-                                            } else {
-                                              await handleInlineUpdateTask(entry.taskId, { status: st });
-                                            }
-                                          }
-                                          setSelectedRowKeys({});
-                                        } finally {
-                                          setBulkBusy(false);
-                                        }
-                                      }}
-                                      className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] text-[var(--label-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
-                                    >
-                                      <span
-                                        className="w-2 h-2 rounded-full shrink-0"
-                                        style={{ backgroundColor: meta.dotColor }}
-                                      />
-                                      <span className="truncate">{meta.label}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="my-1 border-t border-[var(--separator)]" />
-
-                          <button
-                            type="button"
-                            onMouseEnter={() => setBulkMoveOpen(false)}
                             onClick={() => {
-                              setBulkMoreOpen(false);
-                              setBulkMoveOpen(false);
-                              setBulkDeleteConfirm(true);
+                              setSelectedRowKeys({});
+                              setBulkPopover(null);
                             }}
-                            className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] text-[var(--sys-red)] hover:bg-[var(--sys-red)]/10 flex items-center gap-2 cursor-pointer"
+                            aria-label="Clear selection"
+                            className="p-0.5 rounded hover:bg-white/15 text-[#9A9CA2] hover:text-white cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Delete</span>
+                            <X className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                      )}
-                    </div>
+
+                        <div className="hidden sm:block w-px h-5 bg-white/12 mx-1" />
+
+                        {/* Status */}
+                        <div className="relative">
+                          <button
+                            type="button"
+                            disabled={bulkBusy}
+                            onClick={() => setBulkPopover((p) => (p === 'status' ? null : 'status'))}
+                            className={cn(
+                              'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap',
+                              bulkPopover === 'status' ? 'bg-white/15 text-white' : 'text-[#D0D2D6] hover:bg-white/10 hover:text-white'
+                            )}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Status</span>
+                          </button>
+                          {bulkPopover === 'status' && (
+                            <div className="absolute bottom-full left-0 mb-2 w-[210px] max-h-[196px] overflow-y-auto rounded-[14px] bg-[var(--bg-surface)] text-[var(--label-primary)] border border-[var(--separator)] shadow-2xl p-1.5 space-y-0.5">
+                              {moveStatuses.map((st) => {
+                                const meta = getStatusMeta(st);
+                                return (
+                                  <button
+                                    key={st}
+                                    type="button"
+                                    onClick={() => applyBulkUpdate({ status: st })}
+                                    className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: meta.dotColor }} />
+                                    <span className="truncate">{meta.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Assignees */}
+                        <div className="relative">
+                          <button
+                            type="button"
+                            disabled={bulkBusy}
+                            onClick={() => setBulkPopover((p) => (p === 'assignees' ? null : 'assignees'))}
+                            className={cn(
+                              'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap',
+                              bulkPopover === 'assignees' ? 'bg-white/15 text-white' : 'text-[#D0D2D6] hover:bg-white/10 hover:text-white'
+                            )}
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            <span>Assignees</span>
+                          </button>
+                          {bulkPopover === 'assignees' && (
+                            <div className="absolute bottom-full left-0 mb-2 w-[220px] max-h-[196px] overflow-y-auto rounded-[14px] bg-[var(--bg-surface)] text-[var(--label-primary)] border border-[var(--separator)] shadow-2xl p-1.5 space-y-0.5">
+                              {users.map((u) => (
+                                <button
+                                  key={u.id}
+                                  type="button"
+                                  onClick={() => applyBulkUpdate({ assignee_id: u.id })}
+                                  className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                                >
+                                  <Avatar name={u.name} src={u.profile_picture} size="xs" />
+                                  <span className="truncate">{u.name}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Date */}
+                        <div className="relative">
+                          <button
+                            type="button"
+                            disabled={bulkBusy}
+                            onClick={() => setBulkPopover((p) => (p === 'date' ? null : 'date'))}
+                            className={cn(
+                              'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap',
+                              bulkPopover === 'date' ? 'bg-white/15 text-white' : 'text-[#D0D2D6] hover:bg-white/10 hover:text-white'
+                            )}
+                          >
+                            <Calendar className="w-3.5 h-3.5" />
+                            <span>Date</span>
+                          </button>
+                          {bulkPopover === 'date' && (
+                            <div className="absolute bottom-full left-0 mb-2 w-[220px] rounded-[14px] bg-[var(--bg-surface)] text-[var(--label-primary)] border border-[var(--separator)] shadow-2xl p-2.5 space-y-2">
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
+                                Set Due Date
+                              </div>
+                              <input
+                                type="date"
+                                onChange={(e) => {
+                                  if (e.target.value) applyBulkUpdate({ due_date: e.target.value });
+                                }}
+                                className="w-full h-8 px-2.5 rounded-lg bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12.5px] text-[var(--label-primary)]"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => applyBulkUpdate({ due_date: null })}
+                                className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12px] text-[var(--label-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                              >
+                                Clear due date
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Product */}
+                        <div className="relative">
+                          <button
+                            type="button"
+                            disabled={bulkBusy}
+                            onClick={() => setBulkPopover((p) => (p === 'product' ? null : 'product'))}
+                            className={cn(
+                              'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap',
+                              bulkPopover === 'product' ? 'bg-white/15 text-white' : 'text-[#D0D2D6] hover:bg-white/10 hover:text-white'
+                            )}
+                          >
+                            <Layers className="w-3.5 h-3.5" />
+                            <span>Product</span>
+                          </button>
+                          {bulkPopover === 'product' && (
+                            <div className="absolute bottom-full right-0 mb-2 w-[220px] max-h-[196px] overflow-y-auto rounded-[14px] bg-[var(--bg-surface)] text-[var(--label-primary)] border border-[var(--separator)] shadow-2xl p-1.5 space-y-0.5">
+                              {products.map((prod) => (
+                                <button
+                                  key={prod.id}
+                                  type="button"
+                                  onClick={() => applyBulkUpdate({ product_id: prod.id })}
+                                  className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] hover:bg-[var(--bg-hover)] truncate cursor-pointer"
+                                >
+                                  {prod.name}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="hidden sm:block w-px h-5 bg-white/12 mx-0.5" />
+
+                        {/* Delete */}
+                        <button
+                          type="button"
+                          disabled={bulkBusy}
+                          onClick={() => {
+                            setBulkPopover(null);
+                            setBulkDeleteConfirm(true);
+                          }}
+                          title="Delete selected"
+                          aria-label="Delete selected"
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-[10px] text-[#FF6961] hover:bg-[#FF453A]/15 cursor-pointer transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>,
+                    document.body
                   );
                 })()}
               </div>
