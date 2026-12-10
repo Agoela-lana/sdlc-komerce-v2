@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
@@ -6,8 +7,8 @@ export type ResolvedTheme = 'light' | 'dark';
 interface ThemeContextValue {
   preference: ThemePreference;
   theme: ResolvedTheme;
-  setTheme: (mode: ThemePreference) => void;
-  toggleTheme: () => void;
+  setTheme: (mode: ThemePreference, origin?: { x: number; y: number }) => void;
+  toggleTheme: (e?: React.MouseEvent | { clientX: number; clientY: number }) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -39,7 +40,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
 
     mq.addEventListener('change', handleChange);
-    // Also re-check on window focus in case OS theme changed while tab/window was unfocused
     window.addEventListener('focus', sync);
     document.addEventListener('visibilitychange', sync);
 
@@ -65,8 +65,63 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [resolvedTheme, preference]);
 
-  const setTheme = (mode: ThemePreference) => setPreference(mode);
-  const toggleTheme = () => setPreference(resolvedTheme === 'dark' ? 'light' : 'dark');
+  const applyWithRadialTransition = (
+    next: ThemePreference,
+    origin?: { x: number; y: number }
+  ) => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+    };
+
+    if (!doc.startViewTransition || prefersReducedMotion) {
+      setPreference(next);
+      return;
+    }
+
+    const x = origin?.x ?? window.innerWidth / 2;
+    const y = origin?.y ?? window.innerHeight / 2;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    const transition = doc.startViewTransition(() => {
+      flushSync(() => {
+        setPreference(next);
+      });
+    });
+
+    transition.ready.then(() => {
+      document.documentElement.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x}px ${y}px)`,
+            `circle(${endRadius}px at ${x}px ${y}px)`,
+          ],
+        },
+        {
+          duration: 520,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          pseudoElement: '::view-transition-new(root)',
+        }
+      );
+    });
+  };
+
+  const setTheme = (mode: ThemePreference, origin?: { x: number; y: number }) => {
+    if (mode === preference) return;
+    applyWithRadialTransition(mode, origin);
+  };
+
+  const toggleTheme = (e?: React.MouseEvent | { clientX: number; clientY: number }) => {
+    const next = resolvedTheme === 'dark' ? 'light' : 'dark';
+    const origin = e ? { x: e.clientX, y: e.clientY } : undefined;
+    applyWithRadialTransition(next, origin);
+  };
 
   return (
     <ThemeContext.Provider value={{ preference, theme: resolvedTheme, setTheme, toggleTheme }}>

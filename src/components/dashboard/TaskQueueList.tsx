@@ -188,6 +188,7 @@ export function TaskQueueList({
   const [popover, setPopover] = useState<ActivePopover>(null);
   const [popoverStyle, setPopoverStyle] = useState<React.CSSProperties>({});
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeFibUserId, setActiveFibUserId] = useState<number | null>(null);
   const [pointsDraft, setPointsDraft] = useState('');
   const [renamingRow, setRenamingRow] = useState<{ taskId: number; subtaskId?: number } | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -666,8 +667,8 @@ export function TaskQueueList({
             className="px-1.5 py-1 rounded-lg hover:bg-[var(--bg-surface-secondary)] cursor-pointer flex items-center justify-center min-w-[36px]"
           >
             {assignees.length > 0 ? (
-              <div className="flex -space-x-1.5">
-                {assignees.slice(0, 3).map((a) => (
+              <div className="flex -space-x-1.5 items-center">
+                {assignees.slice(0, 2).map((a) => (
                   <Avatar
                     key={a.userId}
                     name={a.name}
@@ -676,68 +677,138 @@ export function TaskQueueList({
                     className="ring-2 ring-[var(--bg-surface)]"
                   />
                 ))}
+                {assignees.length > 2 && (
+                  <span className="w-6 h-6 rounded-full border border-dashed border-[var(--label-tertiary)] bg-[var(--bg-surface-secondary)] text-[10px] font-semibold text-[var(--label-secondary)] flex items-center justify-center ring-2 ring-[var(--bg-surface)] tabular-nums">
+                    +{assignees.length - 2}
+                  </span>
+                )}
               </div>
             ) : (
               <UserPlus className="w-3.5 h-3.5 text-[var(--label-quaternary)] hover:text-[var(--label-secondary)]" />
             )}
           </button>
 
-          {isAssigneeOpen && (
-            <div
-              style={popoverStyle}
-              className="w-[235px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2 space-y-1.5"
-            >
-              <div className="relative flex items-center">
-                <Search className="w-3.5 h-3.5 text-[var(--label-tertiary)] absolute left-2.5 pointer-events-none" />
-                <input
-                  type="text"
-                  autoFocus
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search people…"
-                  className="w-full h-8 pl-8 pr-2.5 rounded-lg bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] focus:outline-none focus:border-[var(--sys-blue)]"
-                />
-              </div>
-              <div className="max-h-[200px] overflow-y-auto space-y-0.5">
-                {filteredUsers.length === 0 ? (
-                  <p className="text-[12px] text-[var(--label-tertiary)] text-center py-3">
-                    No members found
-                  </p>
-                ) : (
-                  filteredUsers.map((u) => {
-                    const assigned = assignedIdSet.has(u.id);
-                    return (
-                      <button
-                        key={u.id}
-                        type="button"
-                        onClick={() => {
-                          const nextIds = assigned
-                            ? Array.from(assignedIdSet).filter((id) => id !== u.id)
-                            : [...Array.from(assignedIdSet), u.id];
-                          applyPatch(taskId, subtaskId, { assigneeIds: nextIds });
-                        }}
-                        className={cn(
-                          'w-full px-2 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 cursor-pointer transition-colors',
-                          assigned
-                            ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
-                            : 'hover:bg-[var(--bg-hover)] text-[var(--label-primary)]'
-                        )}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Avatar name={u.name} src={u.profile_picture} size="xs" />
-                          <div className="min-w-0">
-                            <p className="text-[12.5px] font-medium truncate leading-tight">{u.name}</p>
-                            <p className="text-[10.5px] text-[var(--label-tertiary)] truncate">{u.role_name}</p>
+          {isAssigneeOpen &&
+            createPortal(
+              <div
+                data-taskqueue-popover
+                style={popoverStyle}
+                className="w-[245px] rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl p-2 space-y-1.5"
+              >
+                <div className="flex items-center justify-between px-1.5 py-1 rounded-lg bg-[var(--bg-surface-secondary)] text-[11px] text-[var(--label-secondary)]">
+                  <span>Points Preview</span>
+                  <span className="font-semibold text-[var(--label-primary)] tabular-nums">
+                    {(points || 0) + subtasksPoints} pts
+                    {assignees.length > 0 && ` · ~${Math.round((((points || 0) + subtasksPoints) / assignees.length) * 10) / 10}/org`}
+                  </span>
+                </div>
+                <div className="relative flex items-center">
+                  <Search className="w-3.5 h-3.5 text-[var(--label-tertiary)] absolute left-2.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    autoFocus
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Search people…"
+                    className="w-full h-8 pl-8 pr-2.5 rounded-lg bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] focus:outline-none focus:border-[var(--sys-blue)]"
+                  />
+                </div>
+                <div className="max-h-[220px] overflow-y-auto space-y-0.5">
+                  {filteredUsers.length === 0 ? (
+                    <p className="text-[12px] text-[var(--label-tertiary)] text-center py-3">
+                      No members found
+                    </p>
+                  ) : (
+                    [...filteredUsers]
+                      .sort((a, b) => Number(assignedIdSet.has(b.id)) - Number(assignedIdSet.has(a.id)))
+                      .map((u) => {
+                        const assigned = assignedIdSet.has(u.id);
+                        const perMemberPts =
+                          assigned && assignees.length > 0
+                            ? Math.round((((points || 0) + subtasksPoints) / assignees.length) * 10) / 10
+                            : 0;
+                        const isFibOpen = activeFibUserId === u.id;
+                        return (
+                          <div key={u.id} className="space-y-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nextIds = assigned
+                                  ? Array.from(assignedIdSet).filter((id) => id !== u.id)
+                                  : [...Array.from(assignedIdSet), u.id];
+                                if (assigned && isFibOpen) setActiveFibUserId(null);
+                                applyPatch(taskId, subtaskId, { assigneeIds: nextIds });
+                              }}
+                              className={cn(
+                                'w-full px-2 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 cursor-pointer transition-colors',
+                                assigned
+                                  ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
+                                  : 'hover:bg-[var(--bg-hover)] text-[var(--label-primary)]'
+                              )}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Avatar name={u.name} src={u.profile_picture} size="xs" />
+                                <div className="min-w-0">
+                                  <p className="text-[12.5px] font-medium truncate leading-tight">{u.name}</p>
+                                  <p className="text-[10.5px] text-[var(--label-tertiary)] truncate">{u.role_name}</p>
+                                </div>
+                              </div>
+                              {assigned && (
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  title="Ubah point (Fibonacci)"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setActiveFibUserId(isFibOpen ? null : u.id);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      setActiveFibUserId(isFibOpen ? null : u.id);
+                                    }
+                                  }}
+                                  className="px-1.5 py-0.5 rounded-md bg-[var(--sys-blue)]/15 hover:bg-[var(--sys-blue)]/25 text-[11px] font-semibold text-[var(--sys-blue)] tabular-nums shrink-0"
+                                >
+                                  {perMemberPts} pts
+                                </span>
+                              )}
+                            </button>
+                            {assigned && isFibOpen && (
+                              <div className="flex items-center gap-1 px-2 pb-1 flex-wrap">
+                                {[1, 2, 3, 5, 8, 13, 21].map((fp) => {
+                                  const active = (points || 0) === fp;
+                                  return (
+                                    <button
+                                      key={fp}
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        applyPatch(taskId, subtaskId, { total_points: fp });
+                                        setActiveFibUserId(null);
+                                      }}
+                                      className={cn(
+                                        'px-1.5 py-0.5 rounded text-[10.5px] font-semibold tabular-nums cursor-pointer transition-colors',
+                                        active
+                                          ? 'bg-[var(--sys-blue)] text-white'
+                                          : 'bg-[var(--bg-surface-secondary)] hover:bg-[var(--bg-hover)] text-[var(--label-secondary)]'
+                                      )}
+                                    >
+                                      {fp}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
-                        </div>
-                        {assigned && <Check className="w-3.5 h-3.5 shrink-0 text-[var(--sys-blue)]" />}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
+                        );
+                      })
+                  )}
+                </div>
+              </div>,
+              document.body
+            )}
         </div>
 
         {/* ── DUE DATE COLUMN (ClickUp-style Start -> Due + Recurring Popover) ── */}

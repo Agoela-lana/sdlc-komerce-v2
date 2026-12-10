@@ -1224,48 +1224,6 @@ export function DashboardPage() {
           </h2>
           <p className="text-[12.5px] text-[var(--label-secondary)] mt-0.5">{povMeta.description}</p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Quarter Tabs (Q1 | Q2 | Q3 | Q4) — Reuses SegmentedControl */}
-          <SegmentedControl
-            size="sm"
-            value={String(selectedQuarter)}
-            onChange={(val) => setSelectedQuarter(Number(val))}
-            options={quarterTabOptions}
-          />
-
-          {/* Year Picker — Reuses SelectField */}
-          <SelectField
-            ariaLabel="Pilih Tahun"
-            value={String(selectedYear)}
-            onChange={(val) => setSelectedYear(Number(val))}
-            options={yearOptions}
-            icon={<Calendar className="w-3.5 h-3.5" />}
-            size="sm"
-            className="min-w-[100px]"
-          />
-
-          {/* Project Filter — Strictly hidden for UI/UX Lead & UI/UX Staff */}
-          {!povMeta.hideProjectFilter && (
-            <SelectField
-              ariaLabel="Filter Project"
-              value={selectedProjectId}
-              onChange={setSelectedProjectId}
-              options={projectOptions}
-              icon={<Layers className="w-3.5 h-3.5" />}
-              size="sm"
-              className="min-w-[165px]"
-            />
-          )}
-
-          {povMeta.category === 'lead' && (
-            <Link to="/performance">
-              <Button variant="secondary" size="sm">
-                <TrendingUp className="w-3.5 h-3.5" /> KPI Report
-              </Button>
-            </Link>
-          )}
-        </div>
       </header>
 
       {/* ── STAFF DAILY LOG ACTION BANNER ── */}

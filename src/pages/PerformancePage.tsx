@@ -15,6 +15,7 @@ import {
   ProgressBar,
   SearchField,
   SegmentedControl,
+  SelectField,
   SheetModal,
   Skeleton,
   SkeletonTransition,
@@ -95,37 +96,33 @@ export function PerformancePage() {
               { value: '4', label: 'Q4' },
             ]}
           />
-          <select
-            aria-label="Select year"
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-            className="h-9 px-3 rounded-[10px] bg-[var(--bg-surface)] border border-[var(--separator)] text-[13px] font-medium tabular-nums cursor-pointer"
-          >
-            {[year - 1, year, year + 1].map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
+          <SelectField
+            ariaLabel="Select year"
+            value={String(year)}
+            onChange={(val) => setYear(Number(val))}
+            options={[year - 1, year, year + 1].map((y) => ({ value: String(y), label: String(y) }))}
+            className="min-w-[96px]"
+          />
         </div>
       </div>
 
       {/* Filters Toolbar */}
       <div className="apple-card p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            aria-label="Filter by role"
+          <SelectField
+            ariaLabel="Filter by role"
             value={role}
-            onChange={(e) => setRole(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[13px] cursor-pointer"
-          >
-            <option value="">All Engineering & QA Roles</option>
-            <option value="Backend">Backend</option>
-            <option value="Frontend">Frontend</option>
-            <option value="Mobile">Mobile</option>
-            <option value="Quality Assurance">Quality Assurance</option>
-            <option value="UI/UX">UI/UX</option>
-          </select>
+            onChange={setRole}
+            options={[
+              { value: '', label: 'All Engineering & QA Roles' },
+              { value: 'Backend', label: 'Backend' },
+              { value: 'Frontend', label: 'Frontend' },
+              { value: 'Mobile', label: 'Mobile' },
+              { value: 'Quality Assurance', label: 'Quality Assurance' },
+              { value: 'UI/UX', label: 'UI/UX' },
+            ]}
+            className="min-w-[220px]"
+          />
         </div>
         <SearchField value={search} onChange={setSearch} placeholder="Search team member…" className="w-full sm:w-64" />
       </div>

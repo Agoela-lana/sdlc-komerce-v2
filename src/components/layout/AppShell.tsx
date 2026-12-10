@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -143,6 +144,7 @@ export function AppShell() {
   const [spacesOpen, setSpacesOpen] = useState(true);
   const [devSearch, setDevSearch] = useState('');
   const [collapsedProductMenuOpen, setCollapsedProductMenuOpen] = useState(false);
+  const [hoveredNav, setHoveredNav] = useState<{ label: string; top: number; left: number } | null>(null);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const themeMenuRef = useRef<HTMLDivElement>(null);
   const [collapsedProductMenuPos, setCollapsedProductMenuPos] = useState<{ top: number; left: number }>({ top: 180, left: 76 });
@@ -287,7 +289,7 @@ export function AppShell() {
       cn(
         'relative flex items-center text-[13.5px] font-medium transition-colors',
         collapsed
-          ? 'justify-center px-0 py-2 rounded-full'
+          ? 'w-9 h-9 mx-auto justify-center rounded-full'
           : 'justify-between gap-2.5 px-3 py-2 rounded-[11px]',
         isActive
           ? 'bg-[var(--bg-surface-secondary)] text-[var(--label-primary)] font-semibold dark:bg-white/[0.08] dark:text-white'
@@ -357,6 +359,22 @@ export function AppShell() {
       {/* Scrollable Outline Navigation */}
       <nav
         aria-label="Main navigation"
+        onMouseOver={(e) => {
+          if (!collapsed) return;
+          const el = (e.target as HTMLElement).closest('a, button');
+          if (!el) return;
+          const label = el.getAttribute('title') || el.getAttribute('aria-label');
+          if (!label) return;
+          const rect = el.getBoundingClientRect();
+          setHoveredNav({
+            label,
+            top: rect.top + rect.height / 2,
+            left: rect.right + 10,
+          });
+        }}
+        onMouseLeave={() => {
+          if (collapsed) setHoveredNav(null);
+        }}
         className={cn('flex-1 overflow-y-auto py-3', collapsed ? 'px-2 space-y-3' : 'px-2.5 space-y-5')}
       >
         {/* Core Personal Strip */}
@@ -417,8 +435,8 @@ export function AppShell() {
                 }
               }}
               className={cn(
-                'w-full relative flex items-center rounded-[9px] text-[13.5px] font-medium transition-colors cursor-pointer',
-                collapsed ? 'justify-center px-0 py-2' : 'justify-between gap-2.5 px-2.5 py-1.5',
+                'relative flex items-center text-[13.5px] font-medium transition-colors cursor-pointer',
+                collapsed ? 'w-9 h-9 mx-auto justify-center rounded-full' : 'w-full rounded-[9px] justify-between gap-2.5 px-2.5 py-1.5',
                 (location.pathname === '/tasks' && Boolean(activeProductId)) ||
                   (collapsed && collapsedProductMenuOpen)
                   ? 'bg-[var(--bg-active)] text-[var(--sys-blue)]'
@@ -820,7 +838,7 @@ export function AppShell() {
               }}
             />
 
-            {location.pathname !== '/' && location.pathname !== '/chat' && (
+            {location.pathname !== '/' && location.pathname !== '/chat' && location.pathname !== '/tasks' && (
               <Button size="sm" onClick={() => openCreateTask()}>
                 <Plus className="w-4 h-4" />
                 <span className="hidden sm:inline">New Task</span>
@@ -862,6 +880,27 @@ export function AppShell() {
           </div>
         </main>
       </div>
+
+      {/* Collapsed Sidebar Hover Label Popover */}
+      {sidebarCollapsed &&
+        hoveredNav &&
+        !collapsedProductMenuOpen &&
+        createPortal(
+          <div
+            role="tooltip"
+            style={{
+              position: 'fixed',
+              top: hoveredNav.top,
+              left: hoveredNav.left,
+              transform: 'translateY(-50%)',
+              zIndex: 90,
+            }}
+            className="hidden lg:block pointer-events-none px-2.5 py-1.5 rounded-[10px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl text-[12px] font-medium text-[var(--label-primary)] whitespace-nowrap"
+          >
+            {hoveredNav.label}
+          </div>,
+          document.body
+        )}
 
       {/* Collapsed Sidebar "Development" Popover Menu */}
       {sidebarCollapsed && collapsedProductMenuOpen && (

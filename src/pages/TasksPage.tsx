@@ -29,6 +29,7 @@ import {
   PriorityBadge,
   SearchField,
   SegmentedControl,
+  SelectField,
   SkeletonTransition,
   StatusPill,
 } from '../components/ui/Primitives';
@@ -651,37 +652,35 @@ export function TasksPage() {
             ]}
           />
 
-          <select
-            aria-label="Filter by product"
+          <SelectField
+            ariaLabel="Filter by product"
             value={selectedProductId}
-            onChange={(e) => {
+            onChange={(val) => {
               const next = new URLSearchParams(searchParams);
-              if (e.target.value) next.set('product_id', e.target.value);
+              if (val) next.set('product_id', val);
               else next.delete('product_id');
               setSearchParams(next);
             }}
-            className="h-9 px-3 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[13px] text-[var(--label-primary)] cursor-pointer"
-          >
-            <option value="">All Products</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: '', label: 'All Products' },
+              ...products.map((p) => ({ value: String(p.id), label: p.name })),
+            ]}
+            className="min-w-[155px]"
+          />
 
-          <select
-            aria-label="Filter by priority"
+          <SelectField
+            ariaLabel="Filter by priority"
             value={priority}
-            onChange={(e) => setPriority(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[13px] text-[var(--label-primary)] cursor-pointer"
-          >
-            <option value="">All Priorities</option>
-            <option value="urgent">Urgent</option>
-            <option value="high">High</option>
-            <option value="normal">Normal</option>
-            <option value="low">Low</option>
-          </select>
+            onChange={setPriority}
+            options={[
+              { value: '', label: 'All Priorities' },
+              { value: 'urgent', label: 'Urgent' },
+              { value: 'high', label: 'High' },
+              { value: 'normal', label: 'Normal' },
+              { value: 'low', label: 'Low' },
+            ]}
+            className="min-w-[140px]"
+          />
         </div>
 
         <div className="flex items-center gap-2.5 flex-1 sm:flex-initial justify-end">
@@ -703,6 +702,10 @@ export function TasksPage() {
             <Download className="w-3.5 h-3.5" />
             <span className="hidden md:inline">Export</span>
           </a>
+          <Button size="sm" onClick={() => openCreateTask()}>
+            <Plus className="w-4 h-4" />
+            <span>New Task</span>
+          </Button>
         </div>
       </div>
 

@@ -4,6 +4,7 @@ import { Player, type PlayerRef } from '@remotion/player';
 import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { usePageTransition } from '../context/TransitionContext';
 import { authApi } from '../lib/api';
 import { KomerceSDLCScene } from '../components/auth/motion/KomerceSDLCComposition';
 import { SplashScreen } from '../components/auth/SplashScreen';
@@ -35,6 +36,7 @@ function GoogleIcon() {
 export function LoginPage() {
   const { user, loginWithEmail, enterDemoMode } = useAuth();
   const { theme } = useTheme();
+  const { isTransitioning, triggerPixelCascade } = usePageTransition();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -58,10 +60,10 @@ export function LoginPage() {
   }, [motionReady]);
 
   useEffect(() => {
-    if (user) navigate('/', { replace: true });
+    if (user && !isTransitioning) navigate('/', { replace: true });
     const errParam = new URLSearchParams(window.location.search).get('error');
     if (errParam) setError(decodeURIComponent(errParam));
-  }, [user, navigate]);
+  }, [user, isTransitioning, navigate]);
 
   const emailInvalid =
     emailTouched && email.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -76,7 +78,7 @@ export function LoginPage() {
     setLoading(true);
     try {
       await loginWithEmail(email.trim(), password);
-      navigate('/', { replace: true });
+      triggerPixelCascade(() => navigate('/', { replace: true }));
     } catch (err) {
       setError(
         err instanceof Error
@@ -90,7 +92,7 @@ export function LoginPage() {
 
   const handleDemo = async () => {
     await enterDemoMode('Lead');
-    navigate('/', { replace: true });
+    triggerPixelCascade(() => navigate('/', { replace: true }));
   };
 
   const motionProps = useMemo(() => ({ mode: theme }), [theme]);

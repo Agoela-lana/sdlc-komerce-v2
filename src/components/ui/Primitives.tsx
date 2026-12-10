@@ -543,6 +543,8 @@ export function SelectField<T extends string = string>({
   ariaLabel,
   size = 'md',
   disabled = false,
+  searchable,
+  searchPlaceholder = 'Search…',
   className,
 }: {
   value: T;
@@ -552,17 +554,28 @@ export function SelectField<T extends string = string>({
   ariaLabel: string;
   size?: 'sm' | 'md';
   disabled?: boolean;
+  searchable?: boolean;
+  searchPlaceholder?: string;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const isSearchable = searchable ?? options.length > 8;
+  const filteredOptions = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!isSearchable || !q) return options;
+    return options.filter((o) => o.label.toLowerCase().includes(q));
+  }, [options, query, isSearchable]);
 
   const selectedOption = options.find((o) => o.value === value);
-  const hasGroups = options.some((o) => Boolean(o.group));
+  const hasGroups = filteredOptions.some((o) => Boolean(o.group));
   const grouped = hasGroups
-    ? options.reduce<Record<string, SelectOption<T>[]>>((acc, opt) => {
+    ? filteredOptions.reduce<Record<string, SelectOption<T>[]>>((acc, opt) => {
         const key = opt.group || 'Other';
         if (!acc[key]) acc[key] = [];
         acc[key].push(opt);
@@ -570,10 +583,42 @@ export function SelectField<T extends string = string>({
       }, {})
     : null;
 
+  const updatePosition = React.useCallback(() => {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const estHeight = Math.min(196, options.length * 32 + 16);
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const openUp = spaceBelow < estHeight + 12 && spaceAbove > spaceBelow;
+    const minWidth = Math.max(rect.width, 168);
+    const maxLeft = Math.max(12, window.innerWidth - minWidth - 12);
+    const left = Math.min(Math.max(12, rect.left), maxLeft);
+    setMenuStyle({
+      position: 'fixed',
+      zIndex: 90,
+      minWidth,
+      maxWidth: 'calc(100vw - 24px)',
+      left,
+      ...(openUp
+        ? { bottom: Math.max(12, window.innerHeight - rect.top + 6) }
+        : { top: Math.min(window.innerHeight - 12, rect.bottom + 6) }),
+    });
+  }, [options.length]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    updatePosition();
+  }, [open, updatePosition]);
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        rootRef.current &&
+        !rootRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
+      ) {
         setOpen(false);
       }
     };
@@ -583,12 +628,12 @@ export function SelectField<T extends string = string>({
         setOpen(false);
       }
     };
-    const onResize = () => setOpen(false);
+    const onResize = () => updatePosition();
     const onScroll = (e: Event) => {
-      if (rootRef.current && e.target instanceof Node && rootRef.current.contains(e.target)) {
+      if (e.target instanceof Node && menuRef.current?.contains(e.target)) {
         return;
       }
-      setOpen(false);
+      updatePosition();
     };
     document.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey);
@@ -600,7 +645,7 @@ export function SelectField<T extends string = string>({
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll, true);
     };
-  }, [open]);
+  }, [open, updatePosition]);
 
   const toggleOpen = () => {
     if (disabled) return;
@@ -608,24 +653,8 @@ export function SelectField<T extends string = string>({
       setOpen(false);
       return;
     }
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (rect) {
-      const estHeight = Math.min(260, options.length * 34 + 24);
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const spaceAbove = rect.top;
-      const openUp = spaceBelow < estHeight && spaceAbove > spaceBelow;
-      const width = Math.max(rect.width, 160);
-      const left = Math.min(Math.max(12, rect.left), Math.max(12, window.innerWidth - width - 12));
-      setMenuStyle({
-        position: 'fixed',
-        zIndex: 80,
-        minWidth: width,
-        left,
-        ...(openUp
-          ? { bottom: Math.max(12, window.innerHeight - rect.top + 6) }
-          : { top: Math.min(window.innerHeight - 12, rect.bottom + 6) }),
-      });
-    }
+    setQuery('');
+    updatePosition();
     setOpen(true);
   };
 
@@ -685,25 +714,48 @@ export function SelectField<T extends string = string>({
         />
       </button>
 
-      {open && (
-        <div
-          role="listbox"
-          aria-label={ariaLabel}
-          style={menuStyle}
-          className="rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 max-h-[196px] overflow-y-auto space-y-0.5"
-        >
-          {grouped
-            ? Object.entries(grouped).map(([groupLabel, groupOpts], gIdx) => (
-                <div key={groupLabel} className={gIdx > 0 ? 'pt-1 mt-1 border-t border-[var(--separator)]/70' : ''}>
-                  <div className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
-                    {groupLabel}
-                  </div>
-                  <div className="space-y-0.5">{groupOpts.map(renderOption)}</div>
+      {open &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="listbox"
+            aria-label={ariaLabel}
+            style={menuStyle}
+            className="rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 flex flex-col gap-1"
+          >
+            {isSearchable && (
+              <div className="px-0.5 pt-0.5 pb-1 border-b border-[var(--separator)]/70 shrink-0">
+                <input
+                  type="text"
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  className="w-full h-7.5 px-2.5 rounded-[8px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:outline-none focus:border-[var(--sys-blue)]"
+                />
+              </div>
+            )}
+            <div className="max-h-[196px] overflow-y-auto space-y-0.5">
+              {filteredOptions.length === 0 ? (
+                <div className="px-2.5 py-2 text-[12px] text-[var(--label-tertiary)] text-center">
+                  No results
                 </div>
-              ))
-            : options.map(renderOption)}
-        </div>
-      )}
+              ) : grouped ? (
+                Object.entries(grouped).map(([groupLabel, groupOpts], gIdx) => (
+                  <div key={groupLabel} className={gIdx > 0 ? 'pt-1 mt-1 border-t border-[var(--separator)]/70' : ''}>
+                    <div className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
+                      {groupLabel}
+                    </div>
+                    <div className="space-y-0.5">{groupOpts.map(renderOption)}</div>
+                  </div>
+                ))
+              ) : (
+                filteredOptions.map(renderOption)
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
