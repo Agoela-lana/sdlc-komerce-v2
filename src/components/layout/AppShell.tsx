@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -42,6 +41,13 @@ import { CHAT_UNREAD_EVENT, getInitialChatUnreadCount } from '../../lib/chatData
 import type { ProductResponse } from '../../types/api';
 import { cn } from '../../lib/utils';
 import { Avatar, Button, SelectField } from '../ui/Primitives';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
 import {
   DASHBOARD_POVS,
   POV_SELECT_OPTIONS,
@@ -132,6 +138,51 @@ const ROUTE_TITLES: Record<string, string> = {
   '/settings': 'Workspace Settings',
 };
 
+const NAV_SECTIONS = {
+  core: [
+    { to: '/', end: true, label: 'Home', icon: LayoutDashboard },
+  ],
+};
+
+function SidebarNavItem({
+  to,
+  end,
+  label,
+  icon,
+  collapsed,
+  navLinkClass,
+  badge,
+}: {
+  to: string;
+  end?: boolean;
+  label: string;
+  icon: React.ReactNode;
+  collapsed: boolean;
+  navLinkClass: ({ isActive }: { isActive: boolean }) => string;
+  badge?: React.ReactNode;
+}) {
+  const link = (
+    <NavLink to={to} end={end} aria-label={collapsed ? label : undefined} className={navLinkClass}>
+      <span className="flex items-center gap-2.5">
+        {icon}
+        {!collapsed && label}
+      </span>
+      {badge}
+    </NavLink>
+  );
+
+  if (!collapsed) return link;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{link}</TooltipTrigger>
+      <TooltipContent side="right" className="hidden lg:block">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function AppShell() {
   const { user, demoMode, switchDemoRole, logout } = useAuth();
   const { preference, theme, setTheme } = useTheme();
@@ -144,9 +195,6 @@ export function AppShell() {
   const [spacesOpen, setSpacesOpen] = useState(true);
   const [devSearch, setDevSearch] = useState('');
   const [collapsedProductMenuOpen, setCollapsedProductMenuOpen] = useState(false);
-  const [hoveredNav, setHoveredNav] = useState<{ label: string; top: number; left: number } | null>(null);
-  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
-  const themeMenuRef = useRef<HTMLDivElement>(null);
   const [collapsedProductMenuPos, setCollapsedProductMenuPos] = useState<{ top: number; left: number }>({ top: 180, left: 76 });
   const collapsedProductBtnRef = useRef<HTMLButtonElement>(null);
   const collapsedProductPopoverRef = useRef<HTMLDivElement>(null);
@@ -231,26 +279,7 @@ export function AppShell() {
   useEffect(() => {
     setMobileMenuOpen(false);
     setCollapsedProductMenuOpen(false);
-    setThemeMenuOpen(false);
   }, [location.pathname, location.search]);
-
-  useEffect(() => {
-    if (!themeMenuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (themeMenuRef.current && !themeMenuRef.current.contains(e.target as Node)) {
-        setThemeMenuOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setThemeMenuOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [themeMenuOpen]);
 
   useEffect(() => {
     if (!collapsedProductMenuOpen) return;
@@ -359,58 +388,50 @@ export function AppShell() {
       {/* Scrollable Outline Navigation */}
       <nav
         aria-label="Main navigation"
-        onMouseOver={(e) => {
-          if (!collapsed) return;
-          const el = (e.target as HTMLElement).closest('a, button');
-          if (!el) return;
-          const label = el.getAttribute('title') || el.getAttribute('aria-label');
-          if (!label) return;
-          const rect = el.getBoundingClientRect();
-          setHoveredNav({
-            label,
-            top: rect.top + rect.height / 2,
-            left: rect.right + 10,
-          });
-        }}
-        onMouseLeave={() => {
-          if (collapsed) setHoveredNav(null);
-        }}
         className={cn('flex-1 overflow-y-auto py-3', collapsed ? 'px-2 space-y-3' : 'px-2.5 space-y-5')}
       >
         {/* Core Personal Strip */}
         <div className="space-y-0.5">
-          <NavLink to="/" end title={collapsed ? 'Home' : undefined} className={navLinkClass}>
-            <span className="flex items-center gap-2.5">
-              <LayoutDashboard className="w-4 h-4 shrink-0" />
-              {!collapsed && 'Home'}
-            </span>
-          </NavLink>
-          <NavLink to="/chat" title={collapsed ? 'Chat' : undefined} className={navLinkClass}>
-            <span className="flex items-center gap-2.5">
-              <Inbox className="w-4 h-4 shrink-0" />
-              {!collapsed && 'Chat'}
-            </span>
-            {chatUnreadCount > 0 &&
-              (collapsed ? (
-                <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[var(--sys-blue)]" />
-              ) : (
-                <span className="px-1.5 min-w-[20px] h-[20px] inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums bg-[#EE8B2E] text-white">
-                  {chatUnreadCount}
-                </span>
-              ))}
-          </NavLink>
-          <NavLink to="/daily-log" title={collapsed ? 'Daily Log' : undefined} className={navLinkClass}>
-            <span className="flex items-center gap-2.5">
-              <BookOpen className="w-4 h-4 shrink-0" />
-              {!collapsed && 'Daily Log'}
-            </span>
-          </NavLink>
-          <NavLink to="/calendar" title={collapsed ? 'Calendar' : undefined} className={navLinkClass}>
-            <span className="flex items-center gap-2.5">
-              <Calendar className="w-4 h-4 shrink-0" />
-              {!collapsed && 'Calendar'}
-            </span>
-          </NavLink>
+          <SidebarNavItem
+            to="/"
+            end
+            label="Home"
+            icon={<LayoutDashboard className="w-4 h-4 shrink-0" />}
+            collapsed={collapsed}
+            navLinkClass={navLinkClass}
+          />
+          <SidebarNavItem
+            to="/chat"
+            label="Chat"
+            icon={<Inbox className="w-4 h-4 shrink-0" />}
+            collapsed={collapsed}
+            navLinkClass={navLinkClass}
+            badge={
+              chatUnreadCount > 0 ? (
+                collapsed ? (
+                  <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[var(--sys-blue)]" />
+                ) : (
+                  <span className="px-1.5 min-w-[20px] h-[20px] inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums bg-[#EE8B2E] text-white">
+                    {chatUnreadCount}
+                  </span>
+                )
+              ) : undefined
+            }
+          />
+          <SidebarNavItem
+            to="/daily-log"
+            label="Daily Log"
+            icon={<BookOpen className="w-4 h-4 shrink-0" />}
+            collapsed={collapsed}
+            navLinkClass={navLinkClass}
+          />
+          <SidebarNavItem
+            to="/calendar"
+            label="Calendar"
+            icon={<Calendar className="w-4 h-4 shrink-0" />}
+            collapsed={collapsed}
+            navLinkClass={navLinkClass}
+          />
 
           {/* Unified "Development" Collapsible Sidebar Menu (All BE Task Management Spaces) */}
           <div>
@@ -520,24 +541,27 @@ export function AppShell() {
             </div>
           )}
           <div className={cn('space-y-0.5', !collapsed && 'mt-0.5')}>
-            <NavLink to="/performance" title={collapsed ? 'Team Performance' : undefined} className={navLinkClass}>
-              <span className="flex items-center gap-2.5">
-                <TrendingUp className="w-4 h-4 shrink-0" />
-                {!collapsed && 'Team Performance'}
-              </span>
-            </NavLink>
-            <NavLink to="/tasks" title={collapsed ? 'Everything (Tasks)' : undefined} className={navLinkClass}>
-              <span className="flex items-center gap-2.5">
-                <CheckSquare className="w-4 h-4 shrink-0" />
-                {!collapsed && 'Everything (Tasks)'}
-              </span>
-            </NavLink>
-            <NavLink to="/sprints" title={collapsed ? 'Sprints' : undefined} className={navLinkClass}>
-              <span className="flex items-center gap-2.5">
-                <Zap className="w-4 h-4 shrink-0" />
-                {!collapsed && 'Sprints'}
-              </span>
-            </NavLink>
+            <SidebarNavItem
+              to="/performance"
+              label="Team Performance"
+              icon={<TrendingUp className="w-4 h-4 shrink-0" />}
+              collapsed={collapsed}
+              navLinkClass={navLinkClass}
+            />
+            <SidebarNavItem
+              to="/tasks"
+              label="Everything (Tasks)"
+              icon={<CheckSquare className="w-4 h-4 shrink-0" />}
+              collapsed={collapsed}
+              navLinkClass={navLinkClass}
+            />
+            <SidebarNavItem
+              to="/sprints"
+              label="Sprints"
+              icon={<Zap className="w-4 h-4 shrink-0" />}
+              collapsed={collapsed}
+              navLinkClass={navLinkClass}
+            />
           </div>
         </div>
 
@@ -549,42 +573,48 @@ export function AppShell() {
             </div>
           )}
           <div className={cn('space-y-0.5', !collapsed && 'mt-0.5')}>
-            <NavLink to="/roadmap" title={collapsed ? 'Roadmap' : undefined} className={navLinkClass}>
-              <span className="flex items-center gap-2.5">
-                <Map className="w-4 h-4 shrink-0" />
-                {!collapsed && 'Roadmap'}
-              </span>
-            </NavLink>
-            <NavLink to="/prds" title={collapsed ? 'PRDs & Specs' : undefined} className={navLinkClass}>
-              <span className="flex items-center gap-2.5">
-                <FileText className="w-4 h-4 shrink-0" />
-                {!collapsed && 'PRDs & Specs'}
-              </span>
-            </NavLink>
-            <NavLink to="/qa" title={collapsed ? 'QA Test Cases' : undefined} className={navLinkClass}>
-              <span className="flex items-center gap-2.5">
-                <FlaskConical className="w-4 h-4 shrink-0" />
-                {!collapsed && 'QA Test Cases'}
-              </span>
-            </NavLink>
-            <NavLink to="/deployments" title={collapsed ? 'Deployments' : undefined} className={navLinkClass}>
-              <span className="flex items-center gap-2.5">
-                <Rocket className="w-4 h-4 shrink-0" />
-                {!collapsed && 'Deployments'}
-              </span>
-            </NavLink>
-            <NavLink to="/incidents" title={collapsed ? 'Incidents' : undefined} className={navLinkClass}>
-              <span className="flex items-center gap-2.5">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                {!collapsed && 'Incidents'}
-              </span>
-            </NavLink>
-            <NavLink to="/tickets" title={collapsed ? 'Support Tickets' : undefined} className={navLinkClass}>
-              <span className="flex items-center gap-2.5">
-                <Ticket className="w-4 h-4 shrink-0" />
-                {!collapsed && 'Support Tickets'}
-              </span>
-            </NavLink>
+            <SidebarNavItem
+              to="/roadmap"
+              label="Roadmap"
+              icon={<Map className="w-4 h-4 shrink-0" />}
+              collapsed={collapsed}
+              navLinkClass={navLinkClass}
+            />
+            <SidebarNavItem
+              to="/prds"
+              label="PRDs & Specs"
+              icon={<FileText className="w-4 h-4 shrink-0" />}
+              collapsed={collapsed}
+              navLinkClass={navLinkClass}
+            />
+            <SidebarNavItem
+              to="/qa"
+              label="QA Test Cases"
+              icon={<FlaskConical className="w-4 h-4 shrink-0" />}
+              collapsed={collapsed}
+              navLinkClass={navLinkClass}
+            />
+            <SidebarNavItem
+              to="/deployments"
+              label="Deployments"
+              icon={<Rocket className="w-4 h-4 shrink-0" />}
+              collapsed={collapsed}
+              navLinkClass={navLinkClass}
+            />
+            <SidebarNavItem
+              to="/incidents"
+              label="Incidents"
+              icon={<AlertTriangle className="w-4 h-4 shrink-0" />}
+              collapsed={collapsed}
+              navLinkClass={navLinkClass}
+            />
+            <SidebarNavItem
+              to="/tickets"
+              label="Support Tickets"
+              icon={<Ticket className="w-4 h-4 shrink-0" />}
+              collapsed={collapsed}
+              navLinkClass={navLinkClass}
+            />
           </div>
         </div>
 
@@ -596,18 +626,20 @@ export function AppShell() {
             </div>
           )}
           <div className={cn('space-y-0.5', !collapsed && 'mt-0.5')}>
-            <NavLink to="/ops" title={collapsed ? 'Ops & Logs' : undefined} className={navLinkClass}>
-              <span className="flex items-center gap-2.5">
-                <Terminal className="w-4 h-4 shrink-0" />
-                {!collapsed && 'Ops & Logs'}
-              </span>
-            </NavLink>
-            <NavLink to="/settings" title={collapsed ? 'Settings' : undefined} className={navLinkClass}>
-              <span className="flex items-center gap-2.5">
-                <Settings className="w-4 h-4 shrink-0" />
-                {!collapsed && 'Settings'}
-              </span>
-            </NavLink>
+            <SidebarNavItem
+              to="/ops"
+              label="Ops & Logs"
+              icon={<Terminal className="w-4 h-4 shrink-0" />}
+              collapsed={collapsed}
+              navLinkClass={navLinkClass}
+            />
+            <SidebarNavItem
+              to="/settings"
+              label="Settings"
+              icon={<Settings className="w-4 h-4 shrink-0" />}
+              collapsed={collapsed}
+              navLinkClass={navLinkClass}
+            />
           </div>
         </div>
       </nav>
@@ -666,68 +698,56 @@ export function AppShell() {
           </div>
 
           <div className={cn('flex items-center gap-0.5 shrink-0', collapsed && 'flex-col')}>
-            <div ref={themeMenuRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setThemeMenuOpen((v) => !v)}
-                title={`Appearance: ${preference === 'system' ? `System (${theme})` : preference}`}
-                aria-label="Toggle appearance"
-                aria-haspopup="menu"
-                aria-expanded={themeMenuOpen}
-                className="p-1.5 rounded-lg text-[var(--label-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--label-primary)] cursor-pointer"
-              >
-                {preference === 'system' ? (
-                  <Monitor className="w-4 h-4" />
-                ) : theme === 'dark' ? (
-                  <Moon className="w-4 h-4" />
-                ) : (
-                  <Sun className="w-4 h-4" />
-                )}
-              </button>
-
-              {themeMenuOpen && (
-                <div
-                  role="menu"
-                  className={cn(
-                    'absolute z-50 w-[168px] rounded-[12px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 space-y-0.5',
-                    collapsed ? 'left-full bottom-0 ml-2' : 'right-0 bottom-full mb-2'
-                  )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  title={`Appearance: ${preference === 'system' ? `System (${theme})` : preference}`}
+                  aria-label="Toggle appearance"
+                  className="p-1.5 rounded-lg text-[var(--label-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--label-primary)] cursor-pointer"
                 >
-                  {(
-                    [
-                      { id: 'light', label: 'Light Mode', icon: <Sun className="w-3.5 h-3.5" /> },
-                      { id: 'dark', label: 'Dark Mode', icon: <Moon className="w-3.5 h-3.5" /> },
-                      { id: 'system', label: 'System', icon: <Monitor className="w-3.5 h-3.5" /> },
-                    ] as const
-                  ).map((opt) => {
-                    const active = preference === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        role="menuitem"
-                        type="button"
-                        onClick={() => {
-                          setTheme(opt.id);
-                          setThemeMenuOpen(false);
-                        }}
-                        className={cn(
-                          'w-full px-2.5 py-1.5 rounded-[8px] text-left text-[12.5px] flex items-center justify-between gap-2 transition-colors cursor-pointer',
-                          active
-                            ? 'bg-[var(--bg-active)] text-[var(--sys-blue)] font-medium'
-                            : 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)]'
-                        )}
-                      >
-                        <span className="flex items-center gap-2">
-                          {opt.icon}
-                          <span>{opt.label}</span>
-                        </span>
-                        {active && <Check className="w-3.5 h-3.5 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                  {preference === 'system' ? (
+                    <Monitor className="w-4 h-4" />
+                  ) : theme === 'dark' ? (
+                    <Moon className="w-4 h-4" />
+                  ) : (
+                    <Sun className="w-4 h-4" />
+                  )}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                side={collapsed ? 'right' : 'top'}
+                align="end"
+                className="w-[168px] rounded-[12px] space-y-0.5"
+              >
+                {(
+                  [
+                    { id: 'light', label: 'Light Mode', icon: <Sun className="w-3.5 h-3.5" /> },
+                    { id: 'dark', label: 'Dark Mode', icon: <Moon className="w-3.5 h-3.5" /> },
+                    { id: 'system', label: 'System', icon: <Monitor className="w-3.5 h-3.5" /> },
+                  ] as const
+                ).map((opt) => {
+                  const active = preference === opt.id;
+                  return (
+                    <DropdownMenuItem
+                      key={opt.id}
+                      onSelect={() => setTheme(opt.id)}
+                      className={cn(
+                        active
+                          ? 'bg-[var(--bg-active)] text-[var(--sys-blue)] font-medium focus:bg-[var(--bg-active)]'
+                          : 'text-[var(--label-primary)]'
+                      )}
+                    >
+                      <span className="flex items-center gap-2">
+                        {opt.icon}
+                        <span>{opt.label}</span>
+                      </span>
+                      {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <button
               type="button"
               onClick={() => {
@@ -750,8 +770,9 @@ export function AppShell() {
   const isChatRoute = location.pathname === '/chat';
 
   return (
-    <div
-      className={cn(
+    <TooltipProvider delayDuration={120}>
+      <div
+        className={cn(
         'flex bg-[var(--bg-canvas)] text-[var(--label-primary)]',
         isChatRoute ? 'h-screen overflow-hidden' : 'min-h-screen'
       )}
@@ -881,27 +902,6 @@ export function AppShell() {
         </main>
       </div>
 
-      {/* Collapsed Sidebar Hover Label Popover */}
-      {sidebarCollapsed &&
-        hoveredNav &&
-        !collapsedProductMenuOpen &&
-        createPortal(
-          <div
-            role="tooltip"
-            style={{
-              position: 'fixed',
-              top: hoveredNav.top,
-              left: hoveredNav.left,
-              transform: 'translateY(-50%)',
-              zIndex: 90,
-            }}
-            className="hidden lg:block pointer-events-none px-2.5 py-1.5 rounded-[10px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl text-[12px] font-medium text-[var(--label-primary)] whitespace-nowrap"
-          >
-            {hoveredNav.label}
-          </div>,
-          document.body
-        )}
-
       {/* Collapsed Sidebar "Development" Popover Menu */}
       {sidebarCollapsed && collapsedProductMenuOpen && (
         <div
@@ -1005,6 +1005,7 @@ export function AppShell() {
         }}
         onUpdated={() => setRefreshTrigger((n) => n + 1)}
       />
-    </div>
+      </div>
+    </TooltipProvider>
   );
 }

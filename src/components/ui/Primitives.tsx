@@ -1,5 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Popover, PopoverContent, PopoverTrigger } from './popover';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './dropdown-menu';
 import {
   ArrowRight,
   Calendar,
@@ -84,59 +91,14 @@ export function SegmentedControl<T extends string>({
   className?: string;
 }) {
   const [overflowOpen, setOverflowOpen] = useState(false);
-  const [menuPos, setMenuPos] = useState<{ top: number; left: number; placeTop: boolean }>({
-    top: 0,
-    left: 0,
-    placeTop: overflowPlacement === 'top',
-  });
   const containerRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const overflowBtnRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const [indicatorStyle, setIndicatorStyle] = useState<{ left: number; width: number; opacity: number }>({
     left: 0,
     width: 0,
     opacity: 0,
   });
-
-  useEffect(() => {
-    if (!overflowOpen) return;
-    const updatePos = () => {
-      const btn = overflowBtnRef.current;
-      if (!btn) return;
-      const rect = btn.getBoundingClientRect();
-      const placeTop = overflowPlacement === 'top' || rect.bottom + 240 > window.innerHeight;
-      setMenuPos({
-        top: placeTop ? rect.top - 6 : rect.bottom + 6,
-        left: Math.max(8, Math.min(rect.right - 190, window.innerWidth - 198)),
-        placeTop,
-      });
-    };
-    updatePos();
-    const onPointerDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(target) &&
-        (!menuRef.current || !menuRef.current.contains(target))
-      ) {
-        setOverflowOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOverflowOpen(false);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('resize', updatePos);
-    window.addEventListener('scroll', updatePos, true);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('resize', updatePos);
-      window.removeEventListener('scroll', updatePos, true);
-    };
-  }, [overflowOpen, overflowPlacement]);
 
   const hasOverflow = typeof maxVisible === 'number' && options.length > maxVisible;
   const visibleOptions = hasOverflow ? options.slice(0, maxVisible) : options;
@@ -229,79 +191,65 @@ export function SegmentedControl<T extends string>({
       })}
 
       {hasOverflow && (
-        <div className="relative">
-          <button
-            ref={overflowBtnRef}
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={overflowOpen}
-            onClick={() => setOverflowOpen((v) => !v)}
-            className={cn(
-              'relative z-10 inline-flex items-center gap-1 font-medium rounded-[8px] transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums',
-              size === 'sm' ? 'px-2.5 py-1 text-[12px]' : 'px-3 py-1.5 text-[13px]',
-              activeInOverflow || overflowOpen
-                ? 'text-[var(--label-primary)]'
-                : 'text-[var(--label-secondary)] hover:text-[var(--label-primary)]'
-            )}
+        <DropdownMenu open={overflowOpen} onOpenChange={setOverflowOpen}>
+          <DropdownMenuTrigger asChild>
+            <button
+              ref={overflowBtnRef}
+              type="button"
+              className={cn(
+                'relative z-10 inline-flex items-center gap-1 font-medium rounded-[8px] transition-colors duration-150 cursor-pointer whitespace-nowrap tabular-nums',
+                size === 'sm' ? 'px-2.5 py-1 text-[12px]' : 'px-3 py-1.5 text-[13px]',
+                activeInOverflow || overflowOpen
+                  ? 'text-[var(--label-primary)]'
+                  : 'text-[var(--label-secondary)] hover:text-[var(--label-primary)]'
+              )}
+            >
+              <span>+{overflowOptions.length}</span>
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            side={overflowPlacement === 'top' ? 'top' : 'bottom'}
+            className="min-w-[190px] max-h-[196px] overflow-y-auto py-1.5 px-0"
           >
-            <span>+{overflowOptions.length}</span>
-          </button>
-
-          {overflowOpen &&
-            createPortal(
-              <div
-                ref={menuRef}
-                role="menu"
-                style={{
-                  position: 'fixed',
-                  top: `${menuPos.top}px`,
-                  left: `${menuPos.left}px`,
-                  transform: menuPos.placeTop ? 'translateY(-100%)' : undefined,
-                }}
-                className="z-[90] min-w-[190px] max-h-[196px] overflow-y-auto rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-xl py-1.5"
-              >
-                {overflowOptions.map((opt) => {
-                  const active = opt.value === value;
-                  return (
-                    <button
-                      key={opt.value}
-                      role="menuitem"
-                      type="button"
-                      onClick={() => {
-                        onChange(opt.value);
-                        setOverflowOpen(false);
-                      }}
-                      className={cn(
-                        'w-full px-3.5 py-2 text-left text-[13px] flex items-center justify-between gap-3 transition-colors cursor-pointer',
-                        active
-                          ? 'bg-[var(--bg-active)] text-[var(--sys-blue)] font-medium'
-                          : 'text-[var(--label-primary)] hover:bg-[var(--bg-hover)]'
-                      )}
-                    >
-                      <span className="flex items-center gap-2 truncate">
-                        {opt.icon}
-                        <span className="truncate">{opt.label}</span>
-                      </span>
-                      <span className="flex items-center gap-1.5 shrink-0">
-                        {typeof opt.badge === 'number' && (showZeroBadge || opt.badge > 0) && (
-                          <span
-                            className={cn(
-                              'px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--bg-surface-secondary)]',
-                              opt.badge === 0 ? 'text-[var(--label-tertiary)]' : 'text-[var(--label-secondary)]'
-                            )}
-                          >
-                            {opt.badge}
-                          </span>
+            {overflowOptions.map((opt) => {
+              const active = opt.value === value;
+              return (
+                <DropdownMenuItem
+                  key={opt.value}
+                  onSelect={() => {
+                    onChange(opt.value);
+                    setOverflowOpen(false);
+                  }}
+                  className={cn(
+                    'rounded-none px-3.5 py-2 text-[13px] gap-3',
+                    active
+                      ? 'bg-[var(--bg-active)] text-[var(--sys-blue)] font-medium focus:bg-[var(--bg-active)]'
+                      : 'text-[var(--label-primary)]'
+                  )}
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    {opt.icon}
+                    <span className="truncate">{opt.label}</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    {typeof opt.badge === 'number' && (showZeroBadge || opt.badge > 0) && (
+                      <span
+                        className={cn(
+                          'px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--bg-surface-secondary)]',
+                          opt.badge === 0 ? 'text-[var(--label-tertiary)]' : 'text-[var(--label-secondary)]'
                         )}
-                        {active && <Check className="w-3.5 h-3.5 text-[var(--sys-blue)]" />}
+                      >
+                        {opt.badge}
                       </span>
-                    </button>
-                  );
-                })}
-              </div>,
-              document.body
-            )}
-        </div>
+                    )}
+                    {active && <Check className="w-3.5 h-3.5 text-[var(--sys-blue)]" />}
+                  </span>
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </div>
   );
@@ -560,10 +508,6 @@ export function SelectField<T extends string = string>({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
 
   const isSearchable = searchable ?? options.length > 8;
   const filteredOptions = React.useMemo(() => {
@@ -583,79 +527,10 @@ export function SelectField<T extends string = string>({
       }, {})
     : null;
 
-  const updatePosition = React.useCallback(() => {
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const estHeight = Math.min(196, options.length * 32 + 16);
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    const openUp = spaceBelow < estHeight + 12 && spaceAbove > spaceBelow;
-    const minWidth = Math.max(rect.width, 168);
-    const maxLeft = Math.max(12, window.innerWidth - minWidth - 12);
-    const left = Math.min(Math.max(12, rect.left), maxLeft);
-    setMenuStyle({
-      position: 'fixed',
-      zIndex: 90,
-      minWidth,
-      maxWidth: 'calc(100vw - 24px)',
-      left,
-      ...(openUp
-        ? { bottom: Math.max(12, window.innerHeight - rect.top + 6) }
-        : { top: Math.min(window.innerHeight - 12, rect.bottom + 6) }),
-    });
-  }, [options.length]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    updatePosition();
-  }, [open, updatePosition]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        rootRef.current &&
-        !rootRef.current.contains(target) &&
-        (!menuRef.current || !menuRef.current.contains(target))
-      ) {
-        setOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        setOpen(false);
-      }
-    };
-    const onResize = () => updatePosition();
-    const onScroll = (e: Event) => {
-      if (e.target instanceof Node && menuRef.current?.contains(e.target)) {
-        return;
-      }
-      updatePosition();
-    };
-    document.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('resize', onResize);
-    window.addEventListener('scroll', onScroll, true);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('resize', onResize);
-      window.removeEventListener('scroll', onScroll, true);
-    };
-  }, [open, updatePosition]);
-
-  const toggleOpen = () => {
+  const handleOpenChange = (next: boolean) => {
     if (disabled) return;
-    if (open) {
-      setOpen(false);
-      return;
-    }
-    setQuery('');
-    updatePosition();
-    setOpen(true);
+    if (next) setQuery('');
+    setOpen(next);
   };
 
   const renderOption = (opt: SelectOption<T>) => {
@@ -684,79 +559,76 @@ export function SelectField<T extends string = string>({
   };
 
   return (
-    <div ref={rootRef} data-popover-root className={cn('relative inline-flex items-center', className)}>
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-label={ariaLabel}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={toggleOpen}
-        className={cn(
-          'w-full rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[var(--label-primary)] font-medium focus:outline-none focus:border-[var(--sys-blue)] focus:ring-2 focus:ring-[var(--sys-blue)]/20 transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none flex items-center justify-between gap-1.5 text-left',
-          size === 'sm' ? 'h-8 text-[12.5px] pr-2.5' : 'h-9 text-[13px] pr-2.5',
-          icon ? 'pl-8' : 'pl-3',
-          open && 'border-[var(--sys-blue)] ring-2 ring-[var(--sys-blue)]/20'
-        )}
-      >
-        {icon && (
-          <span className="pointer-events-none absolute left-2.5 text-[var(--label-tertiary)] flex items-center">
-            {icon}
-          </span>
-        )}
-        <span className="truncate flex-1">{selectedOption?.label ?? options[0]?.label ?? ''}</span>
-        <ChevronDown
-          className={cn(
-            'w-3.5 h-3.5 text-[var(--label-tertiary)] shrink-0 transition-transform duration-150',
-            open && 'rotate-180 text-[var(--sys-blue)]'
-          )}
-        />
-      </button>
-
-      {open &&
-        createPortal(
-          <div
-            ref={menuRef}
-            role="listbox"
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <div className={cn('relative inline-flex items-center', className)}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
             aria-label={ariaLabel}
-            style={menuStyle}
-            className="rounded-[14px] bg-[var(--bg-surface)] border border-[var(--separator)] shadow-2xl p-1.5 flex flex-col gap-1"
-          >
-            {isSearchable && (
-              <div className="px-0.5 pt-0.5 pb-1 border-b border-[var(--separator)]/70 shrink-0">
-                <input
-                  type="text"
-                  autoFocus
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={searchPlaceholder}
-                  className="w-full h-7.5 px-2.5 rounded-[8px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:outline-none focus:border-[var(--sys-blue)]"
-                />
-              </div>
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            disabled={disabled}
+            className={cn(
+              'w-full rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[var(--label-primary)] font-medium focus:outline-none focus:border-[var(--sys-blue)] focus:ring-2 focus:ring-[var(--sys-blue)]/20 transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none flex items-center justify-between gap-1.5 text-left',
+              size === 'sm' ? 'h-8 text-[12.5px] pr-2.5' : 'h-9 text-[13px] pr-2.5',
+              icon ? 'pl-8' : 'pl-3',
+              open && 'border-[var(--sys-blue)] ring-2 ring-[var(--sys-blue)]/20'
             )}
-            <div className="max-h-[196px] overflow-y-auto space-y-0.5">
-              {filteredOptions.length === 0 ? (
-                <div className="px-2.5 py-2 text-[12px] text-[var(--label-tertiary)] text-center">
-                  No results
-                </div>
-              ) : grouped ? (
-                Object.entries(grouped).map(([groupLabel, groupOpts], gIdx) => (
-                  <div key={groupLabel} className={gIdx > 0 ? 'pt-1 mt-1 border-t border-[var(--separator)]/70' : ''}>
-                    <div className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
-                      {groupLabel}
-                    </div>
-                    <div className="space-y-0.5">{groupOpts.map(renderOption)}</div>
-                  </div>
-                ))
-              ) : (
-                filteredOptions.map(renderOption)
+          >
+            {icon && (
+              <span className="pointer-events-none absolute left-2.5 text-[var(--label-tertiary)] flex items-center">
+                {icon}
+              </span>
+            )}
+            <span className="truncate flex-1">{selectedOption?.label ?? options[0]?.label ?? ''}</span>
+            <ChevronDown
+              className={cn(
+                'w-3.5 h-3.5 text-[var(--label-tertiary)] shrink-0 transition-transform duration-150',
+                open && 'rotate-180 text-[var(--sys-blue)]'
               )}
-            </div>
-          </div>,
-          document.body
+            />
+          </button>
+        </PopoverTrigger>
+      </div>
+
+      <PopoverContent
+        role="listbox"
+        aria-label={ariaLabel}
+        style={{ minWidth: 'max(var(--radix-popover-trigger-width), 168px)' }}
+        className="max-w-[calc(100vw-24px)] flex flex-col gap-1"
+      >
+        {isSearchable && (
+          <div className="px-0.5 pt-0.5 pb-1 border-b border-[var(--separator)]/70 shrink-0">
+            <input
+              type="text"
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={searchPlaceholder}
+              className="w-full h-7.5 px-2.5 rounded-[8px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:outline-none focus:border-[var(--sys-blue)]"
+            />
+          </div>
         )}
-    </div>
+        <div className="max-h-[196px] overflow-y-auto space-y-0.5">
+          {filteredOptions.length === 0 ? (
+            <div className="px-2.5 py-2 text-[12px] text-[var(--label-tertiary)] text-center">
+              No results
+            </div>
+          ) : grouped ? (
+            Object.entries(grouped).map(([groupLabel, groupOpts], gIdx) => (
+              <div key={groupLabel} className={gIdx > 0 ? 'pt-1 mt-1 border-t border-[var(--separator)]/70' : ''}>
+                <div className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
+                  {groupLabel}
+                </div>
+                <div className="space-y-0.5">{groupOpts.map(renderOption)}</div>
+              </div>
+            ))
+          ) : (
+            filteredOptions.map(renderOption)
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
