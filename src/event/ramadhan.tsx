@@ -176,9 +176,11 @@ function DraggableKetupat({ spec }: { spec: KetupatSpec }) {
   const velRef = useRef({ x: 0, y: 0 });
   const dragOriginRef = useRef<{ startX: number; startY: number; initX: number; initY: number } | null>(null);
   const rafRef = useRef<number | null>(null);
+  const cleanupDragRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     return () => {
+      cleanupDragRef.current?.();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, []);
@@ -248,15 +250,22 @@ function DraggableKetupat({ spec }: { spec: KetupatSpec }) {
       setPos({ x: clampedX, y: clampedY });
     };
 
-    const onPointerUp = () => {
+    const detach = () => {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
+      cleanupDragRef.current = null;
+    };
+
+    const onPointerUp = () => {
+      detach();
       dragOriginRef.current = null;
       setDragging(false);
       startSpringReturn();
     };
 
+    cleanupDragRef.current?.();
+    cleanupDragRef.current = detach;
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);

@@ -131,7 +131,7 @@ export function SplashScreen({
       role="presentation"
       onClick={handleSkip}
       className={cn(
-        'fixed inset-0 z-[100] flex items-center justify-center bg-[var(--bg-surface)] text-[var(--label-primary)] select-none cursor-pointer overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.18)]',
+        'fixed inset-0 z-[100] flex items-center justify-center bg-surface text-label-primary select-none cursor-pointer overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.18)]',
         exiting && 'animate-splash-curtain-up pointer-events-none'
       )}
     >
@@ -159,10 +159,10 @@ export function SplashScreen({
           className="animate-splash-figma-box pointer-events-none absolute -inset-x-7 -inset-y-5 border border-[#0D99FF]/70"
           style={{ animationDelay: '340ms' }}
         >
-          <span className="absolute -top-[4px] -left-[4px] w-[7px] h-[7px] bg-[var(--bg-surface)] border-[1.5px] border-[#0D99FF]" />
-          <span className="absolute -top-[4px] -right-[4px] w-[7px] h-[7px] bg-[var(--bg-surface)] border-[1.5px] border-[#0D99FF]" />
-          <span className="absolute -bottom-[4px] -left-[4px] w-[7px] h-[7px] bg-[var(--bg-surface)] border-[1.5px] border-[#0D99FF]" />
-          <span className="absolute -bottom-[4px] -right-[4px] w-[7px] h-[7px] bg-[var(--bg-surface)] border-[1.5px] border-[#0D99FF]" />
+          <span className="absolute -top-[4px] -left-[4px] w-[7px] h-[7px] bg-surface border-[1.5px] border-[#0D99FF]" />
+          <span className="absolute -top-[4px] -right-[4px] w-[7px] h-[7px] bg-surface border-[1.5px] border-[#0D99FF]" />
+          <span className="absolute -bottom-[4px] -left-[4px] w-[7px] h-[7px] bg-surface border-[1.5px] border-[#0D99FF]" />
+          <span className="absolute -bottom-[4px] -right-[4px] w-[7px] h-[7px] bg-surface border-[1.5px] border-[#0D99FF]" />
 
           {/* Figma Frame Name Tag (top-left) */}
           <span className="absolute -top-5 left-0 text-[10px] font-medium text-[#0D99FF] tracking-tight">
