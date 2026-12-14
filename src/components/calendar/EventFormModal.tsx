@@ -9,7 +9,7 @@ import {
   inputClass,
   labelClass,
   textareaClass,
-} from '../ui/Primitives';
+} from '@/components/shared';
 import {
   EVENT_TYPE_OPTIONS,
   safeParseDate,
@@ -163,8 +163,8 @@ export function EventFormModal({
                   className={cn(
                     'flex items-center gap-2 px-2.5 py-2 rounded-[10px] border text-[12.5px] font-medium transition-all cursor-pointer',
                     active
-                      ? 'bg-[var(--bg-surface)] border-[var(--separator-strong)] text-[var(--label-primary)] shadow-2xs'
-                      : 'bg-[var(--bg-surface-secondary)]/60 border-transparent text-[var(--label-secondary)] hover:text-[var(--label-primary)]'
+                      ? 'bg-surface border-separator-strong text-label-primary shadow-2xs'
+                      : 'bg-surface-secondary/60 border-transparent text-label-secondary hover:text-label-primary'
                   )}
                 >
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: opt.color }} />
@@ -177,12 +177,12 @@ export function EventFormModal({
 
         {/* All-day + Start/End */}
         <div className="space-y-2.5">
-          <label className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[var(--label-primary)] cursor-pointer select-none">
+          <label className="inline-flex items-center gap-2 text-[12.5px] font-medium text-label-primary cursor-pointer select-none">
             <input
               type="checkbox"
               checked={allDay}
               onChange={(e) => setAllDay(e.target.checked)}
-              className="rounded border-[var(--separator-strong)] accent-[var(--sys-blue)]"
+              className="rounded border-separator-strong accent-sys-blue"
             />
             All-day event
           </label>
@@ -245,7 +245,7 @@ export function EventFormModal({
         {users.length > 0 && (
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-[12.5px] font-medium text-[var(--label-secondary)] inline-flex items-center gap-1">
+              <label className="text-[12.5px] font-medium text-label-secondary inline-flex items-center gap-1">
                 <Users className="w-3.5 h-3.5" /> Guests ({selectedGuests.length})
               </label>
               <input
@@ -253,10 +253,10 @@ export function EventFormModal({
                 value={guestSearch}
                 onChange={(e) => setGuestSearch(e.target.value)}
                 placeholder="Filter team…"
-                className="h-7 px-2.5 rounded-lg bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[12px] text-[var(--label-primary)] placeholder:text-[var(--label-tertiary)] focus:outline-none focus:border-[var(--sys-blue)]"
+                className="h-7 px-2.5 rounded-lg bg-surface-secondary border border-separator text-[12px] text-label-primary placeholder:text-label-tertiary focus:outline-none focus:border-sys-blue"
               />
             </div>
-            <div className="max-h-32 overflow-y-auto rounded-[10px] border border-[var(--separator)] bg-[var(--bg-surface-secondary)]/40 p-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1">
+            <div className="max-h-32 overflow-y-auto rounded-[10px] border border-separator bg-surface-secondary/40 p-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1">
               {filteredUsers.map((u) => {
                 const picked = selectedGuests.includes(u.id);
                 return (
@@ -267,8 +267,8 @@ export function EventFormModal({
                     className={cn(
                       'flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left text-[12px] transition-colors cursor-pointer',
                       picked
-                        ? 'bg-[var(--bg-active)] text-[var(--sys-blue)] font-medium'
-                        : 'hover:bg-[var(--bg-hover)] text-[var(--label-primary)]'
+                        ? 'bg-active text-sys-blue font-medium'
+                        : 'hover:bg-hover text-label-primary'
                     )}
                   >
                     <span className="flex items-center gap-2 min-w-0">
@@ -294,7 +294,7 @@ export function EventFormModal({
           />
         </div>
 
-        <div className="pt-3 flex justify-end gap-2 border-t border-[var(--separator)]">
+        <div className="pt-3 flex justify-end gap-2 border-t border-separator">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>

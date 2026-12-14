@@ -1,12 +1,18 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Plus, Repeat, CheckCircle2, Flame, ShieldAlert } from 'lucide-react';
-import { incidentApi, productApi } from '../lib/api';
-import type { IncidentResponse, IncidentStatsResponse, ProductResponse } from '../types/api';
+import React, { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, Plus, Repeat, CheckCircle2, Flame, ShieldAlert, Trash2 } from 'lucide-react';
+import { incidentApi } from '@/services/api';
+import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
+import { useIncidentsQuery, useIncidentStatsQuery } from '@/hooks/queries/useOperationsQueries';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { queryKeys } from '@/lib/queryKeys';
+import type { IncidentResponse } from '@/types';
 import { formatDateTime } from '../lib/utils';
 import {
   Button,
   EmptyState,
   PriorityBadge,
+  RichHtmlContent,
   SearchField,
   SheetModal,
   SkeletonTransition,
@@ -14,18 +20,19 @@ import {
   inputClass,
   labelClass,
   textareaClass,
-} from '../components/ui/Primitives';
+} from '@/components/shared';
+import { hasHtmlMarkup, stripHtmlToText } from '@/lib/richHtml';
 import { TableListSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '@/context/ConfirmContext';
 
 export function IncidentsPage() {
   const { toast } = useToast();
-  const [stats, setStats] = useState<IncidentStatsResponse | null>(null);
-  const [items, setItems] = useState<IncidentResponse[]>([]);
-  const [products, setProducts] = useState<ProductResponse[]>([]);
+  const confirm = useConfirm();
+  const queryClient = useQueryClient();
   const [severity, setSeverity] = useState('');
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
+  const debouncedSearch = useDebouncedValue(search.trim(), 220);
 
   const [selected, setSelected] = useState<IncidentResponse | null>(null);
   const [occNote, setOccNote] = useState('');
@@ -39,36 +46,31 @@ export function IncidentsPage() {
   const [rootCause, setRootCause] = useState('');
   const [resolution, setResolution] = useState('');
 
-  useEffect(() => {
-    productApi.list().then((p) => {
-      setProducts(p);
-      if (p.length > 0) setProductId(p[0].id);
-    }).catch(() => {});
-  }, []);
+  const { data: products = [] } = useProductsQuery();
+  const statsQuery = useIncidentStatsQuery();
+  const listQuery = useIncidentsQuery({
+    severity: severity || undefined,
+    search: debouncedSearch || undefined,
+  });
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [st, list] = await Promise.all([
-        incidentApi.stats().catch(() => null),
-        incidentApi.list({ severity: severity || undefined, search: search || undefined }),
-      ]);
-      setStats(st);
-      setItems(list.items);
-    } catch (err) {
-      toast('Could not load incidents', 'error', err instanceof Error ? err.message : '');
-    } finally {
-      setLoading(false);
+  const stats = statsQuery.data ?? null;
+  const items = listQuery.data?.items ?? [];
+  const loading = listQuery.isLoading;
+
+  useEffect(() => {
+    if (products.length > 0 && !products.some((p) => p.id === productId)) {
+      setProductId(products[0].id);
     }
-  }, [severity, search, toast]);
+  }, [products, productId]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const [creating, setCreating] = useState(false);
+  const [loggingOcc, setLoggingOcc] = useState(false);
+  const openReqRef = useRef(0);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || creating) return;
+    setCreating(true);
     try {
       await incidentApi.create({
         title: title.trim(),
@@ -85,35 +87,68 @@ export function IncidentsPage() {
       setSummary('');
       setRootCause('');
       setResolution('');
-      load();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.incidents.all });
     } catch (err) {
       toast('Could not create incident', 'error', err instanceof Error ? err.message : '');
+    } finally { setCreating(false); }
+  };
+
+  const openIncident = async (inc: IncidentResponse) => {
+    const reqId = ++openReqRef.current;
+    setSelected(inc);
+    try {
+      const full = await incidentApi.get(inc.id);
+      if (openReqRef.current === reqId) setSelected(full);
+    } catch {
+      // keep list row fallback
     }
   };
 
   const handleLogOccurrence = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selected || !occNote.trim()) return;
+    if (!selected || !occNote.trim() || loggingOcc) return;
+    setLoggingOcc(true);
     try {
-      const updated = await incidentApi.logOccurrence(selected.id, occNote.trim());
-      setSelected(updated);
+      await incidentApi.logOccurrence(selected.id, occNote.trim());
+      const fresh = await incidentApi.get(selected.id);
+      setSelected(fresh);
       setOccNote('');
-      toast('Occurrence recorded', 'info', `Total count: ${updated.occurrence_count}`);
-      load();
+      toast('Occurrence recorded', 'info', `Total count: ${fresh.occurrence_count}`);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.incidents.all });
     } catch (err) {
       toast('Could not log occurrence', 'error', err instanceof Error ? err.message : '');
-    }
+    } finally { setLoggingOcc(false); }
   };
 
-  const handleResolve = async (id: number) => {
+  const handleStatusChange = async (id: number, nextStatus: string) => {
     try {
-      await incidentApi.updateStatus(id, 'RESOLVED');
-      toast('Incident marked resolved', 'success');
-      setSelected(null);
-      load();
+      await incidentApi.updateStatus(id, nextStatus);
+      toast('Incident updated', 'success', `Status → ${nextStatus}`);
+      const fresh = await incidentApi.get(id).catch(() => null);
+      if (fresh) setSelected(fresh);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.incidents.all });
     } catch (err) {
       toast('Update failed', 'error', err instanceof Error ? err.message : '');
     }
+  };
+
+  const handleDelete = async (id: number) => {
+    await confirm({
+      title: 'Hapus Incident?',
+      description: 'Laporan incident beserta seluruh riwayat occurrence-nya akan dihapus permanen.',
+      confirmLabel: 'Hapus',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await incidentApi.delete(id);
+          toast('Incident deleted', 'info');
+          setSelected(null);
+          await queryClient.invalidateQueries({ queryKey: queryKeys.incidents.all });
+        } catch (err) {
+          toast('Delete failed', 'error', err instanceof Error ? err.message : '');
+        }
+      },
+    });
   };
 
   return (
@@ -121,7 +156,7 @@ export function IncidentsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-[20px] font-semibold font-display">Production Incidents & SOPs</h2>
-          <p className="text-[13px] text-[var(--label-secondary)]">
+          <p className="text-[13px] text-label-secondary">
             Track hotfixes, recurring issues, root-cause analyses, and active SOP playbooks.
           </p>
         </div>
@@ -142,7 +177,7 @@ export function IncidentsPage() {
             const Icon = c.icon;
             return (
               <div key={c.label} className="apple-card p-4">
-                <div className="flex items-center justify-between text-[12px] text-[var(--label-secondary)]">
+                <div className="flex items-center justify-between text-[12px] text-label-secondary">
                   <span>{c.label}</span>
                   <Icon className="w-4 h-4" style={{ color: c.color }} />
                 </div>
@@ -159,7 +194,7 @@ export function IncidentsPage() {
         <select
           value={severity}
           onChange={(e) => setSeverity(e.target.value)}
-          className="h-9 px-3 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[13px] cursor-pointer"
+          className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
         >
           <option value="">All Severities</option>
           <option value="CRITICAL">Critical</option>
@@ -182,29 +217,29 @@ export function IncidentsPage() {
           {items.map((inc) => (
             <div
               key={inc.id}
-              onClick={() => setSelected(inc)}
-              className="apple-card p-4 hover:border-[var(--sys-blue)]/45 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              onClick={() => void openIncident(inc)}
+              className="apple-card p-4 hover:border-sys-blue/45 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono-code text-[12px] font-semibold px-2 py-0.5 rounded bg-[var(--sys-red)]/10 text-[var(--sys-red)]">
+                  <span className="font-mono-code text-[12px] font-semibold px-2 py-0.5 rounded bg-sys-red/10 text-sys-red">
                     {inc.code}
                   </span>
                   <PriorityBadge priority={inc.severity} />
                   <StatusPill status={inc.status} size="xs" />
                   {inc.product && (
-                    <span className="text-[12px] text-[var(--label-secondary)]">· {inc.product.name}</span>
+                    <span className="text-[12px] text-label-secondary">· {inc.product.name}</span>
                   )}
                 </div>
-                <h3 className="text-[15px] font-semibold text-[var(--label-primary)]">{inc.title}</h3>
-                {inc.summary && <p className="text-[13px] text-[var(--label-secondary)] line-clamp-1">{inc.summary}</p>}
+                <h3 className="text-[15px] font-semibold text-label-primary">{inc.title}</h3>
+                {inc.summary && <p className="text-[13px] text-label-secondary line-clamp-1">{stripHtmlToText(inc.summary)}</p>}
               </div>
 
               <div className="text-right shrink-0 space-y-1">
                 <div className="font-mono-code text-[13px] font-semibold tabular-nums">
                   {inc.occurrence_count}× occurred
                 </div>
-                <div className="text-[11.5px] text-[var(--label-tertiary)]">
+                <div className="text-[11.5px] text-label-tertiary">
                   {formatDateTime(inc.last_occurred_at || inc.occurred_at)}
                 </div>
               </div>
@@ -217,37 +252,55 @@ export function IncidentsPage() {
       {/* Incident Detail & Occurrence Logger */}
       <SheetModal
         open={Boolean(selected)}
-        onClose={() => setSelected(null)}
+        onClose={() => { openReqRef.current += 1; setSelected(null); }}
         title={selected ? `${selected.code} — ${selected.title}` : ''}
         subtitle={selected ? `${selected.type.replace(/_/g, ' ')} · ${selected.occurrence_count} occurrence(s)` : undefined}
         maxWidth="max-w-2xl"
       >
         {selected && (
           <div className="space-y-5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <PriorityBadge priority={selected.severity} />
-                <StatusPill status={selected.status} />
+                <select
+                  aria-label="Incident status"
+                  value={selected.status}
+                  onChange={(e) => void handleStatusChange(selected.id, e.target.value)}
+                  className="h-8 px-2.5 rounded-lg bg-surface-secondary border border-separator text-[12px] cursor-pointer"
+                >
+                  <option value="ACTIVE_SOP">ACTIVE_SOP</option>
+                  <option value="INVESTIGATING">INVESTIGATING</option>
+                  <option value="IN_PROGRESS">IN_PROGRESS</option>
+                  <option value="RESOLVED">RESOLVED</option>
+                  <option value="PERMANENTLY_FIXED">PERMANENTLY_FIXED</option>
+                  <option value="CLOSED">CLOSED</option>
+                </select>
               </div>
-              {selected.status !== 'RESOLVED' && selected.status !== 'PERMANENTLY_FIXED' && (
-                <Button size="sm" onClick={() => handleResolve(selected.id)}>
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Mark Resolved
-                </Button>
-              )}
+              <Button size="sm" variant="destructive" onClick={() => void handleDelete(selected.id)}>
+                <Trash2 className="w-3.5 h-3.5" /> Delete
+              </Button>
             </div>
 
             <div className="space-y-3 text-[13.5px]">
-              <div className="p-3.5 rounded-xl bg-[var(--bg-surface-secondary)]/60 border border-[var(--separator)]">
-                <div className="text-[11px] font-semibold uppercase text-[var(--label-tertiary)] mb-1">Root Cause</div>
-                <p className="whitespace-pre-wrap">{selected.root_cause || 'Under investigation.'}</p>
+              <div className="p-3.5 rounded-xl bg-surface-secondary/60 border border-separator">
+                <div className="text-[11px] font-semibold uppercase text-label-tertiary mb-1">Root Cause</div>
+                {selected.root_cause && hasHtmlMarkup(selected.root_cause) ? (
+                  <RichHtmlContent html={selected.root_cause} />
+                ) : (
+                  <p className="whitespace-pre-wrap">{selected.root_cause || 'Under investigation.'}</p>
+                )}
               </div>
-              <div className="p-3.5 rounded-xl bg-[var(--bg-surface-secondary)]/60 border border-[var(--separator)]">
-                <div className="text-[11px] font-semibold uppercase text-[var(--label-tertiary)] mb-1">Resolution / SOP Playbook</div>
-                <p className="whitespace-pre-wrap">{selected.resolution_steps || 'Not documented yet.'}</p>
+              <div className="p-3.5 rounded-xl bg-surface-secondary/60 border border-separator">
+                <div className="text-[11px] font-semibold uppercase text-label-tertiary mb-1">Resolution / SOP Playbook</div>
+                {selected.resolution_steps && hasHtmlMarkup(selected.resolution_steps) ? (
+                  <RichHtmlContent html={selected.resolution_steps} />
+                ) : (
+                  <p className="whitespace-pre-wrap">{selected.resolution_steps || 'Not documented yet.'}</p>
+                )}
               </div>
             </div>
 
-            <form onSubmit={handleLogOccurrence} className="space-y-2 pt-3 border-t border-[var(--separator)]">
+            <form onSubmit={handleLogOccurrence} className="space-y-2 pt-3 border-t border-separator">
               <label className={labelClass}>Log New Recurrence</label>
               <div className="flex gap-2">
                 <input
@@ -256,22 +309,26 @@ export function IncidentsPage() {
                   placeholder="Describe what happened and mitigation taken…"
                   className={inputClass}
                 />
-                <Button type="submit">Log</Button>
+                <Button type="submit" loading={loggingOcc}>Log</Button>
               </div>
             </form>
 
             {selected.occurrences && selected.occurrences.length > 0 && (
               <div className="space-y-2">
-                <div className="text-[11.5px] font-semibold uppercase text-[var(--label-tertiary)]">
+                <div className="text-[11.5px] font-semibold uppercase text-label-tertiary">
                   Occurrence Timeline
                 </div>
                 {selected.occurrences.map((o) => (
-                  <div key={o.id} className="p-3 rounded-xl bg-[var(--bg-surface-secondary)]/55 border border-[var(--separator)] text-[12.5px]">
-                    <div className="flex justify-between text-[11.5px] text-[var(--label-tertiary)]">
+                  <div key={o.id} className="p-3 rounded-xl bg-surface-secondary/55 border border-separator text-[12.5px]">
+                    <div className="flex justify-between text-[11.5px] text-label-tertiary">
                       <span>{o.logged_by_user?.name || 'Engineer'}</span>
                       <span>{formatDateTime(o.occurred_at)}</span>
                     </div>
-                    <p className="mt-1 text-[var(--label-primary)]">{o.notes}</p>
+                    {hasHtmlMarkup(o.notes) ? (
+                      <RichHtmlContent html={o.notes} compact className="mt-1" />
+                    ) : (
+                      <p className="mt-1 text-label-primary">{o.notes}</p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -286,15 +343,11 @@ export function IncidentsPage() {
             <label className={labelClass}>Incident Title *</label>
             <input required value={title} onChange={(e) => setTitle(e.target.value)} className={inputClass} />
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className={labelClass}>Product</label>
               <select value={productId} onChange={(e) => setProductId(Number(e.target.value))} className={inputClass}>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
+                {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
             <div>
@@ -303,6 +356,7 @@ export function IncidentsPage() {
                 <option value="SYSTEM_BUG">System Bug</option>
                 <option value="CRITICAL_HOTFIX">Critical Hotfix</option>
                 <option value="RECURRING_ISSUE">Recurring Issue</option>
+                <option value="INFRASTRUCTURE">Infrastructure</option>
               </select>
             </div>
             <div>
@@ -327,9 +381,9 @@ export function IncidentsPage() {
             <label className={labelClass}>Resolution / SOP Steps</label>
             <textarea rows={2} value={resolution} onChange={(e) => setResolution(e.target.value)} className={textareaClass} />
           </div>
-          <div className="pt-2 flex justify-end gap-2 border-t border-[var(--separator)]">
+          <div className="pt-2 flex justify-end gap-2 border-t border-separator">
             <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button type="submit">Log Incident</Button>
+            <Button type="submit" loading={creating}>Log Incident</Button>
           </div>
         </form>
       </SheetModal>

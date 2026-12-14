@@ -1,7 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { FlaskConical, Plus, Download, FileSpreadsheet } from 'lucide-react';
-import { productApi, qaApi } from '../lib/api';
-import type { MasterTestCaseModule, MasterTestCaseResponse, ProductResponse } from '../types/api';
+import React, { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { FlaskConical, Plus, Download, FileSpreadsheet, FolderCog, Trash2 } from 'lucide-react';
+import { qaApi } from '@/services/api';
+import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
+import { useMasterTestCasesQuery, useQaModulesQuery } from '@/hooks/queries/usePlanningQueries';
+import { QaExcelImportButton, QaModulesModal } from '@/features/qa/QaModuleAndImportModal';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { queryKeys } from '@/lib/queryKeys';
+import { stripHtmlToText } from '@/lib/richHtml';
 import {
   Button,
   EmptyState,
@@ -12,22 +18,25 @@ import {
   inputClass,
   labelClass,
   textareaClass,
-} from '../components/ui/Primitives';
+} from '@/components/shared';
 import { TableListSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '@/context/ConfirmContext';
 
 export function QaPage() {
   const { toast } = useToast();
-  const [items, setItems] = useState<MasterTestCaseResponse[]>([]);
-  const [modules, setModules] = useState<MasterTestCaseModule[]>([]);
-  const [products, setProducts] = useState<ProductResponse[]>([]);
+  const confirm = useConfirm();
+  const queryClient = useQueryClient();
   const [productFilter, setProductFilter] = useState('');
   const [priority, setPriority] = useState('');
   const [behavior, setBehavior] = useState('');
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
+  const debouncedSearch = useDebouncedValue(search.trim(), 220);
+  const [downloading, setDownloading] = useState<'template' | 'export' | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [modulesOpen, setModulesOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [moduleId, setModuleId] = useState(1);
   const [formPriority, setFormPriority] = useState('high');
@@ -35,39 +44,28 @@ export function QaPage() {
   const [steps, setSteps] = useState('');
   const [expected, setExpected] = useState('');
 
-  useEffect(() => {
-    productApi.list().then(setProducts).catch(() => {});
-    qaApi.listModules().then((m) => {
-      setModules(m);
-      if (m.length > 0) setModuleId(m[0].id);
-    }).catch(() => {});
-  }, []);
+  const { data: products = [] } = useProductsQuery();
+  const { data: modules = [] } = useQaModulesQuery();
+  const masterQuery = useMasterTestCasesQuery({
+    product_id: productFilter || undefined,
+    priority: priority || undefined,
+    behavior: behavior || undefined,
+    search: debouncedSearch || undefined,
+    limit: 100,
+  });
+  const items = masterQuery.data?.items ?? [];
+  const loading = masterQuery.isLoading;
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await qaApi.listMaster({
-        product_id: productFilter || undefined,
-        priority: priority || undefined,
-        behavior: behavior || undefined,
-        search: search || undefined,
-        limit: 100,
-      });
-      setItems(res.items);
-    } catch (err) {
-      toast('Could not load master test cases', 'error', err instanceof Error ? err.message : '');
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (modules.length > 0 && !modules.some((m) => m.id === moduleId)) {
+      setModuleId(modules[0].id);
     }
-  }, [productFilter, priority, behavior, search, toast]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  }, [modules, moduleId]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || creating) return;
+    setCreating(true);
     try {
       await qaApi.createMaster({
         module_id: moduleId,
@@ -82,9 +80,29 @@ export function QaPage() {
       setTitle('');
       setSteps('');
       setExpected('');
-      load();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.qa.all });
     } catch (err) {
       toast('Could not create test case', 'error', err instanceof Error ? err.message : '');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleDownload = async (kind: 'template' | 'export') => {
+    setDownloading(kind);
+    try {
+      if (kind === 'template') {
+        await qaApi.downloadTemplate();
+      } else {
+        await qaApi.exportExcel({
+          product_id: productFilter || undefined,
+          search: debouncedSearch || undefined,
+        });
+      }
+    } catch (err) {
+      toast('Download failed', 'error', err instanceof Error ? err.message : '');
+    } finally {
+      setDownloading(null);
     }
   };
 
@@ -93,23 +111,42 @@ export function QaPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-[20px] font-semibold font-display">QA Master Test Cases</h2>
-          <p className="text-[13px] text-[var(--label-secondary)]">
+          <p className="text-[13px] text-label-secondary">
             Reusable regression test library organized by module, with Excel import/export.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <a
-            href={qaApi.templateUrl}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] bg-[var(--bg-surface)] border border-[var(--separator)] text-[13px] font-medium hover:bg-[var(--bg-surface-secondary)]"
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setModulesOpen(true)}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] bg-surface border border-separator text-[13px] font-medium hover:bg-surface-secondary cursor-pointer"
           >
-            <FileSpreadsheet className="w-4 h-4 text-[var(--sys-green)]" /> Template
-          </a>
-          <a
-            href={qaApi.exportUrl}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] bg-[var(--bg-surface)] border border-[var(--separator)] text-[13px] font-medium hover:bg-[var(--bg-surface-secondary)]"
+            <FolderCog className="w-4 h-4 text-sys-indigo" /> Modules
+          </button>
+          <QaExcelImportButton
+            productId={productFilter}
+            onImported={async () => {
+              await queryClient.invalidateQueries({ queryKey: queryKeys.qa.all });
+            }}
+          />
+          <button
+            type="button"
+            disabled={downloading !== null}
+            onClick={() => void handleDownload('template')}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] bg-surface border border-separator text-[13px] font-medium hover:bg-surface-secondary cursor-pointer disabled:opacity-50"
           >
-            <Download className="w-4 h-4" /> Export
-          </a>
+            <FileSpreadsheet className="w-4 h-4 text-sys-green" />{' '}
+            {downloading === 'template' ? 'Downloading…' : 'Template'}
+          </button>
+          <button
+            type="button"
+            disabled={downloading !== null}
+            onClick={() => void handleDownload('export')}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] bg-surface border border-separator text-[13px] font-medium hover:bg-surface-secondary cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-4 h-4" />{' '}
+            {downloading === 'export' ? 'Exporting…' : 'Export'}
+          </button>
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="w-4 h-4" /> New Test Case
           </Button>
@@ -121,7 +158,7 @@ export function QaPage() {
           <select
             value={productFilter}
             onChange={(e) => setProductFilter(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[13px] cursor-pointer"
+            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
           >
             <option value="">All Products</option>
             {products.map((p) => (
@@ -133,7 +170,7 @@ export function QaPage() {
           <select
             value={priority}
             onChange={(e) => setPriority(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[13px] cursor-pointer"
+            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
           >
             <option value="">All Priorities</option>
             <option value="critical">Critical</option>
@@ -144,7 +181,7 @@ export function QaPage() {
           <select
             value={behavior}
             onChange={(e) => setBehavior(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[13px] cursor-pointer"
+            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
           >
             <option value="">All Behaviors</option>
             <option value="positive">Positive</option>
@@ -171,7 +208,7 @@ export function QaPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[var(--separator)] bg-[var(--bg-surface-secondary)]/55 text-[11.5px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
+                <tr className="border-b border-separator bg-surface-secondary/55 text-[11.5px] font-semibold uppercase tracking-wider text-label-tertiary">
                   <th className="py-3 pl-5 pr-3">Test Case</th>
                   <th className="py-3 px-3 w-48">Module</th>
                   <th className="py-3 px-3 w-28">Behavior</th>
@@ -179,26 +216,26 @@ export function QaPage() {
                   <th className="py-3 pl-3 pr-5 w-44">Author</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--separator)] text-[13.5px]">
+              <tbody className="divide-y divide-separator text-[13.5px]">
                 {items.map((tc) => (
-                  <tr key={tc.id} className="hover:bg-[var(--bg-hover)] transition-colors">
+                  <tr key={tc.id} className="hover:bg-hover transition-colors">
                     <td className="py-3.5 pl-5 pr-3">
-                      <div className="font-medium text-[var(--label-primary)]">{tc.title}</div>
+                      <div className="font-medium text-label-primary">{tc.title}</div>
                       {tc.expected_result && (
-                        <div className="text-[12px] text-[var(--label-secondary)] mt-0.5 line-clamp-1">
-                          Expected: {tc.expected_result}
+                        <div className="text-[12px] text-label-secondary mt-0.5 line-clamp-1">
+                          Expected: {stripHtmlToText(tc.expected_result)}
                         </div>
                       )}
                     </td>
-                    <td className="py-3.5 px-3 text-[13px] text-[var(--label-secondary)]">
+                    <td className="py-3.5 px-3 text-[13px] text-label-secondary">
                       {tc.module?.name || 'General'}
                     </td>
                     <td className="py-3.5 px-3">
                       <span
                         className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-full ${
                           tc.behavior === 'positive'
-                            ? 'bg-[var(--sys-green)]/12 text-[var(--sys-green)]'
-                            : 'bg-[var(--sys-red)]/12 text-[var(--sys-red)]'
+                            ? 'bg-sys-green/12 text-sys-green'
+                            : 'bg-sys-red/12 text-sys-red'
                         }`}
                       >
                         {tc.behavior}
@@ -207,8 +244,34 @@ export function QaPage() {
                     <td className="py-3.5 px-3">
                       <PriorityBadge priority={tc.priority} />
                     </td>
-                    <td className="py-3.5 pl-3 pr-5 text-[13px] text-[var(--label-secondary)]">
-                      {tc.created_by_name}
+                    <td className="py-3.5 pl-3 pr-5 text-[13px] text-label-secondary">
+                      <div className="flex items-center justify-between gap-2">
+                        <span>{tc.created_by_name}</span>
+                        <button
+                          type="button"
+                          title="Delete master test case"
+                          onClick={() =>
+                            void confirm({
+                              title: 'Hapus Master Test Case?',
+                              description: `Test case "${tc.title}" akan dihapus permanen dari repositori QA.`,
+                              confirmLabel: 'Hapus',
+                              destructive: true,
+                              onConfirm: async () => {
+                                try {
+                                  await qaApi.deleteMaster(tc.id);
+                                  toast('Test case deleted', 'info');
+                                  await queryClient.invalidateQueries({ queryKey: queryKeys.qa.all });
+                                } catch (err) {
+                                  toast('Delete failed', 'error', err instanceof Error ? err.message : '');
+                                }
+                              },
+                            })
+                          }
+                          className="p-1 rounded text-label-tertiary hover:text-sys-red hover:bg-sys-red/10 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -225,7 +288,7 @@ export function QaPage() {
             <label className={labelClass}>Test Case Title *</label>
             <input required value={title} onChange={(e) => setTitle(e.target.value)} className={inputClass} />
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className={labelClass}>Module</label>
               <select value={moduleId} onChange={(e) => setModuleId(Number(e.target.value))} className={inputClass}>
@@ -261,12 +324,22 @@ export function QaPage() {
             <label className={labelClass}>Expected Result</label>
             <textarea rows={2} value={expected} onChange={(e) => setExpected(e.target.value)} className={textareaClass} />
           </div>
-          <div className="pt-2 flex justify-end gap-2 border-t border-[var(--separator)]">
+          <div className="pt-2 flex justify-end gap-2 border-t border-separator">
             <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button type="submit">Save Test Case</Button>
+            <Button type="submit" loading={creating}>Save Test Case</Button>
           </div>
         </form>
       </SheetModal>
+
+      <QaModulesModal
+        open={modulesOpen}
+        onClose={() => setModulesOpen(false)}
+        modules={modules}
+        products={products}
+        onChanged={async () => {
+          await queryClient.invalidateQueries({ queryKey: queryKeys.qa.all });
+        }}
+      />
     </div>
   );
 }

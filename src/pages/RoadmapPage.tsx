@@ -1,8 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { Map, Plus, Link2, Trash2 } from 'lucide-react';
-import { productApi, roadmapApi } from '../lib/api';
-import type { ProductResponse, RoadmapQuarterGroup } from '../types/api';
+import { roadmapApi } from '@/services/api';
+import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
+import { useRoadmapQuery } from '@/hooks/queries/usePlanningQueries';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { queryKeys } from '@/lib/queryKeys';
 import type { WorkspaceOutletContext } from '../components/layout/AppShell';
 import {
   Button,
@@ -15,19 +19,22 @@ import {
   inputClass,
   labelClass,
   textareaClass,
-} from '../components/ui/Primitives';
+} from '@/components/shared';
 import { TableListSkeleton } from '../components/ui/PageSkeletons';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '@/context/ConfirmContext';
 
 export function RoadmapPage() {
   const { openTaskInspector } = useOutletContext<WorkspaceOutletContext>();
   const { toast } = useToast();
+  const confirm = useConfirm();
+  const queryClient = useQueryClient();
 
-  const [groups, setGroups] = useState<RoadmapQuarterGroup[]>([]);
-  const [products, setProducts] = useState<ProductResponse[]>([]);
   const [productFilter, setProductFilter] = useState('');
+  const [releaseStatus, setReleaseStatus] = useState('');
+  const [phaseFilter, setPhaseFilter] = useState('');
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
+  const debouncedSearch = useDebouncedValue(search.trim(), 220);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [feature, setFeature] = useState('');
@@ -38,35 +45,28 @@ export function RoadmapPage() {
   const [taskLevel, setTaskLevel] = useState('M');
   const [estPoints, setEstPoints] = useState(13);
 
-  useEffect(() => {
-    productApi.list().then((p) => {
-      setProducts(p);
-      if (p.length > 0) setProductId(p[0].id);
-    }).catch(() => {});
-  }, []);
+  const { data: products = [] } = useProductsQuery();
+  const roadmapQuery = useRoadmapQuery({
+    product_id: productFilter || undefined,
+    status: releaseStatus || undefined,
+    phase: phaseFilter || undefined,
+    search: debouncedSearch || undefined,
+  });
+  const groups = roadmapQuery.data ?? [];
+  const loading = roadmapQuery.isLoading;
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await roadmapApi.list({
-        product_id: productFilter || undefined,
-        search: search || undefined,
-      });
-      setGroups(res);
-    } catch (err) {
-      toast('Could not load roadmap', 'error', err instanceof Error ? err.message : '');
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (products.length > 0 && !products.some((p) => p.id === productId)) {
+      setProductId(products[0].id);
     }
-  }, [productFilter, search, toast]);
+  }, [products, productId]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const [creating, setCreating] = useState(false);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!feature.trim()) return;
+    if (!feature.trim() || creating) return;
+    setCreating(true);
     try {
       await roadmapApi.create({
         product_id: productId,
@@ -81,20 +81,30 @@ export function RoadmapPage() {
       setCreateOpen(false);
       setFeature('');
       setUserStory('');
-      load();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.roadmap.all });
     } catch (err) {
       toast('Could not add roadmap item', 'error', err instanceof Error ? err.message : '');
+    } finally {
+      setCreating(false);
     }
   };
 
   const handleDelete = async (id: number) => {
-    try {
-      await roadmapApi.delete(id);
-      toast('Roadmap item deleted', 'info');
-      load();
-    } catch (err) {
-      toast('Delete failed', 'error', err instanceof Error ? err.message : '');
-    }
+    await confirm({
+      title: 'Hapus Roadmap Item?',
+      description: 'Milestone roadmap ini akan dihapus permanen.',
+      confirmLabel: 'Hapus',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await roadmapApi.delete(id);
+          toast('Roadmap item deleted', 'info');
+          await queryClient.invalidateQueries({ queryKey: queryKeys.roadmap.all });
+        } catch (err) {
+          toast('Delete failed', 'error', err instanceof Error ? err.message : '');
+        }
+      },
+    });
   };
 
   return (
@@ -102,7 +112,7 @@ export function RoadmapPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-[20px] font-semibold font-display">Product Roadmap</h2>
-          <p className="text-[13px] text-[var(--label-secondary)]">
+          <p className="text-[13px] text-label-secondary">
             Quarterly feature milestones with live progress computed automatically from linked tasks.
           </p>
         </div>
@@ -112,19 +122,43 @@ export function RoadmapPage() {
       </div>
 
       <div className="apple-card p-3 flex flex-wrap items-center justify-between gap-3">
-        <select
-          aria-label="Filter by product"
-          value={productFilter}
-          onChange={(e) => setProductFilter(e.target.value)}
-          className="h-9 px-3 rounded-[10px] bg-[var(--bg-surface-secondary)] border border-[var(--separator)] text-[13px] cursor-pointer"
-        >
-          <option value="">All Products</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            aria-label="Filter by product"
+            value={productFilter}
+            onChange={(e) => setProductFilter(e.target.value)}
+            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
+          >
+            <option value="">All Products</option>
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter by release status"
+            value={releaseStatus}
+            onChange={(e) => setReleaseStatus(e.target.value)}
+            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
+          >
+            <option value="">All Release Status</option>
+            <option value="planned">Planned</option>
+            <option value="in_progress">In Progress</option>
+            <option value="released">Released</option>
+          </select>
+          <select
+            aria-label="Filter by phase"
+            value={phaseFilter}
+            onChange={(e) => setPhaseFilter(e.target.value)}
+            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
+          >
+            <option value="">All Phases</option>
+            <option value="drafting">Drafting</option>
+            <option value="development">Development</option>
+            <option value="production">Production</option>
+          </select>
+        </div>
         <SearchField value={search} onChange={setSearch} placeholder="Search features…" className="w-full sm:w-64" />
       </div>
 
@@ -145,10 +179,10 @@ export function RoadmapPage() {
           {groups.map((grp) => (
             <section key={`${grp.year}-Q${grp.quarter}`} className="space-y-3">
               <div className="flex items-center gap-2.5">
-                <span className="px-3 py-1 rounded-full bg-[var(--sys-blue)] text-white text-[12.5px] font-semibold tabular-nums">
+                <span className="px-3 py-1 rounded-full bg-sys-blue text-white text-[12.5px] font-semibold tabular-nums">
                   Q{grp.quarter} {grp.year}
                 </span>
-                <span className="text-[12.5px] text-[var(--label-secondary)] tabular-nums">
+                <span className="text-[12.5px] text-label-secondary tabular-nums">
                   {grp.count} milestone{grp.count === 1 ? '' : 's'}
                 </span>
               </div>
@@ -158,13 +192,13 @@ export function RoadmapPage() {
                   <div key={item.id} className="apple-card p-5 space-y-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[11.5px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-surface-secondary)] text-[var(--label-secondary)]">
+                        <span className="text-[11.5px] font-semibold px-2 py-0.5 rounded-md bg-surface-secondary text-label-secondary">
                           {item.product_name}
                         </span>
                         <StatusPill status={item.phase} size="xs" />
                         <StatusPill status={item.release_status} size="xs" />
                         {item.task_level && (
-                          <span className="font-mono-code text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[var(--sys-indigo)]/10 text-[var(--sys-indigo)]">
+                          <span className="font-mono-code text-[11px] font-semibold px-1.5 py-0.5 rounded bg-sys-indigo/10 text-sys-indigo">
                             Size {item.task_level}
                           </span>
                         )}
@@ -173,16 +207,16 @@ export function RoadmapPage() {
                         type="button"
                         onClick={() => handleDelete(item.id)}
                         aria-label="Delete roadmap item"
-                        className="text-[var(--label-tertiary)] hover:text-[var(--sys-red)] p-1 cursor-pointer"
+                        className="text-label-tertiary hover:text-sys-red p-1 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
 
                     <div>
-                      <h3 className="text-[15.5px] font-semibold text-[var(--label-primary)]">{item.feature}</h3>
+                      <h3 className="text-[15.5px] font-semibold text-label-primary">{item.feature}</h3>
                       {item.user_story && (
-                        <p className="text-[13px] text-[var(--label-secondary)] mt-1 leading-relaxed">
+                        <p className="text-[13px] text-label-secondary mt-1 leading-relaxed">
                           {item.user_story}
                         </p>
                       )}
@@ -190,7 +224,7 @@ export function RoadmapPage() {
 
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-[12px]">
-                        <span className="text-[var(--label-secondary)]">
+                        <span className="text-label-secondary">
                           Completion {item.linked_task_count > 0 ? '(Live tasks auto-calc)' : '(Manual)'}
                         </span>
                         <span className="font-mono-code font-semibold tabular-nums">{item.progress}%</span>
@@ -202,8 +236,8 @@ export function RoadmapPage() {
                     </div>
 
                     {item.linked_tasks.length > 0 && (
-                      <div className="pt-2.5 border-t border-[var(--separator)] space-y-1.5">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)] flex items-center gap-1">
+                      <div className="pt-2.5 border-t border-separator space-y-1.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-label-tertiary flex items-center gap-1">
                           <Link2 className="w-3 h-3" /> Linked Tasks ({item.linked_tasks.length})
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -212,9 +246,9 @@ export function RoadmapPage() {
                               key={lt.id}
                               type="button"
                               onClick={() => openTaskInspector(lt.task_id)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface-secondary)] hover:bg-[var(--bg-surface-tertiary)] text-[12px] cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-secondary hover:bg-surface-tertiary text-[12px] cursor-pointer"
                             >
-                              <span className="font-mono-code text-[11px] text-[var(--sys-blue)]">{lt.task_code}</span>
+                              <span className="font-mono-code text-[11px] text-sys-blue">{lt.task_code}</span>
                               <span className="truncate max-w-[180px]">{lt.task_title}</span>
                             </button>
                           ))}
@@ -241,7 +275,7 @@ export function RoadmapPage() {
             <label className={labelClass}>Feature Name *</label>
             <input required value={feature} onChange={(e) => setFeature(e.target.value)} className={inputClass} placeholder="e.g., Automated Reconciliation Engine" />
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className={labelClass}>Product</label>
               <select value={productId} onChange={(e) => setProductId(Number(e.target.value))} className={inputClass}>
@@ -286,11 +320,11 @@ export function RoadmapPage() {
             <label className={labelClass}>User Story / Outcome</label>
             <textarea rows={3} value={userStory} onChange={(e) => setUserStory(e.target.value)} className={textareaClass} placeholder="As a [persona], I want [capability] so that [outcome]…" />
           </div>
-          <div className="pt-2 flex justify-end gap-2 border-t border-[var(--separator)]">
+          <div className="pt-2 flex justify-end gap-2 border-t border-separator">
             <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">Add Milestone</Button>
+            <Button type="submit" loading={creating}>Add Milestone</Button>
           </div>
         </form>
       </SheetModal>

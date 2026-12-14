@@ -1,10 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Inbox as InboxIcon, CheckCheck, Trash2 } from 'lucide-react';
-import { inboxApi } from '../lib/api';
-import type { InboxListResponse, InboxResponse } from '../types/api';
-import type { WorkspaceOutletContext } from '../components/layout/AppShell';
-import { formatRelativeTime } from '../lib/utils';
+import { useQueryClient } from '@tanstack/react-query';
+import { Inbox as InboxIcon, CheckCheck, Trash2, Archive } from 'lucide-react';
+import { inboxApi } from '@/services/api';
+import { useInfiniteInboxQuery } from '@/hooks/queries/useOperationsQueries';
+import { queryKeys } from '@/lib/queryKeys';
+import type { InboxResponse } from '@/types';
+import type { WorkspaceOutletContext } from '@/components/layout/AppShell';
+import { formatRelativeTime } from '@/lib/utils';
+import { stripHtmlToText } from '@/lib/richHtml';
 import {
   Avatar,
   Button,
@@ -12,130 +16,211 @@ import {
   SegmentedControl,
   Skeleton,
   StatusPill,
-} from '../components/ui/Primitives';
-import { useToast } from '../context/ToastContext';
+} from '@/components/shared';
+import { useToast } from '@/context/ToastContext';
+import { useConfirm } from '@/context/ConfirmContext';
+
+type InboxTab = 'primary' | 'other' | 'cleared';
 
 export function InboxPage() {
   const { openTaskInspector } = useOutletContext<WorkspaceOutletContext>();
   const { toast } = useToast();
-  const [type, setType] = useState<'primary' | 'other'>('primary');
-  const [data, setData] = useState<InboxListResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const confirm = useConfirm();
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState<InboxTab>('primary');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await inboxApi.list({ type, is_cleared: false });
-      setData(res);
-    } catch (err) {
-      toast('Could not load inbox', 'error', err instanceof Error ? err.message : '');
-    } finally {
-      setLoading(false);
-    }
-  }, [type, toast]);
+  const queryParams = useMemo(
+    () =>
+      tab === 'cleared'
+        ? { is_cleared: true, limit: 20 }
+        : { type: tab, is_cleared: false, limit: 20 },
+    [tab]
+  );
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const inboxQuery = useInfiniteInboxQuery(queryParams);
+  const firstPage = inboxQuery.data?.pages[0] ?? null;
+  const items = useMemo(
+    () => inboxQuery.data?.pages.flatMap((p) => p.inboxes ?? []) ?? [],
+    [inboxQuery.data]
+  );
+  const loading = inboxQuery.isLoading;
+
+  const invalidateInbox = () => queryClient.invalidateQueries({ queryKey: queryKeys.inbox.all });
 
   const handleOpen = async (item: InboxResponse) => {
     if (!item.is_read) {
       await inboxApi.markRead(item.id).catch(() => {});
-      load();
+      await invalidateInbox();
     }
     if (item.task_id) openTaskInspector(item.task_id);
   };
 
   const handleClear = async (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
-    await inboxApi.clear(id).catch(() => {});
-    load();
+    try {
+      await inboxApi.clear(id);
+      await invalidateInbox();
+    } catch (err) {
+      toast('Failed to clear notification', 'error', err instanceof Error ? err.message : '');
+    }
   };
 
   const handleReadAll = async () => {
-    await inboxApi.markAllRead(type).catch(() => {});
-    toast('Marked all as read', 'success');
-    load();
+    try {
+      await inboxApi.markAllRead(tab === 'cleared' ? undefined : tab);
+      toast('Marked all as read', 'success');
+      await invalidateInbox();
+    } catch (err) {
+      toast('Failed to mark all as read', 'error', err instanceof Error ? err.message : '');
+    }
+  };
+
+  const handleClearAll = async () => {
+    await confirm({
+      title: 'Bersihkan semua notifikasi?',
+      description: 'Semua notifikasi aktif pada tab ini akan dipindahkan ke tab Cleared.',
+      confirmLabel: 'Clear All',
+      onConfirm: async () => {
+        try {
+          await inboxApi.clearAll(tab === 'cleared' ? undefined : tab);
+          toast('All inbox notifications cleared', 'info');
+          await invalidateInbox();
+        } catch (err) {
+          toast('Failed to clear inbox', 'error', err instanceof Error ? err.message : '');
+        }
+      },
+    });
   };
 
   return (
-    <div className="space-y-5 max-w-4xl">
+    <div className="space-y-5 w-full">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h2 className="text-[20px] font-semibold font-display">Inbox</h2>
-          <p className="text-[13px] text-[var(--label-secondary)]">
-            Mentions & comments land in Primary; status and GitLab updates land in Other.
+          <p className="text-[13px] text-label-secondary">
+            Mentions &amp; comments land in Primary; status and GitLab updates land in Other.
           </p>
         </div>
-        <Button variant="secondary" size="sm" onClick={handleReadAll}>
-          <CheckCheck className="w-4 h-4" /> Mark All Read
-        </Button>
+        {tab !== 'cleared' && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button variant="secondary" size="sm" onClick={handleReadAll}>
+              <CheckCheck className="w-4 h-4" /> Mark All Read
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={items.length === 0}
+              onClick={() => void handleClearAll()}
+            >
+              <Archive className="w-4 h-4" /> Clear All
+            </Button>
+          </div>
+        )}
       </div>
 
-      <SegmentedControl
-        value={type}
-        onChange={setType}
-        options={[
-          { value: 'primary', label: 'Primary (Mentions & Comments)', badge: data?.primary_unread_count || 0 },
-          { value: 'other', label: 'Other (Status & System)', badge: data?.other_unread_count || 0 },
-        ]}
-      />
+      <div className="overflow-x-auto max-w-full">
+        <SegmentedControl
+          value={tab}
+          onChange={setTab}
+          options={[
+            {
+              value: 'primary',
+              label: 'Primary',
+              badge: firstPage?.primary_unread_count || 0,
+            },
+            {
+              value: 'other',
+              label: 'Other',
+              badge: firstPage?.other_unread_count || 0,
+            },
+            {
+              value: 'cleared',
+              label: 'Cleared',
+            },
+          ]}
+        />
+      </div>
 
       {loading ? (
         <Skeleton className="h-64 w-full" />
-      ) : !data || data.inboxes.length === 0 ? (
+      ) : items.length === 0 ? (
         <EmptyState
           icon={<InboxIcon className="w-6 h-6" />}
-          title="Inbox Zero — You’re all caught up!"
-          description="New comments, mentions, and task status transitions will appear right here."
+          title={tab === 'cleared' ? 'No cleared notifications' : 'Inbox Zero — You’re all caught up!'}
+          description={
+            tab === 'cleared'
+              ? 'Cleared notifications will be archived here for reference.'
+              : 'New comments, mentions, and task status transitions will appear right here.'
+          }
         />
       ) : (
-        <div className="apple-card divide-y divide-[var(--separator)] overflow-hidden">
-          {data.inboxes.map((item) => (
-            <div
-              key={item.id}
-              onClick={() => handleOpen(item)}
-              className={`p-4 flex items-start justify-between gap-4 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer ${
-                !item.is_read ? 'bg-[var(--sys-blue)]/[0.04]' : ''
-              }`}
-            >
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="relative mt-0.5">
-                  <Avatar name={item.activity?.user_name || 'System'} src={item.activity?.profile_picture} size="sm" />
-                  {!item.is_read && (
-                    <span className="w-2.5 h-2.5 rounded-full bg-[var(--sys-blue)] ring-2 ring-[var(--bg-surface)] absolute -top-0.5 -right-0.5" />
-                  )}
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[13.5px] font-semibold text-[var(--label-primary)]">
-                      {item.task_title || `Task #${item.task_id}`}
-                    </span>
-                    {item.task_status && <StatusPill status={item.task_status} size="xs" />}
-                  </div>
-                  <p className="text-[13px] text-[var(--label-secondary)] leading-snug">
-                    <span className="font-medium text-[var(--label-primary)]">
-                      {item.activity?.user_name}:{' '}
-                    </span>
-                    {item.activity?.content}
-                  </p>
-                  <div className="text-[11.5px] text-[var(--label-tertiary)]">
-                    {formatRelativeTime(item.created_at)}
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={(e) => handleClear(e, item.id)}
-                title="Clear notification"
-                aria-label="Clear notification"
-                className="p-1.5 rounded-lg text-[var(--label-tertiary)] hover:text-[var(--sys-red)] hover:bg-[var(--sys-red)]/10 cursor-pointer shrink-0"
+        <div className="space-y-3">
+          <div className="apple-card divide-y divide-separator overflow-hidden">
+            {items.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => handleOpen(item)}
+                className={`p-3.5 sm:p-4 flex items-start justify-between gap-3 sm:gap-4 hover:bg-hover transition-colors cursor-pointer ${
+                  !item.is_read && tab !== 'cleared' ? 'bg-sys-blue/[0.04]' : ''
+                }`}
               >
-                <Trash2 className="w-4 h-4" />
-              </button>
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <div className="relative mt-0.5 shrink-0">
+                    <Avatar
+                      name={item.activity?.user?.name || item.activity?.user_name || 'System'}
+                      src={item.activity?.user?.profile_picture || item.activity?.profile_picture}
+                      size="sm"
+                    />
+                    {!item.is_read && tab !== 'cleared' && (
+                      <span className="w-2.5 h-2.5 rounded-full bg-sys-blue ring-2 ring-surface absolute -top-0.5 -right-0.5" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="text-[13.5px] font-semibold text-label-primary break-words">
+                        {item.task_title || `Task #${item.task_id}`}
+                      </span>
+                      {item.task_status && <StatusPill status={item.task_status} size="xs" />}
+                    </div>
+                    <p className="text-[13px] text-label-secondary leading-snug break-words [overflow-wrap:anywhere] line-clamp-3">
+                      <span className="font-medium text-label-primary">
+                        {item.activity?.user?.name || item.activity?.user_name || 'System'}:{' '}
+                      </span>
+                      {stripHtmlToText(item.activity?.content || '')}
+                    </p>
+                    <div className="text-[11.5px] text-label-tertiary">
+                      {formatRelativeTime(item.created_at)}
+                    </div>
+                  </div>
+                </div>
+
+                {tab !== 'cleared' && (
+                  <button
+                    type="button"
+                    onClick={(e) => handleClear(e, item.id)}
+                    title="Clear notification"
+                    aria-label="Clear notification"
+                    className="p-1.5 rounded-lg text-label-tertiary hover:text-sys-red hover:bg-sys-red/10 cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {inboxQuery.hasNextPage && (
+            <div className="flex justify-center pt-1">
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={inboxQuery.isFetchingNextPage}
+                onClick={() => void inboxQuery.fetchNextPage()}
+              >
+                Load More Notifications
+              </Button>
             </div>
-          ))}
+          )}
         </div>
       )}
     </div>
