@@ -7,7 +7,14 @@ import {
   matchesLeadDivision,
   type DashboardPovId,
 } from '@/lib/dashboardPov';
-import { DEFAULT_TASK_STATUSES, UIUX_TASK_STATUSES, getStatusMeta } from '@/lib/status';
+import {
+  DEFAULT_TASK_STATUSES,
+  MARKETING_TASK_STATUSES,
+  UIUX_TASK_STATUSES,
+  getStatusMeta,
+} from '@/lib/status';
+import { mapTasksToQueueItems } from '@/features/tasks/views/useTasksBoardActions';
+import { isMarketingTask } from '@/lib/marketing';
 import type {
   KPIDashboardResponse,
   ProductResponse,
@@ -76,10 +83,21 @@ export function useDashboardViewModel({
   );
 
   const povTasks = useMemo<TaskQueueItem[]>(() => {
+    const isMarketingRoom = Boolean(povMeta.isMarketingRoom);
     const base = !isCurrentPeriod && povMeta.category === 'staff'
-      ? scopedTasks
+      ? (isMarketingRoom ? scopedTasks.filter((t) => isMarketingTask(t)) : scopedTasks)
       : scopedTasks.filter((t) => {
-      if (!isActiveWorkflowStatus(t.status, povMeta.isUiUxRoom)) return false;
+      if (!isActiveWorkflowStatus(t.status, povMeta.isUiUxRoom, isMarketingRoom)) return false;
+
+      if (pov === 'lead_marketing') {
+        return isMarketingTask(t);
+      }
+
+      if (pov === 'staff_marketing') {
+        if (!isMarketingTask(t)) return false;
+        if (!user) return true;
+        return t.assignees?.some((a) => a.user_id === user.id) || false;
+      }
 
       if (pov === 'lead_uiux') {
         const s = t.status.toLowerCase();
@@ -121,49 +139,22 @@ export function useDashboardViewModel({
       return true;
     });
 
-    const sourceItems: TaskQueueItem[] =
-      base.length > 0
-        ? base.map((t) => ({
-            id: t.id,
-            taskCode: t.task_code,
-            title: t.title,
-            status: t.status,
-            priority: t.priority,
-            dueDate: t.due_date,
-            productName: t.product_name,
-            points: t.total_points,
-            daysStale: staleDaysByTaskId.get(t.id),
-            isUrgent: (t.priority || '').toLowerCase() === 'urgent',
-            assignees: (t.assignees || []).map((a) => ({
-              userId: a.user_id,
-              name: a.user_name,
-              profilePicture: a.profile_picture,
-              roleName: a.role_name,
-            })),
-            subtasks: (t.subtasks || []).map((s) => ({
-              id: s.id,
-              subtaskCode: s.subtask_code,
-              title: s.title,
-              status: s.status,
-              priority: s.priority,
-              dueDate: s.due_date,
-              points: s.total_points,
-              assignees: (s.assignees || []).map((a) => ({
-                userId: a.user_id,
-                name: a.user_name,
-                profilePicture: a.profile_picture,
-              })),
-            })),
-          }))
-        : [];
+    const sourceItems: TaskQueueItem[] = mapTasksToQueueItems(base, {
+      isMarketingMode: isMarketingRoom,
+    }).map((item, idx) => ({
+      ...item,
+      daysStale: staleDaysByTaskId.get(base[idx].id),
+      isUrgent: (base[idx].priority || '').toLowerCase() === 'urgent',
+    }));
 
     return sourceItems.sort((a, b) => {
       const rankDiff =
-        getTaskSortRank(a.status, povMeta.isUiUxRoom) - getTaskSortRank(b.status, povMeta.isUiUxRoom);
+        getTaskSortRank(a.status, povMeta.isUiUxRoom, isMarketingRoom) -
+        getTaskSortRank(b.status, povMeta.isUiUxRoom, isMarketingRoom);
       if (rankDiff !== 0) return rankDiff;
       return (b.daysStale || 0) - (a.daysStale || 0);
     });
-  }, [scopedTasks, pov, povMeta.category, povMeta.isUiUxRoom, user, staleDaysByTaskId, dashboard, isCurrentPeriod]);
+  }, [scopedTasks, pov, povMeta.category, povMeta.isUiUxRoom, povMeta.isMarketingRoom, user, staleDaysByTaskId, dashboard, isCurrentPeriod]);
 
   const staffScopedTasks = useMemo(() => {
     if (!selectedStaffId) return povTasks;
@@ -177,7 +168,11 @@ export function useDashboardViewModel({
 
   const statusTabOptions = useMemo(() => {
     const counts = new Map<string, { label: string; count: number; dotColor: string }>();
-    const roleStatuses = povMeta.isUiUxRoom ? UIUX_TASK_STATUSES : DEFAULT_TASK_STATUSES;
+    const roleStatuses = povMeta.isMarketingRoom
+      ? MARKETING_TASK_STATUSES
+      : povMeta.isUiUxRoom
+        ? UIUX_TASK_STATUSES
+        : DEFAULT_TASK_STATUSES;
 
     roleStatuses.forEach((st) => {
       const key = st.toLowerCase().trim();

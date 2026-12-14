@@ -31,3 +31,5 @@ export { AsyncBoundary } from './AsyncBoundary';
 export { RichHtmlContent } from './RichHtmlContent';
 export { KpiBreakdownSheet, type KpiBreakdownSheetProps } from './KpiBreakdownSheet';
 export { ErrorBoundary } from './ErrorBoundary';
+export { MarketingCategoryPointsPicker } from './MarketingCategoryPointsPicker';
+export { ManageMarketingCategoriesModal } from './ManageMarketingCategoriesModal';

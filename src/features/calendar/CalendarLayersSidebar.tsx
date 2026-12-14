@@ -1,12 +1,17 @@
 import { Check, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { CALENDAR_LAYERS, type CalendarLayerId } from '@/components/calendar/calendarTypes';
+import {
+  CALENDAR_LAYERS,
+  MARKETING_CALENDAR_LAYERS,
+  type CalendarLayerId,
+} from '@/components/calendar/calendarTypes';
 
 interface CalendarLayersBodyProps {
   activeLayers: Set<CalendarLayerId>;
   layerCounts: Map<CalendarLayerId, number>;
   refreshing: boolean;
+  isMarketingMode?: boolean;
   onToggleLayer: (id: CalendarLayerId) => void;
   onToggleGroup: (group: 'events' | 'sdlc') => void;
   onSync: () => void;
@@ -16,12 +21,15 @@ export function CalendarLayersBody({
   activeLayers,
   layerCounts,
   refreshing,
+  isMarketingMode = false,
   onToggleLayer,
   onToggleGroup,
   onSync,
 }: CalendarLayersBodyProps) {
   const eventLayers = CALENDAR_LAYERS.filter((l) => l.group === 'events');
-  const sdlcLayers = CALENDAR_LAYERS.filter((l) => l.group === 'sdlc');
+  const sdlcLayers = isMarketingMode
+    ? MARKETING_CALENDAR_LAYERS
+    : CALENDAR_LAYERS.filter((l) => l.group === 'sdlc');
 
   const renderGroup = (title: string, group: 'events' | 'sdlc', list: typeof eventLayers) => (
     <div className="space-y-1.5">
@@ -82,8 +90,8 @@ export function CalendarLayersBody({
   return (
     <div className="flex flex-col justify-between h-full gap-4">
       <div className="space-y-5">
-        {renderGroup('Team Events', 'events', eventLayers)}
-        {renderGroup('SDLC Progress', 'sdlc', sdlcLayers)}
+        {!isMarketingMode && renderGroup('Team Events', 'events', eventLayers)}
+        {renderGroup(isMarketingMode ? 'Marketing Status' : 'SDLC Progress', 'sdlc', sdlcLayers)}
       </div>
 
       <div className="pt-3 border-t border-separator flex items-center justify-between text-[11.5px] text-label-tertiary">

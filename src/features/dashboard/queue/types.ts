@@ -41,6 +41,7 @@ export interface TaskQueueListProps {
   tasks: TaskQueueItem[];
   users?: UserResponse[];
   isUiUxRoom?: boolean;
+  isMarketingMode?: boolean;
   onSelectTask: (taskId: number, subtaskId?: number) => void;
   onInlineUpdateTask?: (taskId: number, patch: TaskQueuePatch) => Promise<void> | void;
   onInlineUpdateSubtask?: (

@@ -35,7 +35,7 @@ export function CalendarPage() {
           productFilter={c.productFilter}
           onProductFilterChange={c.setProductFilter}
           productOptions={c.productOptions}
-          hasProducts={c.products.length > 0}
+          hasProducts={c.isMarketingMode ? false : c.products.length > 0}
           onToggleLeftSidebar={c.handleToggleLeftSidebar}
           onToggleRightRail={c.handleToggleRightRail}
           onToggleMobileFilters={() => c.setMobileFiltersOpen((v) => !v)}
@@ -51,6 +51,7 @@ export function CalendarPage() {
                 activeLayers={c.activeLayers}
                 layerCounts={c.layerCounts}
                 refreshing={c.refreshing}
+                isMarketingMode={c.isMarketingMode}
                 onToggleLayer={c.toggleLayer}
                 onToggleGroup={c.toggleGroup}
                 onSync={() => void c.loadAll()}

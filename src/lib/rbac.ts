@@ -43,3 +43,25 @@ export function isWorkspaceAdmin(roleName?: string | null): boolean {
   if (!norm) return false;
   return ADMIN_EXACT_ROLES.has(norm);
 }
+
+export const MARKETING_ALLOWED_PATHS = ['/', '/tasks', '/performance', '/calendar'] as const;
+
+export function isMarketingLead(roleName?: string | null): boolean {
+  const norm = normalizeRole(roleName);
+  if (!norm) return false;
+  return norm.includes('marketing lead') || norm.includes('lead marketing');
+}
+
+export function isMarketingStaff(roleName?: string | null): boolean {
+  const norm = normalizeRole(roleName);
+  if (!norm) return false;
+  return norm.includes('marketing') && !isMarketingLead(norm);
+}
+
+export function isMarketingRole(roleName?: string | null): boolean {
+  return isMarketingLead(roleName) || isMarketingStaff(roleName);
+}
+
+export function canAccessMarketingPath(pathname: string): boolean {
+  return (MARKETING_ALLOWED_PATHS as readonly string[]).includes(pathname);
+}

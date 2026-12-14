@@ -84,7 +84,7 @@ export function PerformancePage() {
             ariaLabel="Filter by role"
             value={role}
             onChange={setRole}
-            options={withAllOption('All Engineering & QA Roles', PERFORMANCE_ROLE_FILTER_OPTIONS)}
+            options={withAllOption('All Roles', PERFORMANCE_ROLE_FILTER_OPTIONS)}
           />
         </div>
         <SearchField value={search} onChange={setSearch} placeholder="Search team member…" className="w-full sm:w-64" />

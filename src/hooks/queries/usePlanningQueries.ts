@@ -41,10 +41,11 @@ export function useClickUpSprintsQuery(
   });
 }
 
-export function useRoadmapQuery(params?: Parameters<typeof roadmapApi.list>[0]) {
+export function useRoadmapQuery(params?: Parameters<typeof roadmapApi.list>[0], enabled = true) {
   return useQuery({
     queryKey: queryKeys.roadmap.list(params),
     queryFn: ({ signal }) => roadmapApi.list(params, signal),
+    enabled,
   });
 }
 
@@ -80,17 +81,21 @@ export function useMasterTestCasesQuery(params?: {
   });
 }
 
-export function useDeploymentsQuery(params?: {
-  status?: string;
-  search?: string;
-  product_id?: string | number;
-  deploy_date?: string;
-  staging_date?: string;
-  limit?: number;
-}) {
+export function useDeploymentsQuery(
+  params?: {
+    status?: string;
+    search?: string;
+    product_id?: string | number;
+    deploy_date?: string;
+    staging_date?: string;
+    limit?: number;
+  },
+  enabled = true
+) {
   return useQuery({
     queryKey: queryKeys.deployments.list(params),
     queryFn: ({ signal }) => deploymentApi.list(params, signal),
+    enabled,
   });
 }
 

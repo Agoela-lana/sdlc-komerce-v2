@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CheckCircle2 } from 'lucide-react';
 import { EmptyState } from '@/components/shared';
 import { useConfirm } from '@/context/ConfirmContext';
-import { DEFAULT_TASK_STATUSES, UIUX_TASK_STATUSES } from '@/lib/status';
+import { DEFAULT_TASK_STATUSES, MARKETING_TASK_STATUSES, UIUX_TASK_STATUSES } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { TaskQueueRow } from './TaskQueueRow';
 import type { TaskQueueListProps, TaskQueuePatch } from './types';
@@ -11,6 +11,7 @@ export function TaskQueueList({
   tasks,
   users = [],
   isUiUxRoom = false,
+  isMarketingMode = false,
   onSelectTask,
   onInlineUpdateTask,
   onInlineUpdateSubtask,
@@ -72,8 +73,13 @@ export function TaskQueueList({
   }, [tasks]);
 
   const roleStatuses = useMemo(
-    () => (isUiUxRoom ? [...UIUX_TASK_STATUSES] : [...DEFAULT_TASK_STATUSES]),
-    [isUiUxRoom]
+    () =>
+      isMarketingMode
+        ? [...MARKETING_TASK_STATUSES]
+        : isUiUxRoom
+          ? [...UIUX_TASK_STATUSES]
+          : [...DEFAULT_TASK_STATUSES],
+    [isMarketingMode, isUiUxRoom]
   );
 
   const applyPatch = (taskId: number, subtaskId: number | undefined, patch: TaskQueuePatch) => {

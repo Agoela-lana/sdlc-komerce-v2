@@ -5,7 +5,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useFcmNotification } from '@/hooks/useFcmNotification';
 import { useInboxUnreadQuery, useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
 import { queryKeys } from '@/lib/queryKeys';
-import { isWorkspaceAdmin } from '@/lib/rbac';
+import { isMarketingPreviewMode } from '@/services/api/marketingPreviewStore';
+import { isMarketingRole, isMarketingStaff, isWorkspaceAdmin } from '@/lib/rbac';
 import { cn, getCurrentQuarter } from '@/lib/utils';
 import {
   DASHBOARD_POVS,
@@ -39,9 +40,10 @@ export function AppShell() {
   const location = useLocation();
   const queryClient = useQueryClient();
 
+  const isPreview = isMarketingPreviewMode();
   const { data: products = [] } = useProductsQuery(Boolean(user));
-  const { data: inboxUnread } = useInboxUnreadQuery(Boolean(user));
-  useFcmNotification(Boolean(user));
+  const { data: inboxUnread } = useInboxUnreadQuery(Boolean(user) && !isPreview);
+  useFcmNotification(Boolean(user) && !isPreview);
 
   const inboxUnreadCount = inboxUnread?.total_unread ?? 0;
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
@@ -144,10 +146,18 @@ export function AppShell() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.all });
   }, [queryClient]);
 
-  const openCreateTask = useCallback((productId?: number, status?: string) => {
-    setCreateTaskDefaults({ productId, status });
-    setCreateTaskOpen(true);
-  }, []);
+  const isMarketing = isMarketingRole(user?.role_name);
+  const isMarketingMode = isMarketing || Boolean(getPovMeta(dashboardPov).isMarketingRoom);
+  const canCreateTasks = !isMarketingStaff(user?.role_name);
+
+  const openCreateTask = useCallback(
+    (productId?: number, status?: string) => {
+      if (!canCreateTasks) return;
+      setCreateTaskDefaults({ productId, status });
+      setCreateTaskOpen(true);
+    },
+    [canCreateTasks]
+  );
 
   const openTaskInspector = useCallback(
     (id: number, options?: { subtaskId?: number; orderedTaskIds?: number[] }) => {
@@ -232,8 +242,8 @@ export function AppShell() {
       <div className={cn('flex-1 min-w-0 flex flex-col', isChatRoute && 'h-screen overflow-hidden')}>
         <TopToolbar
           pageTitle={pageTitle}
-          activeProductName={activeProductName}
-          showNewTaskButton={location.pathname !== '/' && location.pathname !== '/chat'}
+          activeProductName={isMarketing ? undefined : activeProductName}
+          showNewTaskButton={canCreateTasks && location.pathname !== '/' && location.pathname !== '/chat'}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onOpenPalette={() => setPaletteOpen(true)}
           onOpenTask={(id) => openTaskInspector(id)}
@@ -275,6 +285,7 @@ export function AppShell() {
         defaultProductId={createTaskDefaults.productId}
         defaultStatus={createTaskDefaults.status}
         isUiUxRoom={getPovMeta(dashboardPov).isUiUxRoom}
+        isMarketingMode={isMarketingMode}
         onCreated={invalidateWorkspaceData}
       />
       <TaskInspectorDrawer
@@ -286,6 +297,7 @@ export function AppShell() {
           setInspectorSubtaskId(null);
         }}
         isUiUxRoom={getPovMeta(dashboardPov).isUiUxRoom}
+        isMarketingMode={isMarketingMode}
         onClose={() => {
           setInspectorTaskId(null);
           setInspectorSubtaskId(null);

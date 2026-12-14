@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { Avatar } from '@/components/shared';
 import { useAuth } from '@/context/AuthContext';
-import { canAccessOps } from '@/lib/rbac';
+import { canAccessOps, isMarketingRole } from '@/lib/rbac';
 import type { ProductResponse } from '@/types';
 import { cn } from '@/lib/utils';
 import sdlcLogo from '../../../../sdlclogo.svg';
@@ -43,6 +43,13 @@ const PRODUCT_RELEASE_ITEMS = [
   { to: '/deployments', label: 'Deployments', icon: Rocket },
   { to: '/incidents', label: 'Incidents', icon: AlertTriangle },
   { to: '/tickets', label: 'Support Tickets', icon: Ticket },
+];
+
+const MARKETING_NAV_ITEMS = [
+  { to: '/', label: 'Home', icon: LayoutDashboard, end: true },
+  { to: '/tasks', label: 'Task', icon: CheckSquare, end: false },
+  { to: '/performance', label: 'Team Performance', icon: TrendingUp, end: false },
+  { to: '/calendar', label: 'Calendar', icon: Calendar, end: false },
 ];
 
 const WORKSPACE_ITEMS = [
@@ -67,6 +74,7 @@ export function SidebarContent({
 }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const isMarketing = isMarketingRole(user?.role_name);
   const visibleWorkspaceItems = WORKSPACE_ITEMS.filter(
     (item) => item.to !== '/ops' || canAccessOps(user?.role_name)
   );
@@ -176,56 +184,80 @@ export function SidebarContent({
         aria-label="Main navigation"
         className={cn('flex-1 overflow-y-auto py-3', collapsed ? 'px-2 space-y-3' : 'px-2.5 space-y-5')}
       >
-        <div className="space-y-0.5">
-          <NavLink to="/" end title={collapsed ? 'Home' : undefined} className={navLinkClass}>
-            <span className="flex items-center gap-2.5">
-              <LayoutDashboard className="w-4 h-4 shrink-0" />
-              {!collapsed && 'Home'}
-            </span>
-          </NavLink>
-          <NavLink to="/inbox" title={collapsed ? 'Inbox' : undefined} className={navLinkClass}>
-            <span className="flex items-center gap-2.5">
-              <Inbox className="w-4 h-4 shrink-0" />
-              {!collapsed && 'Inbox'}
-            </span>
-            {inboxUnreadCount > 0 &&
-              (collapsed ? (
-                <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-sys-blue" />
-              ) : (
-                <span className="px-1.5 min-w-[20px] h-[20px] inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums bg-[#EE8B2E] text-white">
-                  {inboxUnreadCount}
+        {isMarketing ? (
+          <div className="space-y-0.5">
+            {MARKETING_NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  title={collapsed ? item.label : undefined}
+                  className={navLinkClass}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {!collapsed && item.label}
+                  </span>
+                </NavLink>
+              );
+            })}
+          </div>
+        ) : (
+          <>
+            <div className="space-y-0.5">
+              <NavLink to="/" end title={collapsed ? 'Home' : undefined} className={navLinkClass}>
+                <span className="flex items-center gap-2.5">
+                  <LayoutDashboard className="w-4 h-4 shrink-0" />
+                  {!collapsed && 'Home'}
                 </span>
-              ))}
-          </NavLink>
-          <NavLink to="/chat" title={collapsed ? 'Chat' : undefined} className={navLinkClass}>
-            <span className="flex items-center gap-2.5">
-              <MessageSquare className="w-4 h-4 shrink-0" />
-              {!collapsed && 'Chat'}
-            </span>
-          </NavLink>
-          <NavLink to="/daily-log" title={collapsed ? 'Daily Log' : undefined} className={navLinkClass}>
-            <span className="flex items-center gap-2.5">
-              <BookOpen className="w-4 h-4 shrink-0" />
-              {!collapsed && 'Daily Log'}
-            </span>
-          </NavLink>
-          <NavLink to="/calendar" title={collapsed ? 'Calendar' : undefined} className={navLinkClass}>
-            <span className="flex items-center gap-2.5">
-              <Calendar className="w-4 h-4 shrink-0" />
-              {!collapsed && 'Calendar'}
-            </span>
-          </NavLink>
+              </NavLink>
+              <NavLink to="/inbox" title={collapsed ? 'Inbox' : undefined} className={navLinkClass}>
+                <span className="flex items-center gap-2.5">
+                  <Inbox className="w-4 h-4 shrink-0" />
+                  {!collapsed && 'Inbox'}
+                </span>
+                {inboxUnreadCount > 0 &&
+                  (collapsed ? (
+                    <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-sys-blue" />
+                  ) : (
+                    <span className="px-1.5 min-w-[20px] h-[20px] inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums bg-[#EE8B2E] text-white">
+                      {inboxUnreadCount}
+                    </span>
+                  ))}
+              </NavLink>
+              <NavLink to="/chat" title={collapsed ? 'Chat' : undefined} className={navLinkClass}>
+                <span className="flex items-center gap-2.5">
+                  <MessageSquare className="w-4 h-4 shrink-0" />
+                  {!collapsed && 'Chat'}
+                </span>
+              </NavLink>
+              <NavLink to="/daily-log" title={collapsed ? 'Daily Log' : undefined} className={navLinkClass}>
+                <span className="flex items-center gap-2.5">
+                  <BookOpen className="w-4 h-4 shrink-0" />
+                  {!collapsed && 'Daily Log'}
+                </span>
+              </NavLink>
+              <NavLink to="/calendar" title={collapsed ? 'Calendar' : undefined} className={navLinkClass}>
+                <span className="flex items-center gap-2.5">
+                  <Calendar className="w-4 h-4 shrink-0" />
+                  {!collapsed && 'Calendar'}
+                </span>
+              </NavLink>
 
-          <ProductSpacesNav
-            products={products}
-            collapsed={collapsed}
-            activeProductId={activeProductId}
-          />
-        </div>
+              <ProductSpacesNav
+                products={products}
+                collapsed={collapsed}
+                activeProductId={activeProductId}
+              />
+            </div>
 
-        {renderSection('Execution & KPI', EXECUTION_ITEMS)}
-        {renderSection('Product & Release', PRODUCT_RELEASE_ITEMS)}
-        {renderSection('Workspace', visibleWorkspaceItems)}
+            {renderSection('Execution & KPI', EXECUTION_ITEMS)}
+            {renderSection('Product & Release', PRODUCT_RELEASE_ITEMS)}
+            {renderSection('Workspace', visibleWorkspaceItems)}
+          </>
+        )}
       </nav>
 
       {/* Bottom Profile & Appearance */}

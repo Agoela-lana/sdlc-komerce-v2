@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Calendar, GripVertical, Plus } from 'lucide-react';
 import { Avatar, PriorityBadge } from '@/components/shared';
+import { getMarketingTaskPoints, parseMarketingMeta } from '@/lib/marketing';
 import { getStatusMeta } from '@/lib/status';
 import { cn, formatShortDate } from '@/lib/utils';
 import type { BoardColumnResponse, TaskResponse } from '@/types';
@@ -12,6 +13,8 @@ export function TasksKanbanBoard({
   boardStatuses,
   board,
   selectedProductId,
+  isMarketingMode = false,
+  canCreateTasks = true,
   draggingTaskId,
   justDroppedTaskId,
   justDroppedStatus,
@@ -32,6 +35,8 @@ export function TasksKanbanBoard({
   boardStatuses: string[];
   board: Record<string, BoardColumnResponse>;
   selectedProductId: string;
+  isMarketingMode?: boolean;
+  canCreateTasks?: boolean;
   draggingTaskId: number | null;
   justDroppedTaskId: number | null;
   justDroppedStatus: string | null;
@@ -100,16 +105,18 @@ export function TasksKanbanBoard({
                   {col.total}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenCreateTask(selectedProductId ? Number(selectedProductId) : undefined, st)
-                }
-                aria-label={`Add task in ${meta.label}`}
-                className="p-1 rounded-lg text-label-tertiary hover:text-sys-blue hover:bg-surface cursor-pointer shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
+              {canCreateTasks && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenCreateTask(selectedProductId ? Number(selectedProductId) : undefined, st)
+                  }
+                  aria-label={`Add task in ${meta.label}`}
+                  className="p-1 rounded-lg text-label-tertiary hover:text-sys-blue hover:bg-surface cursor-pointer shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              )}
             </div>
 
             <div className="p-2.5 space-y-2.5 overflow-y-auto flex-1 min-h-[120px]">
@@ -129,6 +136,12 @@ export function TasksKanbanBoard({
                   {col.tasks.map((task, idx) => {
                     const isDragging = draggingTaskId === task.id;
                     const showDropLineBefore = isOverColumn && dragOverIndex === idx;
+                    const marketingCategories = isMarketingMode
+                      ? parseMarketingMeta(task.description).meta?.categories ?? []
+                      : [];
+                    const displayPoints = isMarketingMode
+                      ? getMarketingTaskPoints(task)
+                      : task.total_points;
 
                     return (
                       <React.Fragment key={task.id}>
@@ -165,17 +178,40 @@ export function TasksKanbanBoard({
                               <span className="inline-flex items-center gap-1 font-mono-code text-[11px] font-medium text-label-tertiary min-w-0">
                                 <GripVertical className="w-3.5 h-3.5 -ml-1 text-label-quaternary opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                                 <span className="truncate">
-                                  {task.task_code} · {task.product_name}
+                                  {isMarketingMode
+                                    ? task.task_code
+                                    : `${task.task_code} · ${task.product_name}`}
                                 </span>
                               </span>
                               <span className="font-mono-code text-[11.5px] font-semibold text-sys-blue tabular-nums shrink-0">
-                                {task.total_points} pts
+                                {displayPoints} pts
                               </span>
                             </div>
 
                             <h4 className="text-[13.5px] font-medium text-label-primary leading-snug">
                               {task.title}
                             </h4>
+
+                            {isMarketingMode && marketingCategories.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1">
+                                {marketingCategories.slice(0, 2).map((cat) => (
+                                  <span
+                                    key={cat.key}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-secondary border border-separator text-[10.5px] font-medium text-label-secondary max-w-[140px]"
+                                  >
+                                    <span className="truncate">{cat.label}</span>
+                                    <span className="text-sys-blue font-semibold tabular-nums">
+                                      ×{cat.qty}
+                                    </span>
+                                  </span>
+                                ))}
+                                {marketingCategories.length > 2 && (
+                                  <span className="px-1.5 py-0.5 rounded-md bg-surface-secondary text-[10.5px] font-semibold text-label-tertiary">
+                                    +{marketingCategories.length - 2}
+                                  </span>
+                                )}
+                              </div>
+                            )}
 
                             <div className="flex items-center justify-between gap-2 pt-1">
                               <div className="flex items-center gap-1.5">
@@ -198,9 +234,10 @@ export function TasksKanbanBoard({
                               </div>
                             </div>
 
-                            {Boolean(
-                              task.test_cases_count || task.bugs_count || task.subtasks?.length
-                            ) && (
+                            {!isMarketingMode &&
+                              Boolean(
+                                task.test_cases_count || task.bugs_count || task.subtasks?.length
+                              ) && (
                               <div className="pt-2 border-t border-separator flex items-center gap-3 text-[11px] text-label-tertiary">
                                 {task.subtasks && task.subtasks.length > 0 ? (
                                   <span>{task.subtasks.length} subtasks</span>

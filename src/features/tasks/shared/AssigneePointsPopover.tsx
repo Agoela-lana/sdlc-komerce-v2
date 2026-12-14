@@ -21,6 +21,8 @@ export function AssigneePointsPopover({
   open,
   onOpenChange,
   onChangeAssignees,
+  singleSelect = false,
+  lockedPoints,
 }: {
   assignees: AssigneePointEntry[];
   users: UserResponse[];
@@ -28,6 +30,8 @@ export function AssigneePointsPopover({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onChangeAssignees: (next: AssigneePointEntry[]) => void;
+  singleSelect?: boolean;
+  lockedPoints?: number;
 }) {
   const [search, setSearch] = useState('');
   const [pendingAssignee, setPendingAssignee] = useState<UserResponse | null>(null);
@@ -41,6 +45,23 @@ export function AssigneePointsPopover({
 
   const handleToggle = (u: UserResponse) => {
     const exists = assignees.some((a) => a.user_id === u.id);
+    if (singleSelect) {
+      if (exists) {
+        onChangeAssignees([]);
+      } else {
+        onChangeAssignees([
+          {
+            user_id: u.id,
+            user_name: u.name,
+            profile_picture: u.profile_picture,
+            role_name: u.role_name,
+            points: lockedPoints ?? defaultSinglePoints,
+          },
+        ]);
+      }
+      onOpenChange(false);
+      return;
+    }
     if (exists) {
       setPendingAssignee(null);
       setEditingPtsUserId((prev) => (prev === u.id ? null : u.id));
@@ -193,7 +214,7 @@ export function AssigneePointsPopover({
                       </p>
                     </div>
                   </button>
-                  {assigned && (
+                  {assigned && !singleSelect && (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -205,6 +226,11 @@ export function AssigneePointsPopover({
                     >
                       {assignedEntry?.points ?? 0} pts
                     </button>
+                  )}
+                  {assigned && singleSelect && (
+                    <span className="px-2 py-0.5 rounded-md bg-sys-blue/12 text-sys-blue text-[11px] font-semibold tabular-nums shrink-0">
+                      {lockedPoints ?? assignedEntry?.points ?? 0} pts
+                    </span>
                   )}
                 </div>
 

@@ -124,7 +124,12 @@ export function useTasksDragAndDrop({
       try {
         if (statusChanged) {
           await taskApi.updateStatus(task.id, normTarget);
-          toast('Status updated', 'success', `${task.task_code} → ${getStatusMeta(normTarget).label}`);
+          const suffix = normTarget === 'editing' ? ' · Start date otomatis diisi hari ini' : '';
+          toast(
+            'Status updated',
+            'success',
+            `${task.task_code} → ${getStatusMeta(normTarget).label}${suffix}`
+          );
         }
         const reorderPayload =
           targetColumnTasksAfter.length > 0 ? targetColumnTasksAfter : reorderedGroupAfter;

@@ -115,8 +115,12 @@ export function DashboardQueueCard({
           ? `My Active Tasks (${filteredQueueTasks.length})`
           : `My Tasks${periodSuffix} (${filteredQueueTasks.length})`;
 
+  const canCreate = pov !== 'staff_marketing';
+  const isEntryStatus =
+    selectedStatusFilter === 'backlog' ||
+    (Boolean(povMeta.isMarketingRoom) && selectedStatusFilter === 'to do');
   const emptyAction =
-    selectedStatusFilter === 'backlog' ? (
+    isEntryStatus && canCreate ? (
       <div className="flex items-center gap-2">
         <Button
           type="button"
@@ -125,7 +129,7 @@ export function DashboardQueueCard({
           onClick={() =>
             onOpenCreateTask(
               selectedProjectId !== 'all' ? Number(selectedProjectId) : undefined,
-              'backlog'
+              selectedStatusFilter
             )
           }
         >
@@ -189,24 +193,27 @@ export function DashboardQueueCard({
           />
         </div>
 
-        <Button
-          size="sm"
-          onClick={() =>
-            onOpenCreateTask(
-              selectedProjectId !== 'all' ? Number(selectedProjectId) : undefined,
-              selectedStatusFilter !== 'all' ? selectedStatusFilter : undefined
-            )
-          }
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>New Task</span>
-        </Button>
+        {canCreate && (
+          <Button
+            size="sm"
+            onClick={() =>
+              onOpenCreateTask(
+                selectedProjectId !== 'all' ? Number(selectedProjectId) : undefined,
+                selectedStatusFilter !== 'all' ? selectedStatusFilter : undefined
+              )
+            }
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New Task</span>
+          </Button>
+        )}
       </div>
 
       <TaskQueueList
         tasks={filteredQueueTasks}
         users={users}
         isUiUxRoom={povMeta.isUiUxRoom}
+        isMarketingMode={Boolean(povMeta.isMarketingRoom)}
         selectedIds={selectedRowKeys}
         onSelectedIdsChange={onSelectedRowKeysChange}
         onSelectTask={onOpenTaskInspector}

@@ -5,6 +5,7 @@ import type {
 } from '@/types';
 import { buildQuery, request } from '@/services/http';
 import { asArray, normalizeTask } from './normalizers';
+import { isMarketingPreviewMode, marketingPreviewStore } from './marketingPreviewStore';
 
 export interface PerformanceListParams {
   quarter: number;
@@ -35,6 +36,7 @@ export const performanceApi = {
     params: PerformanceListParams,
     signal?: AbortSignal
   ): Promise<PaginatedTeamPerformanceResponse> => {
+    if (isMarketingPreviewMode()) return marketingPreviewStore.listPerformance();
     const res = await request<PaginatedTeamPerformanceResponse>(
       `/team-performance${buildQuery({ ...params })}`,
       { signal }
@@ -51,6 +53,7 @@ export const performanceApi = {
     year: number,
     signal?: AbortSignal
   ): Promise<UserPerformanceDetailResponse> => {
+    if (isMarketingPreviewMode()) return marketingPreviewStore.getPerformanceDetail(userId);
     const res = await request<UserPerformanceDetailResponse>(
       `/team-performance/${userId}${buildQuery({ quarter, year })}`,
       { signal }

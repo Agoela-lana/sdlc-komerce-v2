@@ -1,12 +1,14 @@
 import type { TaskActivityResponse, TaskResponse, TaskScenarioResponse } from '@/types';
 import { request } from '@/services/http';
 import { asArray, normalizeActivity, normalizeTask } from './normalizers';
+import { isMarketingPreviewMode, marketingPreviewStore } from './marketingPreviewStore';
 
 export const taskRelationsApi = {
   listActivities: async (
     taskId: number,
     signal?: AbortSignal
   ): Promise<TaskActivityResponse[]> => {
+    if (isMarketingPreviewMode()) return marketingPreviewStore.getActivities(taskId);
     const res = await request<TaskActivityResponse[] | null>(`/tasks/${taskId}/activities`, {
       signal,
     });
@@ -18,6 +20,7 @@ export const taskRelationsApi = {
     content: string,
     opts?: { activity_type?: string; new_value?: string }
   ): Promise<TaskActivityResponse> => {
+    if (isMarketingPreviewMode()) return marketingPreviewStore.addActivity(taskId, content);
     const body: Record<string, unknown> = { content };
     if (opts?.activity_type) body.activity_type = opts.activity_type;
     if (opts?.new_value !== undefined) body.new_value = opts.new_value;

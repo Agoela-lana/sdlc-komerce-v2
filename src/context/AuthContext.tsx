@@ -6,16 +6,27 @@ import { clearAuthToken, getAuthToken, setAuthToken } from '@/services/authStora
 import { ApiError, registerUnauthorizedHandler } from '@/services/http';
 import { revokeStoredFcmToken } from '@/hooks/useFcmNotification';
 import { queryKeys } from '@/lib/queryKeys';
+import {
+  isMarketingPreviewMode,
+  setMarketingPreviewRole,
+  type MarketingPreviewRole,
+} from '@/services/api/marketingPreviewStore';
+import { POV_STORAGE_KEY } from '@/components/layout/shell/navConfig';
 
 interface AuthContextValue {
   user: UserResponse | null;
   loading: boolean;
   loginWithEmail: (email: string, password: string) => Promise<void>;
+  enterMarketingPreview: (role: MarketingPreviewRole) => Promise<void>;
   logout: () => void;
   refreshMe: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+const DEV_ROLE_OVERRIDE = import.meta.env.DEV
+  ? ((import.meta.env.VITE_DEV_ROLE_OVERRIDE as string | undefined) || '').trim()
+  : '';
 
 function consumeOAuthTokenFromUrl(): boolean {
   if (typeof window === 'undefined') return false;
@@ -34,7 +45,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const [hasSession, setHasSession] = useState<boolean>(() => {
     const consumedOAuth = consumeOAuthTokenFromUrl();
-    return consumedOAuth || Boolean(getAuthToken());
+    return consumedOAuth || Boolean(getAuthToken()) || isMarketingPreviewMode();
   });
 
   const meQuery = useQuery({
@@ -88,19 +99,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [queryClient]
   );
 
+  const enterMarketingPreview = useCallback(
+    async (role: MarketingPreviewRole) => {
+      clearAuthToken();
+      setMarketingPreviewRole(role);
+      try {
+        window.localStorage.setItem(
+          POV_STORAGE_KEY,
+          role === 'Marketing Lead' ? 'lead_marketing' : 'staff_marketing'
+        );
+      } catch {
+        // ignore storage errors
+      }
+      queryClient.clear();
+      await queryClient.fetchQuery({
+        queryKey: queryKeys.auth.me,
+        queryFn: () => authApi.me(),
+        staleTime: 5 * 60_000,
+      });
+      setHasSession(true);
+    },
+    [queryClient]
+  );
+
   const logout = useCallback(() => {
     void revokeStoredFcmToken();
     clearAuthToken();
+    setMarketingPreviewRole(null);
     setHasSession(false);
     queryClient.clear();
   }, [queryClient]);
 
-  const user = hasSession ? (meQuery.data ?? null) : null;
+  const rawUser = hasSession ? (meQuery.data ?? null) : null;
+  const user = useMemo(
+    () => (rawUser && DEV_ROLE_OVERRIDE ? { ...rawUser, role_name: DEV_ROLE_OVERRIDE } : rawUser),
+    [rawUser]
+  );
   const loading = hasSession && meQuery.isLoading;
 
   const value = useMemo(
-    () => ({ user, loading, loginWithEmail, logout, refreshMe }),
-    [user, loading, loginWithEmail, logout, refreshMe]
+    () => ({ user, loading, loginWithEmail, enterMarketingPreview, logout, refreshMe }),
+    [user, loading, loginWithEmail, enterMarketingPreview, logout, refreshMe]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

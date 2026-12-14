@@ -46,6 +46,7 @@ export const PERFORMANCE_ROLE_FILTER_OPTIONS: readonly SelectOption[] = [
   { value: 'Mobile', label: 'Mobile' },
   { value: 'Quality Assurance', label: 'Quality Assurance' },
   { value: 'UI/UX', label: 'UI/UX' },
+  { value: 'Marketing', label: 'Marketing' },
 ];
 
 export const INCIDENT_SEVERITY_OPTIONS: readonly SelectOption[] = [

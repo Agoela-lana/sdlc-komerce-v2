@@ -7,6 +7,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { ConfirmProvider } from './context/ConfirmContext';
 import { ErrorBoundary } from '@/components/shared';
+import { canAccessMarketingPath, isMarketingRole } from '@/lib/rbac';
 import { AppShell } from './components/layout/AppShell';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -87,6 +88,10 @@ function ProtectedRoutes() {
     const loginPath =
       target && target !== '/' ? `/login?to=${encodeURIComponent(target)}` : '/login';
     return <Navigate to={loginPath} replace />;
+  }
+
+  if (isMarketingRole(user.role_name) && !canAccessMarketingPath(location.pathname)) {
+    return <Navigate to="/" replace />;
   }
 
   return <AppShell />;

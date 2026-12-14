@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import {
   Button,
+  ManageMarketingCategoriesModal,
   StatusPill,
   saveTaskDateMeta,
   type TaskRecurringConfig,
@@ -11,8 +12,20 @@ import {
 import { prdApi, taskApi } from '@/services/api';
 import { useProductsQuery, useUsersQuery } from '@/hooks/queries/useWorkspaceQueries';
 import { queryKeys } from '@/lib/queryKeys';
-import { emitAppNotification, extractMentionTargets } from '@/lib/notificationSound';
-import { DEFAULT_TASK_STATUSES, UIUX_TASK_STATUSES, getStatusMeta } from '@/lib/status';
+import {
+  calculateMarketingPoints,
+  type MarketingCategorySelection,
+} from '@/lib/marketing';
+import { isMarketingLead, isWorkspaceAdmin } from '@/lib/rbac';
+import { emitAppNotification } from '@/lib/notificationSound';
+import { buildCreateTaskDescription, persistCreateTaskFollowups } from './createTaskHelpers';
+import {
+  DEFAULT_TASK_STATUSES,
+  MARKETING_TASK_STATUSES,
+  UIUX_TASK_STATUSES,
+  getStatusMeta,
+} from '@/lib/status';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import type { TaskResponse } from '@/types';
 import { TaskDescriptionEditor } from '@/features/tasks/shared/TaskDescriptionEditor';
@@ -31,6 +44,7 @@ export function CreateTaskModal({
   defaultProductId,
   defaultStatus,
   isUiUxRoom = false,
+  isMarketingMode = false,
   onCreated,
 }: {
   open: boolean;
@@ -38,16 +52,20 @@ export function CreateTaskModal({
   defaultProductId?: number;
   defaultStatus?: string;
   isUiUxRoom?: boolean;
+  isMarketingMode?: boolean;
   onCreated?: (task: TaskResponse) => void;
 }) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
+  const canManageCategories =
+    isMarketingLead(user?.role_name) || (isMarketingMode && isWorkspaceAdmin(user?.role_name));
   const { data: products = [] } = useProductsQuery(open);
   const { data: users = [] } = useUsersQuery(undefined, open);
   const { data: prdListData } = useQuery({
     queryKey: queryKeys.prds.list({}),
     queryFn: ({ signal }) => prdApi.list(undefined, signal),
-    enabled: open,
+    enabled: open && !isMarketingMode,
   });
   const availablePrds = prdListData?.items ?? [];
 
@@ -63,6 +81,8 @@ export function CreateTaskModal({
   const [recurring, setRecurring] = useState<TaskRecurringConfig | null>(null);
   const [assignees, setAssignees] = useState<AssigneePointEntry[]>([]);
   const [totalPoints, setTotalPoints] = useState<number>(0);
+  const [marketingCategories, setMarketingCategories] = useState<MarketingCategorySelection[]>([]);
+  const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false);
   const [draftACs, setDraftACs] = useState<DraftAcceptanceCriteria[]>([]);
   const [newACTitle, setNewACTitle] = useState('');
   const [draftSubtasks, setDraftSubtasks] = useState<DraftSubtask[]>([]);
@@ -73,27 +93,22 @@ export function CreateTaskModal({
   const titleInputRef = useRef<HTMLInputElement>(null);
 
   const roleStatuses = useMemo(
-    () => (isUiUxRoom ? [...UIUX_TASK_STATUSES] : [...DEFAULT_TASK_STATUSES]),
-    [isUiUxRoom]
+    () =>
+      isMarketingMode
+        ? [...MARKETING_TASK_STATUSES]
+        : isUiUxRoom
+          ? [...UIUX_TASK_STATUSES]
+          : [...DEFAULT_TASK_STATUSES],
+    [isMarketingMode, isUiUxRoom]
   );
 
   const resetDraft = useCallback(() => {
-    setProductId(null);
-    setProductPopoverOpen(false);
-    setTitle('');
-    setDescription('');
+    setProductId(null); setProductPopoverOpen(false);
+    setTitle(''); setDescription('');
     liveDescDraftRef.current = { draft: '', editing: false };
-    setStatus('');
-    setPriority('');
-    setStartDate(null);
-    setDueDate(null);
-    setRecurring(null);
-    setAssignees([]);
-    setTotalPoints(0);
-    setDraftACs([]);
-    setNewACTitle('');
-    setDraftSubtasks([]);
-    setDraftComments([]);
+    setStatus(''); setPriority(''); setStartDate(null); setDueDate(null); setRecurring(null);
+    setAssignees([]); setTotalPoints(0); setMarketingCategories([]);
+    setDraftACs([]); setNewACTitle(''); setDraftSubtasks([]); setDraftComments([]);
     setSessionId((v) => v + 1);
   }, []);
 
@@ -113,8 +128,22 @@ export function CreateTaskModal({
   const selectedProduct = products.find((p) => p.id === productId);
 
   const handleAssigneesChange = (next: AssigneePointEntry[]) => {
+    if (isMarketingMode) {
+      const single = next.slice(0, 1).map((item) => ({ ...item, points: totalPoints }));
+      setAssignees(single);
+      return;
+    }
     setAssignees(next);
     setTotalPoints(next.reduce((acc, item) => acc + (item.points || 0), 0));
+  };
+
+  const handleMarketingCategoriesChange = (next: MarketingCategorySelection[]) => {
+    setMarketingCategories(next);
+    const nextPts = calculateMarketingPoints(next);
+    setTotalPoints(nextPts);
+    if (assignees.length > 0) {
+      setAssignees([{ ...assignees[0], points: nextPts }]);
+    }
   };
 
   const handlePointsChange = (fp: number) => {
@@ -130,31 +159,21 @@ export function CreateTaskModal({
       titleInputRef.current?.focus();
       return;
     }
-    const resolvedProductId = productId ?? products[0]?.id;
+    const resolvedProductId = isMarketingMode
+      ? (productId ?? products[0]?.id ?? 1)
+      : (productId ?? products[0]?.id);
     if (!resolvedProductId) {
       toast('Pilih Product terlebih dahulu', 'info');
       setProductPopoverOpen(true);
       return;
     }
-    const resolvedStatus = status || (isUiUxRoom ? 'design request' : 'backlog');
+    const resolvedStatus = status || (isMarketingMode ? 'to do' : isUiUxRoom ? 'design request' : 'backlog');
     const resolvedPriority = priority || 'normal';
-    const pendingAcList = newACTitle.trim()
-      ? [
-          ...draftACs,
-          { id: Date.now(), feature: newACTitle.trim(), product_name: selectedProduct?.name },
-        ]
-      : draftACs;
-    const validPrdIds = new Set(availablePrds.map((p) => p.id));
-    const linkedPrds = pendingAcList.filter((ac) => validPrdIds.has(ac.id));
-    const manualAcItems = pendingAcList.filter((ac) => !validPrdIds.has(ac.id));
-    const baseDesc = (
-      liveDescDraftRef.current.editing ? liveDescDraftRef.current.draft : description
-    ).trim();
-    const manualAcBlock =
-      manualAcItems.length > 0
-        ? `## Acceptance Criteria\n${manualAcItems.map((ac) => `- ${ac.feature}`).join('\n')}`
-        : '';
-    const effectiveDesc = [baseDesc, manualAcBlock].filter(Boolean).join('\n\n');
+    const baseDesc = liveDescDraftRef.current.editing ? liveDescDraftRef.current.draft : description;
+    const { effectiveDesc, linkedPrds } = buildCreateTaskDescription({
+      isMarketingMode, baseDesc, startDate, marketingCategories, draftACs, newACTitle,
+      selectedProductName: selectedProduct?.name, availablePrds,
+    });
 
     setSubmitting(true);
     try {
@@ -176,34 +195,12 @@ export function CreateTaskModal({
         saveTaskDateMeta(`task-${created.id}`, { startDate, recurring });
       }
 
-      let failedSubtasks = 0;
-      for (const sub of draftSubtasks) {
-        try {
-          await taskApi.createSubtask(created.id, { title: sub.title, status: 'backlog' });
-        } catch {
-          failedSubtasks += 1;
-        }
-      }
-
-      let failedComments = 0;
-      for (const cmt of draftComments) {
-        try {
-          await taskApi.addActivity(created.id, cmt.content);
-          const { targets } = extractMentionTargets(cmt.content, users);
-          if (targets.length > 0) {
-            emitAppNotification({
-              kind: 'mention',
-              mentionSource: 'task',
-              title: `Mention ${targets.map((t) => `@${t}`).join(', ')} di #${created.task_code}`,
-              subtitle: `New Task Comment · ${created.product_name || 'SDLC'}`,
-              body: cmt.content,
-              taskId: created.id,
-            });
-          }
-        } catch {
-          failedComments += 1;
-        }
-      }
+      const { failedSubtasks, failedComments } = await persistCreateTaskFollowups({
+        created,
+        draftSubtasks: isMarketingMode ? [] : draftSubtasks,
+        draftComments,
+        users,
+      });
 
       if (failedSubtasks > 0 || failedComments > 0) {
         toast(
@@ -212,13 +209,11 @@ export function CreateTaskModal({
           `${failedSubtasks ? `${failedSubtasks} subtask ` : ''}${failedComments ? `${failedComments} komentar ` : ''}gagal tersimpan.`
         );
       }
-
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.kpi.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.inbox.all }),
       ]);
-
       emitAppNotification(
         {
           kind: 'task',
@@ -229,27 +224,19 @@ export function CreateTaskModal({
         },
         { playSound: false, showSystem: false }
       );
-
-      toast(
-        'Task created',
-        'success',
-        `${created.task_code} added to ${getStatusMeta(created.status).label}`
-      );
+      toast('Task created', 'success', `${created.task_code} added to ${getStatusMeta(created.status).label}`);
       onCreated?.(created);
       resetDraft();
       onClose();
     } catch (err) {
-      toast(
-        'Could not create task',
-        'error',
-        err instanceof Error ? err.message : 'Unexpected error'
-      );
+      toast('Could not create task', 'error', err instanceof Error ? err.message : 'Unexpected error');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
+    <>
     <Sheet open={open} onOpenChange={(v) => !v && handleClose()}>
       <SheetContent
         side="right"
@@ -262,7 +249,9 @@ export function CreateTaskModal({
         <div className="px-4 py-3 border-b border-separator flex items-center justify-between gap-3 shrink-0 bg-surface">
           <div className="flex items-center gap-2 min-w-0 text-[12.5px] text-label-secondary">
             <Layers className="w-3.5 h-3.5 text-sys-blue shrink-0" />
-            <span className="truncate font-medium">{selectedProduct?.name || 'Workspace'}</span>
+            <span className="truncate font-medium">
+              {isMarketingMode ? 'Marketing' : selectedProduct?.name || 'Workspace'}
+            </span>
             {status && (
               <>
                 <span>/</span>
@@ -341,6 +330,10 @@ export function CreateTaskModal({
               users={users}
               roleStatuses={roleStatuses}
               isUiUxRoom={isUiUxRoom}
+              isMarketingMode={isMarketingMode}
+              marketingCategories={marketingCategories}
+              canManageCategories={canManageCategories}
+              onOpenManageCategories={() => setManageCategoriesOpen(true)}
               productPopoverOpen={productPopoverOpen}
               onProductPopoverOpenChange={setProductPopoverOpen}
               onChangeStatus={setStatus}
@@ -353,6 +346,7 @@ export function CreateTaskModal({
               onChangeAssignees={handleAssigneesChange}
               onChangeTotalPoints={handlePointsChange}
               onChangeProductId={setProductId}
+              onChangeMarketingCategories={handleMarketingCategoriesChange}
             />
 
             <TaskDescriptionEditor
@@ -364,17 +358,19 @@ export function CreateTaskModal({
               }}
             />
 
-            <CreateTaskSections
-              productId={productId}
-              selectedProductName={selectedProduct?.name}
-              availablePrds={availablePrds}
-              draftACs={draftACs}
-              newACTitle={newACTitle}
-              draftSubtasks={draftSubtasks}
-              onChangeDraftACs={setDraftACs}
-              onChangeNewACTitle={setNewACTitle}
-              onChangeDraftSubtasks={setDraftSubtasks}
-            />
+            {!isMarketingMode && (
+              <CreateTaskSections
+                productId={productId}
+                selectedProductName={selectedProduct?.name}
+                availablePrds={availablePrds}
+                draftACs={draftACs}
+                newACTitle={newACTitle}
+                draftSubtasks={draftSubtasks}
+                onChangeDraftACs={setDraftACs}
+                onChangeNewACTitle={setNewACTitle}
+                onChangeDraftSubtasks={setDraftSubtasks}
+              />
+            )}
           </div>
 
           <CreateTaskCommentsPane
@@ -389,5 +385,12 @@ export function CreateTaskModal({
         </div>
       </SheetContent>
     </Sheet>
+    {canManageCategories && (
+      <ManageMarketingCategoriesModal
+        open={manageCategoriesOpen}
+        onClose={() => setManageCategoriesOpen(false)}
+      />
+    )}
+    </>
   );
 }

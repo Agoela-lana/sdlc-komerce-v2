@@ -21,7 +21,13 @@ export type CalendarLayerId =
   | 'sdlc:TASKS'
   | 'sdlc:DEPLOYMENTS'
   | 'sdlc:ROADMAP'
-  | 'sdlc:INCIDENTS';
+  | 'sdlc:INCIDENTS'
+  | 'mkt:to do'
+  | 'mkt:ontake'
+  | 'mkt:onque'
+  | 'mkt:editing'
+  | 'mkt:in review'
+  | 'mkt:done';
 
 export type CalendarItemKind =
   | 'calendar_event'
@@ -125,7 +131,19 @@ export const CALENDAR_LAYERS: CalendarLayerConfig[] = [
   },
 ];
 
-export const LAYER_MAP: Record<CalendarLayerId, CalendarLayerConfig> = CALENDAR_LAYERS.reduce(
+export const MARKETING_CALENDAR_LAYERS: CalendarLayerConfig[] = [
+  { id: 'mkt:to do', group: 'sdlc', label: 'To do', shortLabel: 'To do', color: '#8E8E93', description: 'Marketing tasks in To do' },
+  { id: 'mkt:ontake', group: 'sdlc', label: 'Ontake', shortLabel: 'Ontake', color: '#5856D6', description: 'Marketing tasks in Ontake' },
+  { id: 'mkt:onque', group: 'sdlc', label: 'Onque', shortLabel: 'Onque', color: '#30B0C7', description: 'Marketing tasks in Onque' },
+  { id: 'mkt:editing', group: 'sdlc', label: 'Editing', shortLabel: 'Editing', color: '#007AFF', description: 'Marketing tasks in Editing' },
+  { id: 'mkt:in review', group: 'sdlc', label: 'In review', shortLabel: 'In review', color: '#FF9500', description: 'Marketing tasks in In review' },
+  { id: 'mkt:done', group: 'sdlc', label: 'Done', shortLabel: 'Done', color: '#34C759', description: 'Completed Marketing tasks' },
+];
+
+export const LAYER_MAP: Record<CalendarLayerId, CalendarLayerConfig> = [
+  ...CALENDAR_LAYERS,
+  ...MARKETING_CALENDAR_LAYERS,
+].reduce(
   (acc, layer) => {
     acc[layer.id] = layer;
     return acc;

@@ -18,15 +18,19 @@ export function useIncidentStatsQuery() {
   });
 }
 
-export function useIncidentsQuery(params?: {
-  severity?: string;
-  status?: string;
-  search?: string;
-  limit?: number;
-}) {
+export function useIncidentsQuery(
+  params?: {
+    severity?: string;
+    status?: string;
+    search?: string;
+    limit?: number;
+  },
+  enabled = true
+) {
   return useQuery({
     queryKey: queryKeys.incidents.list(params),
     queryFn: ({ signal }) => incidentApi.list(params, signal),
+    enabled,
   });
 }
 
@@ -102,10 +106,11 @@ export function useInfiniteInboxQuery(
   });
 }
 
-export function useCalendarEventsQuery(calendars?: string[]) {
+export function useCalendarEventsQuery(calendars?: string[], enabled = true) {
   return useQuery({
     queryKey: queryKeys.calendar.events(calendars),
     queryFn: ({ signal }) => calendarApi.list(calendars, signal),
+    enabled,
   });
 }
 

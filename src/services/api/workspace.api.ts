@@ -6,10 +6,13 @@ import type {
 } from '@/types';
 import { buildQuery, request } from '@/services/http';
 import { asArray } from './normalizers';
+import { isMarketingPreviewMode, marketingPreviewStore } from './marketingPreviewStore';
 
 export const productApi = {
   list: async (signal?: AbortSignal): Promise<ProductResponse[]> =>
-    asArray(await request<ProductResponse[] | null>('/products', { signal })),
+    isMarketingPreviewMode()
+      ? marketingPreviewStore.listProducts()
+      : asArray(await request<ProductResponse[] | null>('/products', { signal })),
 
   listPublic: async (signal?: AbortSignal): Promise<ProductResponse[]> => {
     const res = await request<ProductResponse[] | { items?: ProductResponse[] } | null>(
@@ -73,9 +76,11 @@ export const userApi = {
     signal?: AbortSignal,
     limit?: number
   ): Promise<UserResponse[]> =>
-    asArray(
-      await request<UserResponse[] | null>(`/users${buildQuery({ role, limit })}`, { signal })
-    ).map((u) => ({ ...u, role_name: u.role_name ?? '' })),
+    isMarketingPreviewMode()
+      ? marketingPreviewStore.listUsers()
+      : asArray(
+          await request<UserResponse[] | null>(`/users${buildQuery({ role, limit })}`, { signal })
+        ).map((u) => ({ ...u, role_name: u.role_name ?? '' })),
 
   create: async (payload: {
     name: string;
