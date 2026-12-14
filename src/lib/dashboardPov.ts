@@ -3,13 +3,15 @@ import type { SelectOption } from '@/components/shared';
 
 export type DashboardPovId =
   | 'lead_uiux'
+  | 'lead_marketing'
   | 'lead_pm'
   | 'lead_fe'
   | 'lead_be'
   | 'lead_tech'
   | 'lead_qa'
   | 'staff_project'
-  | 'staff_uiux';
+  | 'staff_uiux'
+  | 'staff_marketing';
 
 export interface DashboardPovMeta {
   id: DashboardPovId;
@@ -18,6 +20,7 @@ export interface DashboardPovMeta {
   category: 'lead' | 'staff';
   hideProjectFilter: boolean;
   isUiUxRoom: boolean;
+  isMarketingRoom?: boolean;
   description: string;
 }
 
@@ -77,6 +80,16 @@ export const DASHBOARD_POVS: DashboardPovMeta[] = [
     description: 'Single-room UI/UX design pipeline & designer Q4 point achievement (manual penalty adjust).',
   },
   {
+    id: 'lead_marketing',
+    label: 'Marketing Lead',
+    shortLabel: 'Marketing Lead',
+    category: 'lead',
+    hideProjectFilter: true,
+    isUiUxRoom: false,
+    isMarketingRoom: true,
+    description: 'Marketing content & ads pipeline (To do → Done), category pointing & team KPI.',
+  },
+  {
     id: 'staff_project',
     label: 'Staff (Project-Based)',
     shortLabel: 'Staff · Project',
@@ -94,12 +107,22 @@ export const DASHBOARD_POVS: DashboardPovMeta[] = [
     isUiUxRoom: true,
     description: 'Single-room UI/UX design counters, assigned tasks & personal Q4 KPI (private).',
   },
+  {
+    id: 'staff_marketing',
+    label: 'Staff (Marketing)',
+    shortLabel: 'Staff · Marketing',
+    category: 'staff',
+    hideProjectFilter: true,
+    isUiUxRoom: false,
+    isMarketingRoom: true,
+    description: 'Marketing content & ads assigned tasks, auto-points & personal KPI.',
+  },
 ];
 
 export const POV_SELECT_OPTIONS: SelectOption<DashboardPovId>[] = DASHBOARD_POVS.map((p) => ({
   value: p.id,
   label: p.label,
-  group: p.category === 'lead' ? 'Division Leads (6 POV)' : 'Staff Views (2 POV)',
+  group: p.category === 'lead' ? 'Division Leads (7 POV)' : 'Staff Views (3 POV)',
 }));
 
 export function getPovMeta(id: DashboardPovId): DashboardPovMeta {
@@ -113,11 +136,13 @@ export function getPovMeta(id: DashboardPovId): DashboardPovMeta {
 export function resolveDefaultPovFromRole(roleName?: string | null): DashboardPovId {
   const r = (roleName || '').toLowerCase().trim();
   if (r.includes('ui/ux lead') || r.includes('design lead')) return 'lead_uiux';
+  if (r.includes('marketing lead') || r.includes('lead marketing')) return 'lead_marketing';
   if (r.includes('pm lead') || r.includes('head of product')) return 'lead_pm';
   if (r.includes('fe lead') || r.includes('frontend lead')) return 'lead_fe';
   if (r.includes('be lead') || r.includes('backend lead')) return 'lead_be';
   if (r.includes('qa lead')) return 'lead_qa';
   if (r.includes('tech lead') || r === 'lead' || r.includes('admin') || r.includes('cto')) return 'lead_tech';
+  if (r.includes('marketing')) return 'staff_marketing';
   if (r.includes('ui/ux') || r.includes('uiux') || r.includes('designer')) return 'staff_uiux';
   if (r.includes('product manager') || r === 'pm' || r === 'apm') return 'lead_pm';
   return 'staff_project';
@@ -132,6 +157,8 @@ export function matchesLeadDivision(roleName: string, pov: DashboardPovId): bool
   switch (pov) {
     case 'lead_uiux':
       return r.includes('ui/ux') || r.includes('uiux') || r.includes('design');
+    case 'lead_marketing':
+      return r.includes('marketing');
     case 'lead_pm':
       return r.includes('product') || r === 'pm' || r === 'apm';
     case 'lead_fe':
@@ -184,14 +211,38 @@ const UIUX_STATUS_PRIORITY: Record<string, number> = {
   'complete new': 5,
 };
 
-export function getTaskSortRank(status: string, isUiUxRoom: boolean): number {
+const MARKETING_STATUS_PRIORITY: Record<string, number> = {
+  'in review': 0,
+  editing: 1,
+  onque: 2,
+  ontake: 3,
+  'to do': 4,
+  done: 5,
+};
+
+export function getTaskSortRank(
+  status: string,
+  isUiUxRoom: boolean,
+  isMarketingRoom = false
+): number {
   const key = (status || '').toLowerCase().trim();
-  const map = isUiUxRoom ? UIUX_STATUS_PRIORITY : DEV_STATUS_PRIORITY;
+  const map = isMarketingRoom
+    ? MARKETING_STATUS_PRIORITY
+    : isUiUxRoom
+      ? UIUX_STATUS_PRIORITY
+      : DEV_STATUS_PRIORITY;
   return key in map ? map[key] : 99;
 }
 
-export function isActiveWorkflowStatus(status: string, isUiUxRoom: boolean): boolean {
+export function isActiveWorkflowStatus(
+  status: string,
+  isUiUxRoom: boolean,
+  isMarketingRoom = false
+): boolean {
   const key = (status || '').toLowerCase().trim();
+  if (isMarketingRoom) {
+    return key !== 'done' && key !== 'completed';
+  }
   if (isUiUxRoom) {
     return key !== 'complete task' && key !== 'live' && key !== 'completed';
   }

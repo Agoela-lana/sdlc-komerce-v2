@@ -22,6 +22,15 @@ export const UIUX_TASK_STATUSES = [
   'complete task',
 ] as const;
 
+export const MARKETING_TASK_STATUSES = [
+  'to do',
+  'ontake',
+  'onque',
+  'editing',
+  'in review',
+  'done',
+] as const;
+
 export interface StatusMeta {
   label: string;
   dotColor: string;
@@ -327,6 +336,13 @@ const STATUS_MAP: Record<string, StatusMeta> = {
     textClass: 'text-[#007AFF] dark:text-[#409CFF]',
     borderClass: 'border-[#007AFF]/25',
   },
+  // Marketing workflow statuses (To do -> Ontake -> Onque -> Editing -> In review -> Done)
+  'to do': { label: 'To do', dotColor: '#8E8E93', bgClass: 'bg-[#8E8E93]/12', textClass: 'text-[#6E6E73] dark:text-[#AEAEB2]', borderClass: 'border-[#8E8E93]/25' },
+  ontake: { label: 'Ontake', dotColor: '#5856D6', bgClass: 'bg-[#5856D6]/12', textClass: 'text-[#5856D6] dark:text-[#7D7AFF]', borderClass: 'border-[#5856D6]/25' },
+  onque: { label: 'Onque', dotColor: '#30B0C7', bgClass: 'bg-[#30B0C7]/12', textClass: 'text-[#1A8EA3] dark:text-[#40C8E0]', borderClass: 'border-[#30B0C7]/25' },
+  editing: { label: 'Editing', dotColor: '#007AFF', bgClass: 'bg-[#007AFF]/12', textClass: 'text-[#007AFF] dark:text-[#409CFF]', borderClass: 'border-[#007AFF]/25' },
+  'in review': { label: 'In review', dotColor: '#FF9500', bgClass: 'bg-[#FF9500]/12', textClass: 'text-[#C96B00] dark:text-[#FFB340]', borderClass: 'border-[#FF9500]/25' },
+  done: { label: 'Done', dotColor: '#34C759', bgClass: 'bg-[#34C759]/12', textClass: 'text-[#1F8A3A] dark:text-[#30D158]', borderClass: 'border-[#34C759]/25' },
 };
 
 export function getStatusMeta(status?: string | null): StatusMeta {

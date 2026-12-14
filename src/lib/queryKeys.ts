@@ -24,6 +24,9 @@ export const queryKeys = {
   roles: {
     all: ['roles'] as const,
   },
+  marketing: {
+    categories: ['marketing', 'categories'] as const,
+  },
   tags: {
     all: (search?: string) => (search ? (['tags', { search }] as const) : (['tags'] as const)),
   },

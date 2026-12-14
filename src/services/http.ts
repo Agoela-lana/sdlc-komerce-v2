@@ -31,6 +31,12 @@ export function registerUnauthorizedHandler(listener: UnauthorizedListener): () 
 }
 
 export function handleUnauthorized(): void {
+  if (
+    typeof window !== 'undefined' &&
+    window.sessionStorage.getItem('kpi_marketing_preview_role_v1')
+  ) {
+    return;
+  }
   clearAuthToken();
   unauthorizedListeners.forEach((listener) => {
     try {

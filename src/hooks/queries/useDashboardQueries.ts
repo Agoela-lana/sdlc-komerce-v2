@@ -9,6 +9,7 @@ import {
   ticketApi,
 } from '@/services/api';
 import { getPovMeta, type DashboardPovId } from '@/lib/dashboardPov';
+import { MARKETING_TASK_STATUSES } from '@/lib/status';
 import { queryKeys } from '@/lib/queryKeys';
 import { useProductsQuery, useUsersQuery } from './useWorkspaceQueries';
 
@@ -64,9 +65,13 @@ export function useDashboardData(
     enabled: needMyQuarterTasks,
   });
 
+  const isMarketingPov = Boolean(getPovMeta(pov).isMarketingRoom);
+  const taskListParams = isMarketingPov
+    ? { status: MARKETING_TASK_STATUSES.join(','), limit: 200 }
+    : { limit: 120 };
   const tasksQuery = useQuery({
-    queryKey: queryKeys.tasks.list({ limit: 120 }),
-    queryFn: () => taskCoreApi.list({ limit: 120 }),
+    queryKey: queryKeys.tasks.list(taskListParams),
+    queryFn: () => taskCoreApi.list(taskListParams),
     enabled,
   });
   const productsQuery = useProductsQuery(enabled);

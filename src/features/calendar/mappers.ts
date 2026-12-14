@@ -6,6 +6,9 @@ import type {
   RoadmapItemResponse,
   TaskResponse,
 } from '@/types/api';
+import { getTaskDateMeta } from '@/components/shared/taskDateMeta';
+import { parseMarketingMeta } from '@/lib/marketing';
+import { getStatusMeta } from '@/lib/status';
 import { LAYER_MAP, type CalendarLayerId, type UnifiedCalendarItem } from './types';
 import { endOfDay, safeParseDate, startOfDay } from './dateUtils';
 
@@ -112,6 +115,49 @@ export function mapTasks(tasks: TaskResponse[]): UnifiedCalendarItem[] {
       priority: t.priority,
       progress: isDone ? 100 : undefined,
       description: t.description,
+      guests: (t.assignees || []).map((a) => ({
+        id: a.user_id,
+        name: a.user_name,
+        profile_picture: a.profile_picture,
+      })),
+      rawTask: t,
+    });
+  }
+  return items;
+}
+
+export function mapMarketingTasks(tasks: TaskResponse[]): UnifiedCalendarItem[] {
+  const items: UnifiedCalendarItem[] = [];
+  for (const t of tasks) {
+    const { meta, cleanDescription } = parseMarketingMeta(t.description);
+    const localMeta = getTaskDateMeta(`task-${t.id}`);
+    const startRaw = meta?.startDate || localMeta.startDate || t.due_date;
+    const dueRaw = t.due_date || startRaw;
+    const start = safeParseDate(startRaw);
+    const end = safeParseDate(dueRaw);
+    if (!start || !end) continue;
+    const statusKey = (t.status || 'to do').toLowerCase().trim();
+    const layerId = (
+      `mkt:${statusKey}` in LAYER_MAP ? `mkt:${statusKey}` : 'mkt:to do'
+    ) as CalendarLayerId;
+    const statusMeta = getStatusMeta(statusKey);
+    items.push({
+      uid: `task-${t.id}`,
+      kind: 'task',
+      layerId,
+      color: statusMeta.dotColor,
+      title: t.title,
+      subtitle: `${t.task_code} · ${statusMeta.label}`,
+      code: t.task_code,
+      start: startOfDay(start <= end ? start : end),
+      end: endOfDay(end >= start ? end : start),
+      allDay: true,
+      productId: t.product_id,
+      productName: 'Marketing',
+      status: t.status,
+      priority: t.priority,
+      progress: statusKey === 'done' ? 100 : undefined,
+      description: cleanDescription,
       guests: (t.assignees || []).map((a) => ({
         id: a.user_id,
         name: a.user_name,

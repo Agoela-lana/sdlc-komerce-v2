@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { gooeyToast } from 'goey-toast';
 import { taskApi } from '@/services/api';
+import {
+  formatMarketingCategorySummary,
+  getMarketingTaskPoints,
+  isMarketingTask,
+} from '@/lib/marketing';
 import { buildAssigneesUpdatePayload } from '@/lib/taskAssignees';
 import { useToast } from '@/context/ToastContext';
 import type { TaskQueueItem, TaskQueuePatch } from '@/features/dashboard/queue/types';
@@ -15,37 +20,47 @@ interface PendingUndoDelete {
   undone: boolean;
 }
 
-export function mapTasksToQueueItems(list: TaskResponse[]): TaskQueueItem[] {
-  return list.map((t) => ({
-    id: t.id,
-    taskCode: t.task_code,
-    title: t.title,
-    status: t.status,
-    priority: t.priority,
-    dueDate: t.due_date,
-    productName: t.product_name,
-    points: t.total_points,
-    assignees: (t.assignees || []).map((a) => ({
-      userId: a.user_id,
-      name: a.user_name,
-      profilePicture: a.profile_picture,
-      roleName: a.role_name,
-    })),
-    subtasks: (t.subtasks || []).map((s) => ({
-      id: s.id,
-      subtaskCode: s.subtask_code,
-      title: s.title,
-      status: s.status,
-      priority: s.priority,
-      dueDate: s.due_date,
-      points: s.total_points,
-      assignees: (s.assignees || []).map((a) => ({
+export function mapTasksToQueueItems(
+  list: TaskResponse[],
+  options?: { isMarketingMode?: boolean }
+): TaskQueueItem[] {
+  return list.map((t) => {
+    const marketing = options?.isMarketingMode || isMarketingTask(t);
+    const categorySummary = marketing ? formatMarketingCategorySummary(t.description) : undefined;
+
+    return {
+      id: t.id,
+      taskCode: t.task_code,
+      title: t.title,
+      status: t.status,
+      priority: t.priority,
+      dueDate: t.due_date,
+      productName: marketing ? categorySummary : t.product_name,
+      points: marketing ? getMarketingTaskPoints(t) : t.total_points,
+      assignees: (t.assignees || []).map((a) => ({
         userId: a.user_id,
         name: a.user_name,
         profilePicture: a.profile_picture,
+        roleName: a.role_name,
       })),
-    })),
-  }));
+      subtasks: marketing
+        ? []
+        : (t.subtasks || []).map((s) => ({
+            id: s.id,
+            subtaskCode: s.subtask_code,
+            title: s.title,
+            status: s.status,
+            priority: s.priority,
+            dueDate: s.due_date,
+            points: s.total_points,
+            assignees: (s.assignees || []).map((a) => ({
+              userId: a.user_id,
+              name: a.user_name,
+              profilePicture: a.profile_picture,
+            })),
+          })),
+    };
+  });
 }
 
 export function useTasksBoardActions({

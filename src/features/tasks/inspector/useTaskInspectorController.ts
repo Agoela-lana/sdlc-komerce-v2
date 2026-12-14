@@ -12,7 +12,20 @@ import {
 import { queryKeys } from '@/lib/queryKeys';
 import { buildAssigneesUpdatePayload } from '@/lib/taskAssignees';
 import { emitAppNotification } from '@/lib/notificationSound';
-import { DEFAULT_TASK_STATUSES, UIUX_TASK_STATUSES, getStatusMeta } from '@/lib/status';
+import {
+  DEFAULT_TASK_STATUSES,
+  MARKETING_TASK_STATUSES,
+  UIUX_TASK_STATUSES,
+  getStatusMeta,
+} from '@/lib/status';
+import {
+  calculateMarketingPoints,
+  isMarketingTask,
+  parseMarketingMeta,
+  serializeMarketingMeta,
+  type MarketingCategorySelection,
+} from '@/lib/marketing';
+import { isMarketingLead, isMarketingRole } from '@/lib/rbac';
 import { useToast } from '@/context/ToastContext';
 import { useAuth } from '@/context/AuthContext';
 import type { SubtaskResponse, TaskActivityResponse, TaskResponse } from '@/types';
@@ -24,6 +37,7 @@ export function useTaskInspectorController({
   initialSubtaskId,
   orderedTaskIds,
   isUiUxRoom,
+  isMarketingMode = false,
   onNavigateTask,
   onClose,
   onUpdated,
@@ -32,6 +46,7 @@ export function useTaskInspectorController({
   initialSubtaskId: number | null;
   orderedTaskIds: number[];
   isUiUxRoom: boolean;
+  isMarketingMode?: boolean;
   onNavigateTask?: (taskId: number) => void;
   onClose: () => void;
   onUpdated?: () => void;
@@ -57,11 +72,13 @@ export function useTaskInspectorController({
   >({});
   const [localFiles, setLocalFiles] = useState<Record<string, LocalFileMeta>>({});
 
+  const isMarketingUser = isMarketingMode || isMarketingRole(user?.role_name);
   const taskQuery = useTaskDetailQuery(taskId);
   const activitiesQuery = useTaskActivitiesQuery(taskId);
-  const subtaskActivitiesQuery = useSubtaskActivitiesQuery(taskId, activeSubtaskId);
-  const testCasesQuery = useTaskTestCasesQuery(taskId);
-  const bugsQuery = useTaskBugsQuery(taskId);
+  const nonMktTaskId = isMarketingUser ? null : taskId;
+  const subtaskActivitiesQuery = useSubtaskActivitiesQuery(nonMktTaskId, isMarketingUser ? null : activeSubtaskId);
+  const testCasesQuery = useTaskTestCasesQuery(nonMktTaskId);
+  const bugsQuery = useTaskBugsQuery(nonMktTaskId);
   const { data: users = [] } = useUsersQuery(undefined, Boolean(taskId));
   const { data: products = [] } = useProductsQuery(Boolean(taskId));
 
@@ -108,15 +125,36 @@ export function useTaskInspectorController({
     [queryClient]
   );
 
+  const useMarketingMode = useMemo(() => {
+    if (isMarketingMode || isMarketingRole(user?.role_name)) return true;
+    return isMarketingTask(task);
+  }, [isMarketingMode, user?.role_name, task]);
+
+  const canManageMarketingCategories = useMemo(
+    () => isMarketingLead(user?.role_name),
+    [user?.role_name]
+  );
+
+  const parsedMarketing = useMemo(
+    () => parseMarketingMeta(task?.description),
+    [task?.description]
+  );
+
   const useUiUxStatuses = useMemo(() => {
+    if (useMarketingMode) return false;
     if (isUiUxRoom) return true;
     const st = (task?.status || '').toLowerCase();
     return ['design request', 'design proses', 'review pm/apm', 'complete task'].includes(st);
-  }, [isUiUxRoom, task?.status]);
+  }, [useMarketingMode, isUiUxRoom, task?.status]);
 
   const roleStatuses = useMemo(
-    () => (useUiUxStatuses ? [...UIUX_TASK_STATUSES] : [...DEFAULT_TASK_STATUSES]),
-    [useUiUxStatuses]
+    () =>
+      useMarketingMode
+        ? [...MARKETING_TASK_STATUSES]
+        : useUiUxStatuses
+          ? [...UIUX_TASK_STATUSES]
+          : [...DEFAULT_TASK_STATUSES],
+    [useMarketingMode, useUiUxStatuses]
   );
 
   const subtasks = task?.subtasks || [];
@@ -232,8 +270,15 @@ export function useTaskInspectorController({
             : patch.total_points !== undefined
               ? buildAssigneesUpdatePayload(task.assignees, { totalPoints: patch.total_points })
               : undefined;
+        const resolvedDescription =
+          patch.description !== undefined && useMarketingMode
+            ? serializeMarketingMeta(patch.description, {
+                startDate: parsedMarketing.meta?.startDate ?? null,
+                categories: parsedMarketing.meta?.categories ?? [],
+              })
+            : patch.description;
         await taskApi.update(task.id, {
-          ...(patch.description !== undefined ? { description: patch.description } : {}),
+          ...(resolvedDescription !== undefined ? { description: resolvedDescription } : {}),
           ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
           ...(patch.due_date !== undefined ? { due_date: patch.due_date } : {}),
           ...(patch.product_id !== undefined ? { product_id: patch.product_id } : {}),
@@ -284,6 +329,42 @@ export function useTaskInspectorController({
     }
   };
 
+  const handleMarketingMetaUpdate = async (
+    nextMeta: {
+      categories?: MarketingCategorySelection[];
+      startDate?: string | null;
+      dueDate?: string | null;
+    },
+    successLabel: string
+  ) => {
+    if (!task) return;
+    const nextCategories = nextMeta.categories ?? parsedMarketing.meta?.categories ?? [];
+    const nextStartDate =
+      nextMeta.startDate !== undefined ? nextMeta.startDate : (parsedMarketing.meta?.startDate ?? null);
+    const nextPoints = calculateMarketingPoints(nextCategories);
+    const nextDescription = serializeMarketingMeta(parsedMarketing.cleanDescription, {
+      startDate: nextStartDate,
+      categories: nextCategories,
+    });
+    const currentSingle = (task.assignees || []).slice(0, 1);
+    const syncedAssignees =
+      currentSingle.length > 0
+        ? [{ ...currentSingle[0], points: nextPoints }]
+        : undefined;
+    try {
+      await taskApi.update(task.id, {
+        description: nextDescription,
+        ...(nextMeta.dueDate !== undefined ? { due_date: nextMeta.dueDate } : {}),
+        ...(syncedAssignees ? { assignees: syncedAssignees } : {}),
+      });
+      toast(successLabel, 'success');
+      await loadAll(task.id);
+      onUpdated?.();
+    } catch (err) {
+      toast('Update failed', 'error', err instanceof Error ? err.message : '');
+    }
+  };
+
   return {
     loading: taskQuery.isLoading,
     task,
@@ -298,6 +379,11 @@ export function useTaskInspectorController({
     products,
     roleStatuses,
     useUiUxStatuses,
+    useMarketingMode,
+    canManageMarketingCategories,
+    cleanDescription: useMarketingMode ? parsedMarketing.cleanDescription : task?.description || '',
+    marketingCategories: parsedMarketing.meta?.categories ?? [],
+    marketingStartDate: parsedMarketing.meta?.startDate ?? null,
     canEditDescription,
     navState,
     localFiles,
@@ -305,6 +391,7 @@ export function useTaskInspectorController({
       setLocalFiles((prev) => ({ ...prev, ...files })),
     handleStatusChange,
     handleFieldUpdate,
+    handleMarketingMetaUpdate,
     updateScopedActivities,
     ...mutations,
   };

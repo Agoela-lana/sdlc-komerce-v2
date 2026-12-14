@@ -1,4 +1,4 @@
-import { CloudDownload, Download, Kanban, List } from 'lucide-react';
+import { CloudDownload, Download, Kanban, List, SlidersHorizontal } from 'lucide-react';
 import { SearchField, SegmentedControl } from '@/components/shared';
 import type { ProductResponse, UserResponse } from '@/types';
 import {
@@ -24,6 +24,9 @@ export function TasksToolbar({
   exporting,
   onExport,
   onOpenImportClickUp,
+  isMarketingMode = false,
+  canManageCategories = false,
+  onOpenManageCategories,
 }: {
   viewMode: TaskViewMode;
   onChangeViewMode: (mode: TaskViewMode) => void;
@@ -40,6 +43,9 @@ export function TasksToolbar({
   exporting: boolean;
   onExport: () => void;
   onOpenImportClickUp: () => void;
+  isMarketingMode?: boolean;
+  canManageCategories?: boolean;
+  onOpenManageCategories?: () => void;
 }) {
   return (
     <div className="apple-card p-3 flex flex-wrap items-center justify-between gap-3">
@@ -53,19 +59,21 @@ export function TasksToolbar({
           ]}
         />
 
-        <select
-          aria-label="Filter by product"
-          value={selectedProductId}
-          onChange={(e) => onChangeProductId(e.target.value)}
-          className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] text-label-primary cursor-pointer"
-        >
-          <option value="">All Products</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        {!isMarketingMode && (
+          <select
+            aria-label="Filter by product"
+            value={selectedProductId}
+            onChange={(e) => onChangeProductId(e.target.value)}
+            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] text-label-primary cursor-pointer"
+          >
+            <option value="">All Products</option>
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <select
           aria-label="Filter by priority"
@@ -93,15 +101,28 @@ export function TasksToolbar({
           onChange={onChangeAdvancedFilters}
           users={users}
         />
-        <button
-          type="button"
-          onClick={onOpenImportClickUp}
-          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] bg-surface-secondary hover:bg-surface-tertiary border border-separator text-[13px] font-medium text-label-primary shrink-0 cursor-pointer"
-          title="Import tasks from ClickUp"
-        >
-          <CloudDownload className="w-3.5 h-3.5" />
-          <span className="hidden lg:inline">Import ClickUp</span>
-        </button>
+        {canManageCategories && onOpenManageCategories && (
+          <button
+            type="button"
+            onClick={onOpenManageCategories}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] bg-surface-secondary hover:bg-surface-tertiary border border-separator text-[13px] font-medium text-label-primary shrink-0 cursor-pointer"
+            title="Manage Marketing Category & Point Map"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline">Manage Categories</span>
+          </button>
+        )}
+        {!isMarketingMode && (
+          <button
+            type="button"
+            onClick={onOpenImportClickUp}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] bg-surface-secondary hover:bg-surface-tertiary border border-separator text-[13px] font-medium text-label-primary shrink-0 cursor-pointer"
+            title="Import tasks from ClickUp"
+          >
+            <CloudDownload className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline">Import ClickUp</span>
+          </button>
+        )}
         <button
           type="button"
           disabled={exporting}

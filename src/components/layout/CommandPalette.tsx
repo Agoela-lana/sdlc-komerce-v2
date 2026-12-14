@@ -28,7 +28,7 @@ import {
 } from '@/components/ui/command';
 import { StatusPill } from '@/components/shared';
 import { useAuth } from '@/context/AuthContext';
-import { canAccessOps } from '@/lib/rbac';
+import { canAccessMarketingPath, canAccessOps, isMarketingRole } from '@/lib/rbac';
 import { useTaskJumpListQuery } from '@/hooks/queries/useTaskQueries';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
@@ -65,9 +65,11 @@ export function CommandPalette({
   const debouncedQuery = useDebouncedValue(query.trim(), 150);
   const { data: jumpData } = useTaskJumpListQuery(debouncedQuery || undefined, undefined, open);
   const tasks = (jumpData?.tasks ?? []).slice(0, 8);
-  const allowedRoutes = QUICK_ROUTES.filter(
-    (r) => r.path !== '/ops' || canAccessOps(user?.role_name)
-  );
+  const isMarketing = isMarketingRole(user?.role_name);
+  const allowedRoutes = QUICK_ROUTES.filter((r) => {
+    if (isMarketing) return canAccessMarketingPath(r.path);
+    return r.path !== '/ops' || canAccessOps(user?.role_name);
+  });
 
   useEffect(() => {
     if (open) setQuery('');

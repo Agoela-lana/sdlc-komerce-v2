@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { authApi } from '@/services/api';
@@ -33,7 +33,7 @@ function GoogleIcon() {
 }
 
 export function LoginPage() {
-  const { user, loginWithEmail } = useAuth();
+  const { user, loginWithEmail, enterMarketingPreview } = useAuth();
   const { theme } = useTheme();
   const navigate = useNavigate();
 
@@ -251,6 +251,48 @@ export function LoginPage() {
               <GoogleIcon />
               <span>Sign in with Google</span>
             </a>
+
+            {/* Marketing Role Dummy Preview */}
+            <div className="pt-2 border-t border-separator space-y-2">
+              <div className="flex items-center justify-center gap-1.5 text-[11.5px] font-medium text-label-tertiary">
+                <Sparkles className="w-3.5 h-3.5 text-sys-blue" />
+                <span>Preview Marketing Role (Dummy Data)</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={async () => {
+                    setLoading(true);
+                    try {
+                      await enterMarketingPreview('Marketing Lead');
+                      navigate('/', { replace: true });
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                  className="h-10 px-3 rounded-[11px] bg-sys-blue/12 hover:bg-sys-blue/20 border border-sys-blue/30 text-[13px] font-semibold text-sys-blue transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Marketing Lead
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={async () => {
+                    setLoading(true);
+                    try {
+                      await enterMarketingPreview('Marketing');
+                      navigate('/', { replace: true });
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                  className="h-10 px-3 rounded-[11px] bg-surface-secondary hover:bg-surface-tertiary border border-separator-strong text-[13px] font-semibold text-label-primary transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Marketing Staff
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="flex items-center justify-center gap-3 text-[12.5px] text-label-secondary">

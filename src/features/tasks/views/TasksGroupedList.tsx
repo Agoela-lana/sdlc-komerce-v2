@@ -16,6 +16,9 @@ export function TasksGroupedList({
   groupedList,
   users,
   selectedProductId,
+  isMarketingMode = false,
+  canCreateTasks = true,
+  canDeleteTasks = true,
   draggingTaskId,
   draggingSourceStatus,
   dragOverStatus,
@@ -35,6 +38,9 @@ export function TasksGroupedList({
   groupedList: GroupedTaskBucket[];
   users: UserResponse[];
   selectedProductId: string;
+  isMarketingMode?: boolean;
+  canCreateTasks?: boolean;
+  canDeleteTasks?: boolean;
   draggingTaskId: number | null;
   draggingSourceStatus: string | null;
   dragOverStatus: string | null;
@@ -71,13 +77,15 @@ export function TasksGroupedList({
         title="No tasks match these filters"
         description="Adjust your product or priority filters, or create a new task to kick off work in this space."
         action={
-          <Button
-            onClick={() =>
-              onOpenCreateTask(selectedProductId ? Number(selectedProductId) : undefined)
-            }
-          >
-            <Plus className="w-4 h-4" /> Create First Task
-          </Button>
+          canCreateTasks ? (
+            <Button
+              onClick={() =>
+                onOpenCreateTask(selectedProductId ? Number(selectedProductId) : undefined)
+              }
+            >
+              <Plus className="w-4 h-4" /> Create First Task
+            </Button>
+          ) : undefined
         }
       />
     );
@@ -119,25 +127,28 @@ export function TasksGroupedList({
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenCreateTask(
-                    selectedProductId ? Number(selectedProductId) : undefined,
-                    group.status
-                  )
-                }
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-label-secondary hover:text-sys-blue cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add Task
-              </button>
+              {canCreateTasks && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenCreateTask(
+                      selectedProductId ? Number(selectedProductId) : undefined,
+                      group.status
+                    )
+                  }
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-label-secondary hover:text-sys-blue cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Task
+                </button>
+              )}
             </div>
 
             {!isCollapsed && (
               <TaskQueueList
-                tasks={mapTasksToQueueItems(group.items)}
+                tasks={mapTasksToQueueItems(group.items, { isMarketingMode })}
                 users={users}
-                showProject={!selectedProductId}
+                isMarketingMode={isMarketingMode}
+                showProject={isMarketingMode || !selectedProductId}
                 scrollHeightClass="h-auto"
                 onSelectTask={(taskId, subtaskId) =>
                   onOpenTaskInspector(taskId, {
@@ -146,9 +157,9 @@ export function TasksGroupedList({
                   })
                 }
                 onInlineUpdateTask={onInlineUpdateTask}
-                onInlineUpdateSubtask={onInlineUpdateSubtask}
-                onDuplicateTask={onDuplicateTask}
-                onDeleteTask={onDeleteTask}
+                onInlineUpdateSubtask={isMarketingMode ? undefined : onInlineUpdateSubtask}
+                onDuplicateTask={canCreateTasks ? onDuplicateTask : undefined}
+                onDeleteTask={canDeleteTasks ? onDeleteTask : undefined}
                 onCopyLink={onCopyLink}
                 draggingTaskId={draggingTaskId}
                 dropIndicatorIndex={dragOverStatus === group.status ? dragOverIndex : null}

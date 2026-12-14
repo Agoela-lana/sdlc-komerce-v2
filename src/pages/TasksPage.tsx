@@ -10,11 +10,14 @@ import {
 import { useTasksBoardQuery, useTasksListQuery } from '@/hooks/queries/useTaskQueries';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { queryKeys } from '@/lib/queryKeys';
-import { DEFAULT_TASK_STATUSES } from '@/lib/status';
+import { isMarketingTask } from '@/lib/marketing';
+import { isMarketingLead, isMarketingRole, isMarketingStaff } from '@/lib/rbac';
+import { DEFAULT_TASK_STATUSES, MARKETING_TASK_STATUSES } from '@/lib/status';
 import type { BoardColumnResponse, TaskListResponse, TaskResponse } from '@/types';
 import type { WorkspaceOutletContext } from '@/components/layout/AppShell';
-import { SkeletonTransition } from '@/components/shared';
+import { ManageMarketingCategoriesModal, SkeletonTransition } from '@/components/shared';
 import { TasksSkeleton } from '@/components/ui/PageSkeletons';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { TasksToolbar, type TaskViewMode } from '@/features/tasks/views/TasksToolbar';
 import {
@@ -31,9 +34,15 @@ const VIEW_MODE_STORAGE_KEY = 'kpi_tasks_view_mode_v1';
 
 export function TasksPage() {
   const { openTaskInspector, openCreateTask } = useOutletContext<WorkspaceOutletContext>();
+  const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+
+  const isMarketing = isMarketingRole(user?.role_name);
+  const canManageCategories = isMarketingLead(user?.role_name);
+  const canCreateTasks = !isMarketingStaff(user?.role_name);
+  const canDeleteTasks = !isMarketingStaff(user?.role_name);
 
   const [viewMode, setViewModeState] = useState<TaskViewMode>(() => {
     try {
@@ -56,6 +65,7 @@ export function TasksPage() {
   const [priority, setPriority] = useState('');
   const [advancedFilters, setAdvancedFilters] = useState<TasksAdvancedFilters>(EMPTY_ADVANCED_FILTERS);
   const [importClickUpOpen, setImportClickUpOpen] = useState(false);
+  const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   const selectedProductId = searchParams.get('product_id') || '';
@@ -82,7 +92,8 @@ export function TasksPage() {
 
   const queryFilters = useMemo(
     () => ({
-      product_id: selectedProductId || undefined,
+      product_id: isMarketing ? undefined : selectedProductId || undefined,
+      status: isMarketing ? MARKETING_TASK_STATUSES.join(',') : undefined,
       priority: priority || undefined,
       search: debouncedSearch || undefined,
       status_not: advancedFilters.status_not || undefined,
@@ -95,7 +106,7 @@ export function TasksPage() {
       updated_at_end: advancedFilters.updated_at_end || undefined,
       limit: 100,
     }),
-    [selectedProductId, priority, debouncedSearch, advancedFilters]
+    [isMarketing, selectedProductId, priority, debouncedSearch, advancedFilters]
   );
 
   const boardQueryFilters = useMemo(
@@ -106,15 +117,27 @@ export function TasksPage() {
     [queryFilters, effectiveBoardProductId]
   );
 
-  const listQuery = useTasksListQuery(queryFilters, viewMode === 'list');
+  const listQuery = useTasksListQuery(queryFilters, isMarketing || viewMode === 'list');
   const boardQuery = useTasksBoardQuery(
     boardQueryFilters,
-    viewMode === 'board' && Boolean(effectiveBoardProductId)
+    !isMarketing && viewMode === 'board' && Boolean(effectiveBoardProductId)
   );
 
-  const tasks = listQuery.data?.tasks ?? [];
-  const board = boardQuery.data ?? {};
-  const loading = viewMode === 'list' ? listQuery.isLoading : boardQuery.isLoading;
+  const rawTasks = listQuery.data?.tasks ?? [];
+  const tasks = useMemo(
+    () => (isMarketing ? rawTasks.filter((t) => isMarketingTask(t)) : rawTasks),
+    [isMarketing, rawTasks]
+  );
+  const board = useMemo<Record<string, BoardColumnResponse>>(() => {
+    if (!isMarketing) return boardQuery.data ?? {};
+    const grouped: Record<string, BoardColumnResponse> = {};
+    for (const st of MARKETING_TASK_STATUSES) {
+      const items = tasks.filter((t) => t.status.toLowerCase() === st);
+      grouped[st] = { tasks: items, total: items.length, page: 1, limit: 100 };
+    }
+    return grouped;
+  }, [isMarketing, boardQuery.data, tasks]);
+  const loading = isMarketing || viewMode === 'list' ? listQuery.isLoading : boardQuery.isLoading;
 
   const listQueryKey = useMemo(() => queryKeys.tasks.list(queryFilters), [queryFilters]);
   const boardQueryKey = useMemo(() => queryKeys.tasks.board(boardQueryFilters), [boardQueryFilters]);
@@ -157,11 +180,12 @@ export function TasksPage() {
   const dnd = useTasksDragAndDrop({ board, tasks, setBoardCache, setTasksCache, invalidateTasks });
 
   const canonicalStatuses = useMemo<string[]>(() => {
+    if (isMarketing) return [...MARKETING_TASK_STATUSES];
     if (productStatuses.length > 0) {
       return productStatuses.map((s) => s.name.toLowerCase());
     }
     return [...DEFAULT_TASK_STATUSES];
-  }, [productStatuses]);
+  }, [isMarketing, productStatuses]);
 
   const boardStatuses = useMemo(() => {
     const extras = Object.keys(board)
@@ -238,15 +262,27 @@ export function TasksPage() {
         exporting={exporting}
         onExport={() => void handleExport()}
         onOpenImportClickUp={() => setImportClickUpOpen(true)}
+        isMarketingMode={isMarketing}
+        canManageCategories={canManageCategories}
+        onOpenManageCategories={() => setManageCategoriesOpen(true)}
       />
 
-      <ImportClickUpModal
-        open={importClickUpOpen}
-        onClose={() => setImportClickUpOpen(false)}
-        products={products}
-        defaultProductId={selectedProductId}
-        onImported={invalidateTasks}
-      />
+      {!isMarketing && (
+        <ImportClickUpModal
+          open={importClickUpOpen}
+          onClose={() => setImportClickUpOpen(false)}
+          products={products}
+          defaultProductId={selectedProductId}
+          onImported={invalidateTasks}
+        />
+      )}
+
+      {canManageCategories && (
+        <ManageMarketingCategoriesModal
+          open={manageCategoriesOpen}
+          onClose={() => setManageCategoriesOpen(false)}
+        />
+      )}
 
       <SkeletonTransition loading={loading} skeleton={<TasksSkeleton />}>
         {viewMode === 'list' ? (
@@ -254,6 +290,9 @@ export function TasksPage() {
             groupedList={groupedList}
             users={users}
             selectedProductId={selectedProductId}
+            isMarketingMode={isMarketing}
+            canCreateTasks={canCreateTasks}
+            canDeleteTasks={canDeleteTasks}
             draggingTaskId={dnd.draggingTaskId}
             draggingSourceStatus={dnd.draggingSourceStatus}
             dragOverStatus={dnd.dragOverStatus}
@@ -277,6 +316,8 @@ export function TasksPage() {
             boardStatuses={boardStatuses}
             board={board}
             selectedProductId={selectedProductId}
+            isMarketingMode={isMarketing}
+            canCreateTasks={canCreateTasks}
             draggingTaskId={dnd.draggingTaskId}
             justDroppedTaskId={dnd.justDroppedTaskId}
             justDroppedStatus={dnd.justDroppedStatus}

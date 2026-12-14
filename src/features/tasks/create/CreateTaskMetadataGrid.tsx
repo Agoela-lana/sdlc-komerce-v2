@@ -3,10 +3,12 @@ import { Calendar, Check, CircleDot, Flag, Layers, Sparkles, Users } from 'lucid
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   DateRangePicker,
+  MarketingCategoryPointsPicker,
   PriorityBadge,
   StatusPill,
   type TaskRecurringConfig,
 } from '@/components/shared';
+import type { MarketingCategorySelection } from '@/lib/marketing';
 import { getPriorityMeta, getStatusMeta } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import type { ProductResponse, UserResponse } from '@/types';
@@ -31,6 +33,10 @@ export function CreateTaskMetadataGrid({
   users,
   roleStatuses,
   isUiUxRoom,
+  isMarketingMode = false,
+  marketingCategories = [],
+  canManageCategories = false,
+  onOpenManageCategories,
   productPopoverOpen,
   onProductPopoverOpenChange,
   onChangeStatus,
@@ -40,6 +46,7 @@ export function CreateTaskMetadataGrid({
   onChangeAssignees,
   onChangeTotalPoints,
   onChangeProductId,
+  onChangeMarketingCategories,
 }: {
   status: string;
   priority: string;
@@ -53,6 +60,10 @@ export function CreateTaskMetadataGrid({
   users: UserResponse[];
   roleStatuses: string[];
   isUiUxRoom: boolean;
+  isMarketingMode?: boolean;
+  marketingCategories?: MarketingCategorySelection[];
+  canManageCategories?: boolean;
+  onOpenManageCategories?: () => void;
   productPopoverOpen: boolean;
   onProductPopoverOpenChange: (open: boolean) => void;
   onChangeStatus: (s: string) => void;
@@ -62,6 +73,7 @@ export function CreateTaskMetadataGrid({
   onChangeAssignees: (next: AssigneePointEntry[]) => void;
   onChangeTotalPoints: (pts: number) => void;
   onChangeProductId: (id: number) => void;
+  onChangeMarketingCategories?: (next: MarketingCategorySelection[]) => void;
 }) {
   const [statusOpen, setStatusOpen] = useState(false);
   const [assigneeOpen, setAssigneeOpen] = useState(false);
@@ -91,7 +103,11 @@ export function CreateTaskMetadataGrid({
           </PopoverTrigger>
           <PopoverContent align="start" sideOffset={6} className="w-[230px] p-2 rounded-[14px] space-y-1 z-[60]">
             <div className="px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-label-tertiary">
-              {isUiUxRoom ? 'UI/UX Room Statuses' : 'Workflow Statuses'}
+              {isMarketingMode
+                ? 'Marketing Statuses'
+                : isUiUxRoom
+                  ? 'UI/UX Room Statuses'
+                  : 'Workflow Statuses'}
             </div>
             <div className="max-h-[220px] overflow-y-auto space-y-0.5">
               {roleStatuses.map((s) => {
@@ -134,6 +150,8 @@ export function CreateTaskMetadataGrid({
           assignees={assignees}
           users={users}
           defaultSinglePoints={totalPoints}
+          singleSelect={isMarketingMode}
+          lockedPoints={isMarketingMode ? totalPoints : undefined}
           open={assigneeOpen}
           onOpenChange={setAssigneeOpen}
           onChangeAssignees={onChangeAssignees}
@@ -202,12 +220,23 @@ export function CreateTaskMetadataGrid({
         </Popover>
       </div>
 
-      {/* Sprint Points */}
+      {/* Sprint Points / Auto Points */}
       <div className="flex items-center gap-3">
         <span className="w-28 text-label-tertiary flex items-center gap-1.5 shrink-0">
-          <Sparkles className="w-3.5 h-3.5" /> Sprint points
+          <Sparkles className="w-3.5 h-3.5" /> {isMarketingMode ? 'Points' : 'Sprint points'}
         </span>
-        {assignees.length > 1 ? (
+        {isMarketingMode ? (
+          <span
+            title={
+              marketingCategories.length > 0
+                ? marketingCategories.map((c) => `${c.label} (${c.weight}×${c.qty})`).join(' + ')
+                : 'Otomatis dihitung dari Category Task × Quantity'
+            }
+            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12.5px] font-semibold tabular-nums bg-sys-blue/12 text-sys-blue"
+          >
+            {totalPoints} pts
+          </span>
+        ) : assignees.length > 1 ? (
           <div className="flex flex-wrap items-center gap-1.5 text-[13px] tabular-nums">
             {assignees.map((a, idx) => (
               <React.Fragment key={a.user_id}>
@@ -269,11 +298,19 @@ export function CreateTaskMetadataGrid({
         )}
       </div>
 
-      {/* Product */}
+      {/* Product / Category Task */}
       <div className="flex items-center gap-3">
         <span className="w-28 text-label-tertiary flex items-center gap-1.5 shrink-0">
-          <Layers className="w-3.5 h-3.5" /> Product
+          <Layers className="w-3.5 h-3.5" /> {isMarketingMode ? 'Category task' : 'Product'}
         </span>
+        {isMarketingMode ? (
+          <MarketingCategoryPointsPicker
+            value={marketingCategories}
+            onChange={(next) => onChangeMarketingCategories?.(next)}
+            canManageCatalog={canManageCategories}
+            onOpenManageCatalog={onOpenManageCategories}
+          />
+        ) : (
         <Popover open={productPopoverOpen} onOpenChange={onProductPopoverOpenChange}>
           <PopoverTrigger asChild>
             <button
@@ -313,6 +350,7 @@ export function CreateTaskMetadataGrid({
             })}
           </PopoverContent>
         </Popover>
+        )}
       </div>
     </div>
   );

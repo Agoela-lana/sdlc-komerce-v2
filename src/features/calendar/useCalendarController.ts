@@ -13,13 +13,19 @@ import { queryKeys } from '@/lib/queryKeys';
 import type { CalendarEventResponse } from '@/types';
 import { useToast } from '@/context/ToastContext';
 import { useConfirm } from '@/context/ConfirmContext';
+import { useAuth } from '@/context/AuthContext';
+import { MARKETING_TASK_STATUSES } from '@/lib/status';
+import { isMarketingTask } from '@/lib/marketing';
+import { isMarketingRole } from '@/lib/rbac';
 import {
   addDays,
   addMonths,
   CALENDAR_LAYERS,
+  MARKETING_CALENDAR_LAYERS,
   mapCalendarEvents,
   mapDeployments,
   mapIncidents,
+  mapMarketingTasks,
   mapRoadmapItems,
   mapSprints,
   mapTasks,
@@ -31,9 +37,11 @@ import {
 import type { EventFormSubmitPayload } from '@/components/calendar/EventFormModal';
 
 export function useCalendarController() {
+  const { user } = useAuth();
   const { toast } = useToast();
   const confirm = useConfirm();
   const queryClient = useQueryClient();
+  const isMarketingMode = isMarketingRole(user?.role_name);
 
   const [viewMode, setViewMode] = useState<CalendarViewMode>(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 'month' : 'week'
@@ -51,15 +59,28 @@ export function useCalendarController() {
   const [searchQuery, setSearchQuery] = useState('');
   const [productFilter, setProductFilter] = useState<string>('all');
   const [activeLayers, setActiveLayers] = useState<Set<CalendarLayerId>>(
-    () => new Set(CALENDAR_LAYERS.map((l) => l.id))
+    () =>
+      new Set(
+        (isMarketingMode ? MARKETING_CALENDAR_LAYERS : CALENDAR_LAYERS).map((l) => l.id)
+      )
   );
 
-  const eventsQuery = useCalendarEventsQuery();
-  const sprintsQuery = useInternalSprintsQuery({ limit: 100 });
-  const tasksQuery = useTasksListQuery({ limit: 200 });
-  const deploymentsQuery = useDeploymentsQuery({ limit: 100 });
-  const roadmapQuery = useRoadmapQuery();
-  const incidentsQuery = useIncidentsQuery({ limit: 100 });
+  useEffect(() => {
+    setActiveLayers(
+      new Set((isMarketingMode ? MARKETING_CALENDAR_LAYERS : CALENDAR_LAYERS).map((l) => l.id))
+    );
+  }, [isMarketingMode]);
+
+  const eventsQuery = useCalendarEventsQuery(undefined, !isMarketingMode);
+  const sprintsQuery = useInternalSprintsQuery({ limit: 100 }, !isMarketingMode);
+  const tasksQuery = useTasksListQuery(
+    isMarketingMode
+      ? { status: MARKETING_TASK_STATUSES.join(','), limit: 200 }
+      : { limit: 200 }
+  );
+  const deploymentsQuery = useDeploymentsQuery({ limit: 100 }, !isMarketingMode);
+  const roadmapQuery = useRoadmapQuery(undefined, !isMarketingMode);
+  const incidentsQuery = useIncidentsQuery({ limit: 100 }, !isMarketingMode);
   const productsQuery = useProductsQuery();
   const usersQuery = useUsersQuery();
 
@@ -96,15 +117,18 @@ export function useCalendarController() {
   }, [queryClient]);
 
   const allItems = useMemo<UnifiedCalendarItem[]>(
-    () => [
-      ...mapCalendarEvents(calendarEvents),
-      ...mapSprints(sprints),
-      ...mapTasks(tasks),
-      ...mapDeployments(deployments),
-      ...mapRoadmapItems(roadmapItems),
-      ...mapIncidents(incidents),
-    ],
-    [calendarEvents, sprints, tasks, deployments, roadmapItems, incidents]
+    () =>
+      isMarketingMode
+        ? mapMarketingTasks(tasks.filter((t) => isMarketingTask(t)))
+        : [
+            ...mapCalendarEvents(calendarEvents),
+            ...mapSprints(sprints),
+            ...mapTasks(tasks),
+            ...mapDeployments(deployments),
+            ...mapRoadmapItems(roadmapItems),
+            ...mapIncidents(incidents),
+          ],
+    [isMarketingMode, calendarEvents, sprints, tasks, deployments, roadmapItems, incidents]
   );
 
   const layerCounts = useMemo(() => {
@@ -309,6 +333,7 @@ export function useCalendarController() {
   );
 
   return {
+    isMarketingMode,
     viewMode,
     setViewMode,
     selectedDate,

@@ -17,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { buildStaffMetrics } from './buildStaffMetrics';
+import { buildMarketingMetrics } from './buildMarketingMetrics';
 import type { MetricCardProps } from '@/components/ui/MetricCard';
 import type { TaskQueueItem } from '@/features/dashboard/queue/types';
 import { matchesLeadDivision, type DashboardPovId } from '@/lib/dashboardPov';
@@ -78,6 +79,15 @@ export function buildDashboardMetrics({
   const revCount = countByStatus(povTasks, 'revisi');
 
   switch (pov) {
+    case 'lead_marketing':
+    case 'staff_marketing':
+      return buildMarketingMetrics({
+        pov,
+        povTasks,
+        selectedStatusFilter,
+        onToggleStatus,
+      });
+
     case 'lead_uiux':
       return [
         {

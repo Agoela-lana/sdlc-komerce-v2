@@ -1,9 +1,11 @@
 import type { KPIDashboardResponse } from '@/types';
 import { request } from '@/services/http';
 import { asArray } from './normalizers';
+import { isMarketingPreviewMode, marketingPreviewStore } from './marketingPreviewStore';
 
 export const kpiApi = {
   getDashboard: async (signal?: AbortSignal): Promise<KPIDashboardResponse> => {
+    if (isMarketingPreviewMode()) return marketingPreviewStore.getDashboard();
     const res = await request<KPIDashboardResponse>('/kpi/dashboard', { signal });
     return {
       ...res,

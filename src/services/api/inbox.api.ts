@@ -1,6 +1,7 @@
 import type { InboxListResponse } from '@/types';
 import { buildQuery, request } from '@/services/http';
 import { asArray, normalizeActivity } from './normalizers';
+import { isMarketingPreviewMode } from './marketingPreviewStore';
 
 export const inboxApi = {
   list: async (
@@ -22,10 +23,12 @@ export const inboxApi = {
   unreadCounts: async (
     signal?: AbortSignal
   ): Promise<{ total_unread: number; primary_unread: number; other_unread: number }> =>
-    request<{ total_unread: number; primary_unread: number; other_unread: number }>(
-      '/inboxes/unread-counts',
-      { signal }
-    ),
+    isMarketingPreviewMode()
+      ? { total_unread: 0, primary_unread: 0, other_unread: 0 }
+      : request<{ total_unread: number; primary_unread: number; other_unread: number }>(
+          '/inboxes/unread-counts',
+          { signal }
+        ),
 
   markRead: async (id: number) => request<null>(`/inboxes/${id}/read`, { method: 'PUT' }),
 

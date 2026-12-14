@@ -34,6 +34,7 @@ export { xenditApi } from './xendit.api';
 export type { XenditListParams, XenditQrListParams } from './xendit.api';
 export { monitApi } from './monit.api';
 export type { MonitCardsParams, MonitTransactionsParams } from './monit.api';
+export { marketingApi } from './marketing.api';
 
 import { taskCoreApi } from './task.api';
 import { taskSubtasksApi } from './taskSubtasks.api';

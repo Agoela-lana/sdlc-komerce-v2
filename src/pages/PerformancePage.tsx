@@ -88,12 +88,13 @@ export function PerformancePage() {
             onChange={(e) => setRole(e.target.value)}
             className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
           >
-            <option value="">All Engineering & QA Roles</option>
+            <option value="">All Roles</option>
             <option value="Backend">Backend</option>
             <option value="Frontend">Frontend</option>
             <option value="Mobile">Mobile</option>
             <option value="Quality Assurance">Quality Assurance</option>
             <option value="UI/UX">UI/UX</option>
+            <option value="Marketing">Marketing</option>
           </select>
         </div>
         <SearchField value={search} onChange={setSearch} placeholder="Search team member…" className="w-full sm:w-64" />
