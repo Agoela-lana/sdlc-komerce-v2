@@ -1,93 +1,109 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import type { UserResponse } from '../types/api';
-import { authApi, DEMO_MODE_KEY, DEMO_ROLE_KEY, getToken, isDemoMode, TOKEN_KEY } from '../lib/api';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { UserResponse } from '@/types';
+import { authApi } from '@/services/api';
+import { clearAuthToken, getAuthToken, setAuthToken } from '@/services/authStorage';
+import { ApiError, registerUnauthorizedHandler } from '@/services/http';
+import { revokeStoredFcmToken } from '@/hooks/useFcmNotification';
+import { queryKeys } from '@/lib/queryKeys';
 
 interface AuthContextValue {
   user: UserResponse | null;
   loading: boolean;
-  demoMode: boolean;
   loginWithEmail: (email: string, password: string) => Promise<void>;
-  enterDemoMode: (role?: string) => Promise<void>;
-  switchDemoRole: (role: string) => Promise<void>;
   logout: () => void;
   refreshMe: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [demoMode, setDemoMode] = useState<boolean>(() => isDemoMode());
+function consumeOAuthTokenFromUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  const oauthToken = params.get('token');
+  if (!oauthToken) return false;
 
-  const refreshMe = useCallback(async () => {
-    try {
-      const me = await authApi.me();
-      setUser(me);
-    } catch {
-      setUser(null);
-      localStorage.removeItem(TOKEN_KEY);
-    }
+  setAuthToken(oauthToken);
+  params.delete('token');
+  const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+  window.history.replaceState({}, '', nextUrl);
+  return true;
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
+  const [hasSession, setHasSession] = useState<boolean>(() => {
+    const consumedOAuth = consumeOAuthTokenFromUrl();
+    return consumedOAuth || Boolean(getAuthToken());
+  });
+
+  const meQuery = useQuery({
+    queryKey: queryKeys.auth.me,
+    queryFn: () => authApi.me(),
+    enabled: hasSession,
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+
+  useEffect(() => {
+    return registerUnauthorizedHandler(() => {
+      void revokeStoredFcmToken();
+      setHasSession(false);
+    });
   }, []);
 
   useEffect(() => {
-    const boot = async () => {
-      // Handle OAuth callback (?token=<jwt>) from Google or ClickUp OAuth
-      const params = new URLSearchParams(window.location.search);
-      const oauthToken = params.get('token');
-      if (oauthToken) {
-        localStorage.removeItem(DEMO_MODE_KEY);
-        localStorage.setItem(TOKEN_KEY, oauthToken);
-        setDemoMode(false);
-        params.delete('token');
-        const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
-        window.history.replaceState({}, '', nextUrl);
+    if (meQuery.isError && hasSession) {
+      const errStatus = meQuery.error instanceof ApiError ? meQuery.error.status : 0;
+      if (errStatus === 401 || errStatus === 403) {
+        clearAuthToken();
+        setHasSession(false);
       }
+    }
+  }, [meQuery.isError, meQuery.error, hasSession]);
 
-      if (isDemoMode() || getToken()) {
-        await refreshMe();
+  const refreshMe = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.auth.me });
+    await meQuery.refetch();
+  }, [meQuery, queryClient]);
+
+  const loginWithEmail = useCallback(
+    async (email: string, password: string) => {
+      const res = await authApi.login(email, password);
+      setAuthToken(res.token);
+      queryClient.clear();
+      try {
+        await queryClient.fetchQuery({
+          queryKey: queryKeys.auth.me,
+          queryFn: () => authApi.me(),
+          staleTime: 5 * 60_000,
+        });
+        setHasSession(true);
+      } catch (err) {
+        clearAuthToken();
+        setHasSession(false);
+        throw err;
       }
-      setLoading(false);
-    };
-    boot();
-  }, [refreshMe]);
-
-  const loginWithEmail = async (email: string, password: string) => {
-    localStorage.removeItem(DEMO_MODE_KEY);
-    setDemoMode(false);
-    const res = await authApi.login(email, password);
-    localStorage.setItem(TOKEN_KEY, res.token);
-    await refreshMe();
-  };
-
-  const enterDemoMode = async (role = 'Lead') => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.setItem(DEMO_MODE_KEY, 'true');
-    localStorage.setItem(DEMO_ROLE_KEY, role);
-    setDemoMode(true);
-    await refreshMe();
-  };
-
-  const switchDemoRole = async (role: string) => {
-    localStorage.setItem(DEMO_ROLE_KEY, role);
-    await refreshMe();
-  };
-
-  const logout = () => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(DEMO_MODE_KEY);
-    localStorage.removeItem(DEMO_ROLE_KEY);
-    setDemoMode(false);
-    setUser(null);
-  };
-
-  return (
-    <AuthContext.Provider
-      value={{ user, loading, demoMode, loginWithEmail, enterDemoMode, switchDemoRole, logout, refreshMe }}
-    >
-      {children}
-    </AuthContext.Provider>
+    },
+    [queryClient]
   );
+
+  const logout = useCallback(() => {
+    void revokeStoredFcmToken();
+    clearAuthToken();
+    setHasSession(false);
+    queryClient.clear();
+  }, [queryClient]);
+
+  const user = hasSession ? (meQuery.data ?? null) : null;
+  const loading = hasSession && meQuery.isLoading;
+
+  const value = useMemo(
+    () => ({ user, loading, loginWithEmail, logout, refreshMe }),
+    [user, loading, loginWithEmail, logout, refreshMe]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

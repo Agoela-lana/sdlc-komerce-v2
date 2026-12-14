@@ -5,20 +5,20 @@ export type BannerTone = 'info' | 'success' | 'warning' | 'danger';
 
 const TONE_CLASSES: Record<BannerTone, { container: string; icon: string }> = {
   info: {
-    container: 'bg-[var(--sys-blue)]/8 border-[var(--sys-blue)]/25',
-    icon: 'text-[var(--sys-blue)] bg-[var(--sys-blue)]/14',
+    container: 'bg-sys-blue/8 border-sys-blue/25',
+    icon: 'text-sys-blue bg-sys-blue/14',
   },
   success: {
-    container: 'bg-[var(--sys-green)]/8 border-[var(--sys-green)]/25',
-    icon: 'text-[var(--sys-green)] bg-[var(--sys-green)]/14',
+    container: 'bg-sys-green/8 border-sys-green/25',
+    icon: 'text-sys-green bg-sys-green/14',
   },
   warning: {
-    container: 'bg-[var(--sys-orange)]/8 border-[var(--sys-orange)]/25',
-    icon: 'text-[var(--sys-orange)] bg-[var(--sys-orange)]/14',
+    container: 'bg-sys-orange/8 border-sys-orange/25',
+    icon: 'text-sys-orange bg-sys-orange/14',
   },
   danger: {
-    container: 'bg-[var(--sys-red)]/8 border-[var(--sys-red)]/25',
-    icon: 'text-[var(--sys-red)] bg-[var(--sys-red)]/14',
+    container: 'bg-sys-red/8 border-sys-red/25',
+    icon: 'text-sys-red bg-sys-red/14',
   },
 };
 
@@ -53,11 +53,11 @@ export function ActionBanner({
           {icon}
         </div>
         <div className="min-w-0">
-          <p className="text-[13.5px] font-semibold text-[var(--label-primary)] leading-snug">
+          <p className="text-[13.5px] font-semibold text-label-primary leading-snug">
             {title}
           </p>
           {description && (
-            <p className="text-[12.5px] text-[var(--label-secondary)] mt-0.5 leading-snug">
+            <p className="text-[12.5px] text-label-secondary mt-0.5 leading-snug">
               {description}
             </p>
           )}

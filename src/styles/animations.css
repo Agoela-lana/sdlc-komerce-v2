@@ -1,0 +1,123 @@
+/* Workspace Micro-Interactions: DnD, Page Transitions, Task Motion, Empty Box */
+
+@keyframes cardDragWobble {
+  0%, 100% { transform: rotate(-1.5deg) scale(0.985); }
+  50% { transform: rotate(1.5deg) scale(0.985); }
+}
+
+@keyframes cardDropGlow {
+  0% {
+    box-shadow: 0 0 0 2px var(--accent-amber), 0 0 22px rgba(245, 206, 71, 0.5);
+    transform: scale(1.018);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent, 0 0 0 transparent;
+    transform: scale(1);
+  }
+}
+
+.animate-card-drag-wobble { animation: cardDragWobble 0.28s ease-in-out infinite; }
+.animate-card-drop-glow { animation: cardDropGlow 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+@keyframes columnWaterRipple {
+  0% { transform: translate(-50%, -50%) scale(0.1); opacity: 0.9; }
+  100% { transform: translate(-50%, -50%) scale(2.5); opacity: 0; }
+}
+
+.animate-column-water-ripple {
+  background: radial-gradient(circle, rgba(245, 206, 71, 0.45) 0%, rgba(245, 206, 71, 0.18) 45%, transparent 72%);
+  animation: columnWaterRipple 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes pageAppear {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.animate-page-enter { animation: pageAppear 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes taskBreakOut {
+  0% { opacity: 1; transform: scale(1) skewX(0deg) translateX(0); }
+  28% { opacity: 0.92; transform: scale(0.985) skewX(-2.5deg) translateX(-5px); }
+  58% { opacity: 0.55; transform: scale(0.96) skewX(2.5deg) translateX(6px); }
+  100% { opacity: 0; transform: scale(0.92) translateY(-6px); }
+}
+
+.animate-task-break {
+  animation: taskBreakOut 340ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  background-color: rgba(255, 59, 48, 0.08);
+  pointer-events: none;
+}
+
+@keyframes taskSlideInTop {
+  from { opacity: 0; transform: translateY(-18px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+.animate-task-slide-top { animation: taskSlideInTop 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* LED Strip Drop Indicator */
+@keyframes led-strip-expand {
+  0% { transform: scaleX(0); opacity: 0.4; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+
+@keyframes led-strip-pulse {
+  0%, 100% {
+    filter: brightness(1);
+    box-shadow: 0 0 8px rgba(10, 132, 255, 0.75), 0 0 18px rgba(56, 189, 248, 0.45);
+  }
+  50% {
+    filter: brightness(1.25);
+    box-shadow: 0 0 12px rgba(10, 132, 255, 0.95), 0 0 26px rgba(56, 189, 248, 0.75);
+  }
+}
+
+.led-drop-strip {
+  height: 3px;
+  border-radius: 9999px;
+  transform-origin: center center;
+  background: linear-gradient(90deg, rgba(0, 122, 255, 0.15) 0%, #007aff 18%, #38bdf8 42%, #ffffff 50%, #38bdf8 58%, #007aff 82%, rgba(0, 122, 255, 0.15) 100%);
+  animation:
+    led-strip-expand 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    led-strip-pulse 1.2s ease-in-out infinite;
+}
+
+/* Empty State — Animated Grey Box */
+@keyframes emptyBoxFloat {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-5px) rotate(-1deg); }
+}
+@keyframes emptyBoxShadow {
+  0%, 100% { transform: scaleX(1); opacity: 0.45; }
+  50% { transform: scaleX(0.84); opacity: 0.25; }
+}
+@keyframes emptyBoxBlink {
+  0%, 44%, 49%, 92%, 97%, 100% { transform: scaleY(1); }
+  46.5%, 94.5% { transform: scaleY(0.12); }
+}
+@keyframes emptyBoxMote {
+  0%, 100% { transform: translateY(0px) scale(0.95); opacity: 0.45; }
+  50% { transform: translateY(-4px) scale(1.06); opacity: 0.85; }
+}
+
+.empty-box-float { transform-box: fill-box; transform-origin: center; animation: emptyBoxFloat 3.2s ease-in-out infinite; }
+.empty-box-shadow { transform-box: fill-box; transform-origin: center; animation: emptyBoxShadow 3.2s ease-in-out infinite; }
+.empty-box-eye-left,
+.empty-box-eye-right { transform-box: fill-box; transform-origin: center; animation: emptyBoxBlink 4.6s ease-in-out infinite; }
+.empty-box-mote { transform-box: fill-box; transform-origin: center; animation: emptyBoxMote 2.8s ease-in-out infinite; }
+
+/* Lightweight Overlay Animations (used by Chat/Calendar drawers) */
+@keyframes backdropFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes backdropFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes popupBounceIn { 0% { opacity: 0; transform: scale(0.9) translateY(10px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+@keyframes popupBounceOut { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.88) translateY(10px); } }
+@keyframes drawerSlideLeftIn { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes drawerSlideRightIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+
+.animate-backdrop-fade { animation: backdropFadeIn 160ms ease-out both; }
+.animate-backdrop-fade-out { animation: backdropFadeOut 220ms ease-out both; }
+.animate-popup-bounce { animation: popupBounceIn 240ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.animate-popup-bounce-out { animation: popupBounceOut 220ms ease-in both; }
+.animate-drawer-slide-left { animation: drawerSlideLeftIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-drawer-slide-right { animation: drawerSlideRightIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }

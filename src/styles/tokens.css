@@ -1,0 +1,147 @@
+/* ==========================================================================
+   Apple Design System (HIG macOS 27 / iOS 27 — Liquid Glass & Semantic Tokens)
+   + Elevated Dark Mode (Charcoal / Obsidian Bento Solar Amber)
+   + shadcn/ui Token Bridge
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Apple Semantic Backgrounds (Light) */
+  --bg-canvas: #f5f5f7;
+  --bg-surface: #ffffff;
+  --bg-surface-secondary: #f2f2f7;
+  --bg-surface-tertiary: #e8e8ed;
+  --bg-hover: rgba(0, 0, 0, 0.04);
+  --bg-active: rgba(0, 122, 255, 0.1);
+
+  /* Liquid Glass Materials (Light) */
+  --glass-sidebar: rgba(246, 246, 249, 0.78);
+  --glass-toolbar: rgba(255, 255, 255, 0.76);
+  --glass-elevated: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+
+  /* Apple Semantic Labels (Light) */
+  --label-primary: #1d1d1f;
+  --label-secondary: #6e6e73;
+  --label-tertiary: #8e8e93;
+  --label-quaternary: #aeaeb2;
+
+  /* Apple Hairline Separators */
+  --separator: rgba(60, 60, 67, 0.12);
+  --separator-strong: rgba(60, 60, 67, 0.2);
+  --border-dashed: rgba(60, 60, 67, 0.22);
+
+  /* Apple System Colors (Light HIG) */
+  --sys-blue: #007aff;
+  --sys-blue-hover: #0066d6;
+  --sys-indigo: #5856d6;
+  --sys-purple: #af52de;
+  --sys-teal: #30b0c7;
+  --sys-green: #34c759;
+  --sys-orange: #ff9500;
+  --sys-red: #ff3b30;
+  --sys-yellow: #ffcc00;
+  --sys-gray: #8e8e93;
+
+  /* Bento Accent & Identity Tokens */
+  --accent-amber: #f5ce47;
+  --accent-amber-deep: #e5b92f;
+  --text-on-amber: #111214;
+  --accent-white: #ffffff;
+
+  /* Continuous Radii */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+
+  /* shadcn/ui Token Bridge (Light Mode — Apple HIG) */
+  --background: var(--bg-canvas);
+  --foreground: var(--label-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--label-primary);
+  --popover: var(--bg-surface);
+  --popover-foreground: var(--label-primary);
+  --primary: var(--sys-blue);
+  --primary-foreground: #ffffff;
+  --secondary: var(--bg-surface-secondary);
+  --secondary-foreground: var(--label-primary);
+  --muted: var(--bg-surface-secondary);
+  --muted-foreground: var(--label-secondary);
+  --accent: var(--bg-hover);
+  --accent-foreground: var(--label-primary);
+  --destructive: var(--sys-red);
+  --destructive-foreground: #ffffff;
+  --border: var(--separator);
+  --input: var(--separator-strong);
+  --ring: var(--sys-blue);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --bg-canvas: #0d0e10;
+  --bg-surface: #16171a;
+  --bg-surface-secondary: #212327;
+  --bg-surface-tertiary: #2c2e33;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-active: rgba(245, 206, 71, 0.14);
+
+  --glass-sidebar: rgba(17, 18, 21, 0.88);
+  --glass-toolbar: rgba(17, 18, 21, 0.84);
+  --glass-elevated: rgba(28, 30, 34, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 16px 40px rgba(0, 0, 0, 0.52), 0 1px 2px rgba(0, 0, 0, 0.35);
+
+  --label-primary: #f2f3f5;
+  --label-secondary: #9a9ca2;
+  --label-tertiary: #686b72;
+  --label-quaternary: #45484f;
+
+  --separator: rgba(255, 255, 255, 0.08);
+  --separator-strong: rgba(255, 255, 255, 0.15);
+  --border-dashed: rgba(255, 255, 255, 0.16);
+
+  --sys-blue: #2b83f6;
+  --sys-blue-hover: #4b96f8;
+  --sys-indigo: #6366f1;
+  --sys-purple: #de429a;
+  --sys-teal: #40c8e0;
+  --sys-green: #1ba958;
+  --sys-orange: #ee8b2e;
+  --sys-red: #ff453a;
+  --sys-yellow: #f5ce47;
+  --sys-gray: #8a8d93;
+
+  --accent-amber: #f5ce47;
+  --accent-amber-deep: #e5b92f;
+  --text-on-amber: #111214;
+  --accent-white: #ffffff;
+
+  /* shadcn/ui Token Bridge (Dark Mode — Elevated Bento Solar Amber) */
+  --background: var(--bg-canvas);
+  --foreground: var(--label-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--label-primary);
+  --popover: var(--bg-surface);
+  --popover-foreground: var(--label-primary);
+  --primary: var(--accent-amber);
+  --primary-foreground: var(--text-on-amber);
+  --secondary: var(--bg-surface-secondary);
+  --secondary-foreground: var(--label-primary);
+  --muted: var(--bg-surface-secondary);
+  --muted-foreground: var(--label-secondary);
+  --accent: var(--bg-hover);
+  --accent-foreground: var(--label-primary);
+  --destructive: var(--sys-red);
+  --destructive-foreground: #ffffff;
+  --border: var(--separator);
+  --input: var(--separator-strong);
+  --ring: var(--sys-blue);
+}

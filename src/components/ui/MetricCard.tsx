@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
-import { ProgressBar } from './Primitives';
+import { ProgressBar } from '@/components/shared';
 
 export type MetricTone = 'blue' | 'green' | 'orange' | 'red' | 'purple' | 'indigo' | 'teal' | 'neutral';
 
@@ -52,12 +52,12 @@ export function MetricCard({
       onClick={onClick}
       className={cn(
         'apple-card p-5 text-left w-full transition-colors',
-        interactive && 'cursor-pointer hover:border-[var(--sys-blue)]/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-blue)]/40',
-        active && 'border-[var(--sys-blue)] ring-1 ring-[var(--sys-blue)]/25',
+        interactive && 'cursor-pointer hover:border-sys-blue/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sys-blue/40',
+        active && 'border-sys-blue ring-1 ring-sys-blue/25',
         className
       )}
     >
-      <div className="flex items-center justify-between gap-2 text-[var(--label-secondary)]">
+      <div className="flex items-center justify-between gap-2 text-label-secondary">
         <span className="text-[12.5px] font-medium truncate">{label}</span>
         <div className="flex items-center gap-1.5 shrink-0">
           {badge && (
@@ -87,11 +87,11 @@ export function MetricCard({
       </div>
 
       <div className="mt-1.5 flex items-baseline gap-1.5">
-        <span className="text-[28px] font-semibold tabular-nums text-[var(--label-primary)] leading-tight">
+        <span className="text-[28px] font-semibold tabular-nums text-label-primary leading-tight">
           {value}
         </span>
         {unit && (
-          <span className="text-[12.5px] font-medium text-[var(--label-secondary)] tabular-nums">
+          <span className="text-[12.5px] font-medium text-label-secondary tabular-nums">
             {unit}
           </span>
         )}
@@ -102,7 +102,7 @@ export function MetricCard({
       )}
 
       {subtext && (
-        <p className="text-[12px] text-[var(--label-tertiary)] mt-1.5 leading-snug line-clamp-2">
+        <p className="text-[12px] text-label-tertiary mt-1.5 leading-snug line-clamp-2">
           {subtext}
         </p>
       )}

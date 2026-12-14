@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
@@ -21,9 +21,13 @@ function getSystemTheme(): ResolvedTheme {
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [preference, setPreference] = useState<ThemePreference>(() => {
-    localStorage.removeItem('kpi_theme_mode');
-    const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+    try {
+      localStorage.removeItem('kpi_theme_mode');
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+    } catch {
+      // ignore storage restrictions
+    }
     return 'system';
   });
 
@@ -58,21 +62,29 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     root.classList.toggle('light', resolvedTheme === 'light');
     root.dataset.theme = preference === 'system' ? 'system' : resolvedTheme;
 
-    if (preference === 'system') {
-      localStorage.removeItem(THEME_STORAGE_KEY);
-    } else {
-      localStorage.setItem(THEME_STORAGE_KEY, preference);
+    try {
+      if (preference === 'system') {
+        localStorage.removeItem(THEME_STORAGE_KEY);
+      } else {
+        localStorage.setItem(THEME_STORAGE_KEY, preference);
+      }
+    } catch {
+      // ignore storage restrictions
     }
   }, [resolvedTheme, preference]);
 
-  const setTheme = (mode: ThemePreference) => setPreference(mode);
-  const toggleTheme = () => setPreference(resolvedTheme === 'dark' ? 'light' : 'dark');
-
-  return (
-    <ThemeContext.Provider value={{ preference, theme: resolvedTheme, setTheme, toggleTheme }}>
-      {children}
-    </ThemeContext.Provider>
+  const setTheme = useCallback((mode: ThemePreference) => setPreference(mode), []);
+  const toggleTheme = useCallback(
+    () => setPreference((prev) => (prev === 'dark' || (prev === 'system' && resolvedTheme === 'dark') ? 'light' : 'dark')),
+    [resolvedTheme]
   );
+
+  const value = useMemo(
+    () => ({ preference, theme: resolvedTheme, setTheme, toggleTheme }),
+    [preference, resolvedTheme, setTheme, toggleTheme]
+  );
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {

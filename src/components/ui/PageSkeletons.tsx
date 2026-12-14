@@ -1,5 +1,5 @@
 import React from 'react';
-import { Skeleton } from './Primitives';
+import { Skeleton } from '@/components/shared';
 
 export function DashboardSkeleton() {
   return (
@@ -68,8 +68,8 @@ export function DashboardSkeleton() {
 
 export function ChatSkeleton() {
   return (
-    <div className="flex-1 min-h-0 h-full w-full flex overflow-hidden bg-[var(--bg-surface)]">
-      <div className="w-full md:w-[330px] lg:w-[356px] shrink-0 border-r border-[var(--separator)] p-3 space-y-3">
+    <div className="flex-1 min-h-0 h-full w-full flex overflow-hidden bg-surface">
+      <div className="w-full md:w-[330px] lg:w-[356px] shrink-0 border-r border-separator p-3 space-y-3">
         <Skeleton className="h-9 w-full rounded-[10px]" />
         <div className="flex items-center justify-between">
           <Skeleton className="h-4 w-28" />
@@ -89,7 +89,7 @@ export function ChatSkeleton() {
         </div>
       </div>
       <div className="hidden md:flex flex-1 flex-col">
-        <div className="h-[72px] px-4 border-b border-[var(--separator)] flex items-center justify-between">
+        <div className="h-[72px] px-4 border-b border-separator flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Skeleton className="h-7 w-7 rounded-[7px]" />
             <div className="space-y-1.5">
@@ -123,11 +123,11 @@ export function TasksSkeleton() {
     <div className="space-y-4">
       {[1, 2].map((g) => (
         <div key={g} className="apple-card overflow-hidden">
-          <div className="px-4 py-2.5 bg-[var(--bg-surface-secondary)]/55 border-b border-[var(--separator)] flex items-center justify-between">
+          <div className="px-4 py-2.5 bg-surface-secondary/55 border-b border-separator flex items-center justify-between">
             <Skeleton className="h-5 w-32 rounded-full" />
             <Skeleton className="h-4 w-20" />
           </div>
-          <div className="divide-y divide-[var(--separator)]">
+          <div className="divide-y divide-separator">
             {[1, 2, 3, 4].map((r) => (
               <div key={r} className="px-3 py-2.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 flex-1">
@@ -150,7 +150,7 @@ export function TasksSkeleton() {
 
 export function TableListSkeleton({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="apple-card divide-y divide-[var(--separator)] overflow-hidden">
+    <div className="apple-card divide-y divide-separator overflow-hidden">
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="p-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -223,7 +223,7 @@ export function DailyLogSkeleton() {
 
 export function SettingsSkeleton() {
   return (
-    <div className="space-y-4 max-w-3xl">
+    <div className="space-y-4 w-full">
       <div className="apple-card p-5 flex items-center gap-4">
         <Skeleton className="h-14 w-14 rounded-full shrink-0" />
         <div className="space-y-2 flex-1">

@@ -1,0 +1,308 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@source not "../../MIGRATION_PLAN.md";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@import "./tokens.css";
+@import "./animations.css";
+@import "./splash.css";
+@import "./events.css";
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
+
+  /* Apple HIG & Bento Semantic Colors */
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-secondary: var(--bg-surface-secondary);
+  --color-surface-tertiary: var(--bg-surface-tertiary);
+  --color-hover: var(--bg-hover);
+  --color-active: var(--bg-active);
+  --color-glass-elevated: var(--glass-elevated);
+
+  --color-label-primary: var(--label-primary);
+  --color-label-secondary: var(--label-secondary);
+  --color-label-tertiary: var(--label-tertiary);
+  --color-label-quaternary: var(--label-quaternary);
+
+  --color-separator: var(--separator);
+  --color-separator-strong: var(--separator-strong);
+
+  --color-sys-blue: var(--sys-blue);
+  --color-sys-blue-hover: var(--sys-blue-hover);
+  --color-sys-indigo: var(--sys-indigo);
+  --color-sys-purple: var(--sys-purple);
+  --color-sys-teal: var(--sys-teal);
+  --color-sys-green: var(--sys-green);
+  --color-sys-orange: var(--sys-orange);
+  --color-sys-red: var(--sys-red);
+  --color-sys-yellow: var(--sys-yellow);
+  --color-sys-gray: var(--sys-gray);
+
+  --color-accent-amber: var(--accent-amber);
+  --color-accent-amber-deep: var(--accent-amber-deep);
+  --color-text-on-amber: var(--text-on-amber);
+
+  /* shadcn/ui Bridge Colors */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--label-primary);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--separator-strong);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--label-tertiary);
+  }
+}
+
+@utility font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+@utility font-mono-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@utility glass-sidebar {
+  background: var(--glass-sidebar);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border-right: 1px solid var(--separator);
+}
+
+@utility glass-toolbar {
+  background: var(--glass-toolbar);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--separator);
+}
+
+@utility glass-panel {
+  background: var(--glass-elevated);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border: 1px solid var(--separator);
+  box-shadow: var(--glass-shadow);
+}
+
+@utility apple-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.dark .apple-card {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
+}
+
+/* Rich HTML content rendered from TipTap / Backend */
+.rich-html-content {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--label-primary);
+  word-break: break-word;
+}
+.rich-html-content.rich-html-compact {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--label-secondary);
+}
+.rich-html-content.rich-html-gherkin {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--label-secondary);
+}
+.rich-html-content.rich-html-gherkin p {
+  margin: 0.2em 0;
+}
+.rich-html-content > *:first-child {
+  margin-top: 0;
+}
+.rich-html-content > *:last-child {
+  margin-bottom: 0;
+}
+.rich-html-content p {
+  margin: 0.45em 0;
+}
+.rich-html-content h1 {
+  font-size: 1.25em;
+  font-weight: 700;
+  margin: 0.9em 0 0.4em;
+  color: var(--label-primary);
+}
+.rich-html-content h2 {
+  font-size: 1.1em;
+  font-weight: 700;
+  margin: 0.85em 0 0.35em;
+  color: var(--label-primary);
+}
+.rich-html-content h3,
+.rich-html-content h4 {
+  font-size: 1em;
+  font-weight: 600;
+  margin: 0.7em 0 0.3em;
+  color: var(--label-primary);
+}
+.rich-html-content strong,
+.rich-html-content b {
+  font-weight: 600;
+  color: var(--label-primary);
+}
+.rich-html-content ul {
+  list-style-type: disc;
+  padding-left: 1.35rem;
+  margin: 0.45em 0;
+}
+.rich-html-content ol {
+  list-style-type: decimal;
+  padding-left: 1.35rem;
+  margin: 0.45em 0;
+}
+.rich-html-content li {
+  margin: 0.25em 0;
+}
+.rich-html-content li > p {
+  margin: 0.15em 0;
+}
+.rich-html-content blockquote {
+  margin: 0.6em 0;
+  padding: 0.45em 0.85em;
+  border-left: 3px solid var(--sys-blue);
+  background: color-mix(in srgb, var(--bg-surface-secondary) 70%, transparent);
+  border-radius: 0 8px 8px 0;
+  color: var(--label-secondary);
+}
+.rich-html-content code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  padding: 0.12em 0.4em;
+  border-radius: 5px;
+  background: var(--bg-surface-secondary);
+  border: 1px solid var(--separator);
+  color: var(--label-primary);
+}
+.rich-html-content pre {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 0.75rem 0.9rem;
+  margin: 0.6em 0;
+  border-radius: 10px;
+  background: var(--bg-surface-secondary);
+  border: 1px solid var(--separator);
+  overflow-x: auto;
+}
+.rich-html-content pre code {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.rich-html-content a {
+  color: var(--sys-blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 500;
+}
+.rich-html-content a:hover {
+  opacity: 0.85;
+}
+.rich-html-content hr {
+  border: none;
+  border-top: 1px solid var(--separator);
+  margin: 0.85em 0;
+}
+.rich-html-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  margin: 0.5em 0;
+  border: 1px solid var(--separator);
+}
+.rich-html-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.6em 0;
+  font-size: 12.5px;
+}
+.rich-html-content th,
+.rich-html-content td {
+  border: 1px solid var(--separator);
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+}
+.rich-html-content th {
+  background: var(--bg-surface-secondary);
+  font-weight: 600;
+}
+.rich-html-content .rich-mention {
+  color: var(--sys-blue);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--sys-blue) 12%, transparent);
+  padding: 0.05em 0.35em;
+  border-radius: 5px;
+}
+
+/* Single Consolidated Reduced-Motion Guard */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .snowflake-dot,
+  .autumn-leaf {
+    display: none;
+  }
+}

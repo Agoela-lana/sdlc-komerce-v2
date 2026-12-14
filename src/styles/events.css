@@ -1,0 +1,65 @@
+/* Seasonal Events: December Snowfall, Autumn Leaves, Ramadhan Stars & Ketupat */
+
+@keyframes snowFall {
+  0% { transform: translate3d(0, -16px, 0); opacity: 0; }
+  10% { opacity: 0.85; }
+  90% { opacity: 0.75; }
+  100% { transform: translate3d(var(--snow-drift, 24px), calc(100vh - 52px), 0); opacity: 0; }
+}
+
+.snowflake-dot {
+  animation: snowFall var(--snow-dur, 11s) linear var(--snow-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes autumnLeafFall {
+  0% { transform: translate3d(0, -32px, 0) rotate(var(--leaf-rot-start, -18deg)); opacity: 0; }
+  10% { opacity: var(--leaf-opacity, 0.9); }
+  22% {
+    transform: translate3d(var(--leaf-sway, 34px), 20vh, 0)
+      rotate(calc(var(--leaf-rot-start, -18deg) + 28deg));
+  }
+  44% {
+    transform: translate3d(calc(var(--leaf-sway, 34px) * -0.75), 43vh, 0)
+      rotate(calc(var(--leaf-rot-start, -18deg) - 22deg));
+  }
+  66% {
+    transform: translate3d(calc(var(--leaf-sway, 34px) * 0.9), 66vh, 0)
+      rotate(calc(var(--leaf-rot-start, -18deg) + 32deg));
+  }
+  86% {
+    opacity: var(--leaf-opacity, 0.85);
+    transform: translate3d(calc(var(--leaf-sway, 34px) * -0.6), 86vh, 0)
+      rotate(calc(var(--leaf-rot-start, -18deg) - 18deg));
+  }
+  100% {
+    transform: translate3d(calc(var(--leaf-sway, 34px) * 0.4), calc(100vh - 52px), 0)
+      rotate(calc(var(--leaf-rot-start, -18deg) + 24deg));
+    opacity: 0;
+  }
+}
+
+.autumn-leaf {
+  animation: autumnLeafFall var(--leaf-dur, 12.5s) ease-in-out var(--leaf-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes ramadhanStarTwinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.82); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.ramadhan-star {
+  animation: ramadhanStarTwinkle var(--star-dur, 3.2s) ease-in-out var(--star-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes ketupatSway {
+  0%, 100% { transform: rotate(-2.8deg); }
+  50% { transform: rotate(2.8deg); }
+}
+
+.ketupat-sway {
+  transform-origin: top center;
+  animation: ketupatSway var(--ketupat-sway-dur, 4s) ease-in-out var(--ketupat-sway-delay, 0s) infinite;
+}

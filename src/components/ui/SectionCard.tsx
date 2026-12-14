@@ -32,15 +32,15 @@ export function SectionCard({
         {/* Folder Tab Row */}
         <div className="flex items-end justify-between gap-3">
           <div className="flex items-end min-w-0">
-            <div className="relative z-10 -mb-px inline-flex items-center gap-2 px-4.5 py-2.5 rounded-t-[18px] bg-[var(--bg-surface)] border-t border-l border-r border-[var(--separator)] min-w-0">
+            <div className="relative z-10 -mb-px inline-flex items-center gap-2 px-4.5 py-2.5 rounded-t-[18px] bg-surface border-t border-l border-r border-separator min-w-0">
               {tabIcon && <span className="shrink-0 flex items-center">{tabIcon}</span>}
-              <h3 className="text-[14.5px] font-semibold text-[var(--label-primary)] leading-snug truncate">
+              <h3 className="text-[14.5px] font-semibold text-label-primary leading-snug truncate">
                 {title}
               </h3>
               {tabDot && (
                 <span
                   aria-hidden="true"
-                  className="w-1.5 h-1.5 rounded-full bg-[var(--accent-amber)] shrink-0"
+                  className="w-1.5 h-1.5 rounded-full bg-accent-amber shrink-0"
                 />
               )}
             </div>
@@ -67,7 +67,7 @@ export function SectionCard({
           {(subtitle || headerRight) && (
             <div className="flex items-center gap-2.5 pb-2 pr-1 min-w-0">
               {subtitle && (
-                <p className="hidden xl:block text-[12px] text-[var(--label-tertiary)] truncate">
+                <p className="hidden xl:block text-[12px] text-label-tertiary truncate">
                   {subtitle}
                 </p>
               )}
@@ -77,16 +77,16 @@ export function SectionCard({
         </div>
 
         {/* Folder Body */}
-        <div className="flex-1 flex flex-col bg-[var(--bg-surface)] border border-[var(--separator)] rounded-b-[20px] rounded-tr-[20px]">
+        <div className="flex-1 flex flex-col bg-surface border border-separator rounded-b-[20px] rounded-tr-[20px]">
           {subtitle && (
-            <div className="xl:hidden px-5 pt-3 pb-1 text-[12px] text-[var(--label-tertiary)] leading-snug">
+            <div className="xl:hidden px-5 pt-3 pb-1 text-[12px] text-label-tertiary leading-snug">
               {subtitle}
             </div>
           )}
           <div className={cn(noPadding ? '' : 'p-5', 'flex-1')}>{children}</div>
 
           {footer && (
-            <div className="px-5 py-3 border-t border-[var(--separator)] bg-[var(--bg-surface-secondary)]/40">
+            <div className="px-5 py-3 border-t border-separator bg-surface-secondary/40">
               {footer}
             </div>
           )}
@@ -97,13 +97,13 @@ export function SectionCard({
 
   return (
     <section className={cn('apple-card flex flex-col', className)}>
-      <div className="px-5 py-4 border-b border-[var(--separator)] flex flex-wrap items-center justify-between gap-3">
+      <div className="px-5 py-4 border-b border-separator flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold text-[var(--label-primary)] leading-snug">
+          <h3 className="text-[15px] font-semibold text-label-primary leading-snug">
             {title}
           </h3>
           {subtitle && (
-            <p className="text-[12.5px] text-[var(--label-secondary)] mt-0.5 leading-snug">
+            <p className="text-[12.5px] text-label-secondary mt-0.5 leading-snug">
               {subtitle}
             </p>
           )}
@@ -114,7 +114,7 @@ export function SectionCard({
       <div className={cn(noPadding ? '' : 'p-5', 'flex-1')}>{children}</div>
 
       {footer && (
-        <div className="px-5 py-3 border-t border-[var(--separator)] bg-[var(--bg-surface-secondary)]/40">
+        <div className="px-5 py-3 border-t border-separator bg-surface-secondary/40">
           {footer}
         </div>
       )}
