@@ -5,9 +5,15 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+function parseDateLocalAware(dateStr: string): Date {
+  const m = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return new Date(dateStr);
+}
+
 export function formatDate(dateStr?: string | null): string {
   if (!dateStr) return '—';
-  const d = new Date(dateStr);
+  const d = parseDateLocalAware(dateStr);
   if (Number.isNaN(d.getTime())) return dateStr;
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
@@ -18,7 +24,7 @@ export function formatDate(dateStr?: string | null): string {
 
 export function formatShortDate(dateStr?: string | null): string {
   if (!dateStr) return '—';
-  const d = new Date(dateStr);
+  const d = parseDateLocalAware(dateStr);
   if (Number.isNaN(d.getTime())) return dateStr;
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
@@ -68,12 +74,15 @@ export function getCurrentQuarter(): { quarter: number; year: number } {
   };
 }
 
-export function todayISO(): string {
-  const d = new Date();
+export function toLocalISODate(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+export function todayISO(): string {
+  return toLocalISODate(new Date());
 }
 
 export function round1(n: number): number {

@@ -361,7 +361,7 @@ export function getPriorityMeta(priority?: string | null): {
     case 'minor':
       return { label: 'Low', color: '#8E8E93', bgClass: 'bg-[#8E8E93]/12 text-[#6E6E73] dark:text-[#AEAEB2]' };
     default:
-      return { label: 'None', color: '#AEAEB2', bgClass: 'bg-transparent text-[var(--label-tertiary)]' };
+      return { label: 'None', color: '#AEAEB2', bgClass: 'bg-transparent text-label-tertiary' };
   }
 }
 

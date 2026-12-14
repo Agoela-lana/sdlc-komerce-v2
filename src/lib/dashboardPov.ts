@@ -1,5 +1,5 @@
 // Role-Based Dashboard POV Configuration & Data Processing (V1 — Zero BE Changes)
-import type { SelectOption } from '../components/ui/Primitives';
+import type { SelectOption } from '@/components/shared';
 
 export type DashboardPovId =
   | 'lead_uiux'
