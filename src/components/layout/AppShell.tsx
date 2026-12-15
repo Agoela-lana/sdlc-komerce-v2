@@ -15,7 +15,7 @@ import {
   type DashboardPovId,
 } from '@/lib/dashboardPov';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { ErrorBoundary, KpiBreakdownSheet } from '@/components/shared';
+import { ErrorBoundary, GlassSurface, KpiBreakdownSheet } from '@/components/shared';
 import { CommandPalette } from './CommandPalette';
 import { EventOverlay } from '@/event';
 import { CreateTaskModal } from '../tasks/CreateTaskModal';
@@ -85,8 +85,26 @@ export function AppShell() {
     if (!user?.role_name) return;
     const defaultPov = resolveDefaultPovFromRole(user.role_name);
     const defaultIsLead = getPovMeta(defaultPov).category === 'lead' || isWorkspaceAdmin(user.role_name);
+    const userIsMarketing = isMarketingRole(user.role_name);
     setDashboardPovState((current) => {
-      if (!defaultIsLead && getPovMeta(current).category === 'lead') {
+      const currentMeta = getPovMeta(current);
+      if (userIsMarketing && !currentMeta.isMarketingRoom) {
+        try {
+          window.localStorage.setItem(POV_STORAGE_KEY, defaultPov);
+        } catch {
+          // ignore
+        }
+        return defaultPov;
+      }
+      if (!userIsMarketing && currentMeta.isMarketingRoom) {
+        try {
+          window.localStorage.setItem(POV_STORAGE_KEY, defaultPov);
+        } catch {
+          // ignore
+        }
+        return defaultPov;
+      }
+      if (!defaultIsLead && currentMeta.category === 'lead') {
         try {
           window.localStorage.setItem(POV_STORAGE_KEY, defaultPov);
         } catch {
@@ -147,7 +165,8 @@ export function AppShell() {
   }, [queryClient]);
 
   const isMarketing = isMarketingRole(user?.role_name);
-  const isMarketingMode = isMarketing || Boolean(getPovMeta(dashboardPov).isMarketingRoom);
+  const isMarketingMode =
+    isMarketing || (location.pathname === '/' && Boolean(getPovMeta(dashboardPov).isMarketingRoom));
   const canCreateTasks = !isMarketingStaff(user?.role_name);
 
   const openCreateTask = useCallback(
@@ -212,7 +231,10 @@ export function AppShell() {
           sidebarCollapsed ? 'w-[88px]' : 'w-[264px]'
         )}
       >
-        <div className="h-full rounded-[20px] bg-surface text-label-primary border border-separator shadow-sm dark:shadow-xl overflow-hidden">
+        <GlassSurface
+          variant="sidebar"
+          className="h-full bg-surface text-label-primary shadow-sm dark:shadow-xl overflow-hidden"
+        >
           <SidebarContent
             collapsed={sidebarCollapsed}
             products={products}
@@ -220,7 +242,7 @@ export function AppShell() {
             inboxUnreadCount={inboxUnreadCount}
             onToggleCollapse={toggleSidebarCollapsed}
           />
-        </div>
+        </GlassSurface>
       </aside>
 
       {/* Mobile Navigation Sheet */}

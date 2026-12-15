@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Layers, Users, Key, Plus, Sun, Moon, Monitor, Trash2 } from 'lucide-react';
+import { Layers, Users, Key, Plus, Sun, Moon, Monitor, Sparkles, Droplets, Trash2 } from 'lucide-react';
 import { productApi, userApi } from '@/services/api';
 import {
   useProductsQuery,
@@ -157,6 +157,8 @@ export function SettingsPage() {
             { value: 'system', label: 'System', icon: <Monitor className="w-3.5 h-3.5" /> },
             { value: 'light', label: 'Light', icon: <Sun className="w-3.5 h-3.5" /> },
             { value: 'dark', label: 'Dark', icon: <Moon className="w-3.5 h-3.5" /> },
+            { value: 'glass-light', label: 'Glass Day', icon: <Sparkles className="w-3.5 h-3.5" /> },
+            { value: 'glass-dark', label: 'Glass Night', icon: <Droplets className="w-3.5 h-3.5" /> },
           ]}
         />
       </div>

@@ -62,4 +62,5 @@ export const ROUTE_TITLES: Record<string, string> = {
   '/tickets': 'Support Tickets',
   '/ops': 'Ops & Logs',
   '/settings': 'Workspace Settings',
+  '/settings/theme': 'Theme Settings',
 };

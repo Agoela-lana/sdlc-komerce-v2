@@ -83,6 +83,134 @@
   --ring: var(--sys-blue);
 }
 
+/* ==========================================================================
+   Liquid Glass Mode — Day (Cerulean Sky & Torii Reflection)
+   ========================================================================== */
+.glass.glass-light {
+  color-scheme: light;
+
+  --glass-blur: 28px;
+  --glass-saturate: 145%;
+
+  --bg-canvas: transparent;
+  --bg-surface: rgba(255, 255, 255, 0.78);
+  --bg-surface-secondary: rgba(244, 248, 255, 0.74);
+  --bg-surface-tertiary: rgba(235, 243, 255, 0.84);
+  --bg-hover: rgba(2, 132, 199, 0.10);
+  --bg-active: rgba(2, 132, 199, 0.17);
+
+  --glass-sidebar: rgba(246, 250, 255, 0.76);
+  --glass-toolbar: rgba(255, 255, 255, 0.78);
+  --glass-elevated: rgba(255, 255, 255, 0.90);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-specular: rgba(255, 255, 255, 0.90);
+  --glass-shadow: 0 12px 36px rgba(10, 48, 95, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+
+  --label-primary: #091526;
+  --label-secondary: #1e3554;
+  --label-tertiary: #425c7d;
+  --label-quaternary: #6680a1;
+
+  --separator: rgba(15, 45, 85, 0.12);
+  --separator-strong: rgba(15, 45, 85, 0.22);
+  --border-dashed: rgba(2, 132, 199, 0.30);
+
+  --sys-blue: #0284c7;
+  --sys-blue-hover: #0369a1;
+  --sys-indigo: #4f46e5;
+  --sys-purple: #9333ea;
+  --sys-teal: #0891b2;
+  --sys-green: #16a34a;
+  --sys-orange: #ea580c;
+  --sys-red: #dc2626;
+  --sys-yellow: #eab308;
+  --sys-gray: #64748b;
+
+  --background: var(--bg-canvas);
+  --foreground: var(--label-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--label-primary);
+  --popover: var(--glass-elevated);
+  --popover-foreground: var(--label-primary);
+  --primary: var(--sys-blue);
+  --primary-foreground: #ffffff;
+  --secondary: var(--bg-surface-secondary);
+  --secondary-foreground: var(--label-primary);
+  --muted: var(--bg-surface-secondary);
+  --muted-foreground: var(--label-secondary);
+  --accent: var(--bg-hover);
+  --accent-foreground: var(--label-primary);
+  --destructive: var(--sys-red);
+  --destructive-foreground: #ffffff;
+  --border: var(--separator);
+  --input: var(--separator-strong);
+  --ring: var(--sys-blue);
+}
+
+/* ==========================================================================
+   Liquid Glass Mode — Night (Midnight Indigo & Moonlit Torii)
+   ========================================================================== */
+.glass.glass-dark {
+  color-scheme: dark;
+
+  --glass-blur: 28px;
+  --glass-saturate: 145%;
+
+  --bg-canvas: transparent;
+  --bg-surface: rgba(12, 20, 38, 0.76);
+  --bg-surface-secondary: rgba(20, 33, 62, 0.74);
+  --bg-surface-tertiary: rgba(30, 48, 86, 0.84);
+  --bg-hover: rgba(56, 189, 248, 0.12);
+  --bg-active: rgba(56, 189, 248, 0.22);
+
+  --glass-sidebar: rgba(9, 16, 32, 0.74);
+  --glass-toolbar: rgba(12, 20, 38, 0.78);
+  --glass-elevated: rgba(13, 23, 45, 0.90);
+  --glass-border: rgba(186, 224, 255, 0.22);
+  --glass-specular: rgba(224, 242, 254, 0.22);
+  --glass-shadow: 0 18px 46px rgba(2, 6, 23, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+
+  --label-primary: #f4f8ff;
+  --label-secondary: #c3d6ee;
+  --label-tertiary: #8aa3c4;
+  --label-quaternary: #5a7496;
+
+  --separator: rgba(148, 197, 255, 0.18);
+  --separator-strong: rgba(148, 197, 255, 0.32);
+  --border-dashed: rgba(148, 197, 255, 0.25);
+
+  --sys-blue: #38bdf8;
+  --sys-blue-hover: #7dd3fc;
+  --sys-indigo: #818cf8;
+  --sys-purple: #e879f9;
+  --sys-teal: #2dd4bf;
+  --sys-green: #4ade80;
+  --sys-orange: #fb923c;
+  --sys-red: #f87171;
+  --sys-yellow: #facc15;
+  --sys-gray: #94a3b8;
+
+  --background: var(--bg-canvas);
+  --foreground: var(--label-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--label-primary);
+  --popover: var(--glass-elevated);
+  --popover-foreground: var(--label-primary);
+  --primary: var(--sys-blue);
+  --primary-foreground: #061326;
+  --secondary: var(--bg-surface-secondary);
+  --secondary-foreground: var(--label-primary);
+  --muted: var(--bg-surface-secondary);
+  --muted-foreground: var(--label-secondary);
+  --accent: var(--bg-hover);
+  --accent-foreground: var(--label-primary);
+  --destructive: var(--sys-red);
+  --destructive-foreground: #ffffff;
+  --border: var(--separator);
+  --input: var(--separator-strong);
+  --ring: var(--sys-blue);
+}
+
 .dark {
   color-scheme: dark;
 
@@ -144,4 +272,179 @@
   --border: var(--separator);
   --input: var(--separator-strong);
   --ring: var(--sys-blue);
+}
+
+/* ==========================================================================
+   Liquid Glass Mode — Day (Cerulean Sky & Torii Reflection)
+   ========================================================================== */
+.glass.glass-light {
+  color-scheme: light;
+
+  --glass-blur: 28px;
+  --glass-saturate: 145%;
+
+  --bg-canvas: transparent;
+  --bg-surface: rgba(255, 255, 255, 0.78);
+  --bg-surface-secondary: rgba(244, 248, 255, 0.74);
+  --bg-surface-tertiary: rgba(235, 243, 255, 0.84);
+  --bg-hover: rgba(2, 132, 199, 0.10);
+  --bg-active: rgba(2, 132, 199, 0.17);
+
+  --glass-sidebar: rgba(246, 250, 255, 0.76);
+  --glass-toolbar: rgba(255, 255, 255, 0.78);
+  --glass-elevated: rgba(255, 255, 255, 0.90);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-specular: rgba(255, 255, 255, 0.90);
+  --glass-shadow: 0 12px 36px rgba(10, 48, 95, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+
+  --label-primary: #091526;
+  --label-secondary: #1e3554;
+  --label-tertiary: #425c7d;
+  --label-quaternary: #6680a1;
+
+  --separator: rgba(15, 45, 85, 0.12);
+  --separator-strong: rgba(15, 45, 85, 0.22);
+  --border-dashed: rgba(2, 132, 199, 0.30);
+
+  --sys-blue: #0284c7;
+  --sys-blue-hover: #0369a1;
+  --sys-indigo: #4f46e5;
+  --sys-purple: #9333ea;
+  --sys-teal: #0891b2;
+  --sys-green: #16a34a;
+  --sys-orange: #ea580c;
+  --sys-red: #dc2626;
+  --sys-yellow: #eab308;
+  --sys-gray: #64748b;
+
+  --background: var(--bg-canvas);
+  --foreground: var(--label-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--label-primary);
+  --popover: var(--glass-elevated);
+  --popover-foreground: var(--label-primary);
+  --primary: var(--sys-blue);
+  --primary-foreground: #ffffff;
+  --secondary: var(--bg-surface-secondary);
+  --secondary-foreground: var(--label-primary);
+  --muted: var(--bg-surface-secondary);
+  --muted-foreground: var(--label-secondary);
+  --accent: var(--bg-hover);
+  --accent-foreground: var(--label-primary);
+  --destructive: var(--sys-red);
+  --destructive-foreground: #ffffff;
+  --border: var(--separator);
+  --input: var(--separator-strong);
+  --ring: var(--sys-blue);
+}
+
+/* ==========================================================================
+   Liquid Glass Mode — Night (Midnight Indigo & Moonlit Torii)
+   ========================================================================== */
+.glass.glass-dark {
+  color-scheme: dark;
+
+  --glass-blur: 28px;
+  --glass-saturate: 145%;
+
+  --bg-canvas: transparent;
+  --bg-surface: rgba(12, 20, 38, 0.76);
+  --bg-surface-secondary: rgba(20, 33, 62, 0.74);
+  --bg-surface-tertiary: rgba(30, 48, 86, 0.84);
+  --bg-hover: rgba(56, 189, 248, 0.12);
+  --bg-active: rgba(56, 189, 248, 0.22);
+
+  --glass-sidebar: rgba(9, 16, 32, 0.74);
+  --glass-toolbar: rgba(12, 20, 38, 0.78);
+  --glass-elevated: rgba(13, 23, 45, 0.90);
+  --glass-border: rgba(186, 224, 255, 0.22);
+  --glass-specular: rgba(224, 242, 254, 0.22);
+  --glass-shadow: 0 18px 46px rgba(2, 6, 23, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+
+  --label-primary: #f4f8ff;
+  --label-secondary: #c3d6ee;
+  --label-tertiary: #8aa3c4;
+  --label-quaternary: #5a7496;
+
+  --separator: rgba(148, 197, 255, 0.18);
+  --separator-strong: rgba(148, 197, 255, 0.32);
+  --border-dashed: rgba(148, 197, 255, 0.25);
+
+  --sys-blue: #38bdf8;
+  --sys-blue-hover: #7dd3fc;
+  --sys-indigo: #818cf8;
+  --sys-purple: #e879f9;
+  --sys-teal: #2dd4bf;
+  --sys-green: #4ade80;
+  --sys-orange: #fb923c;
+  --sys-red: #f87171;
+  --sys-yellow: #facc15;
+  --sys-gray: #94a3b8;
+
+  --background: var(--bg-canvas);
+  --foreground: var(--label-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--label-primary);
+  --popover: var(--glass-elevated);
+  --popover-foreground: var(--label-primary);
+  --primary: var(--sys-blue);
+  --primary-foreground: #061326;
+  --secondary: var(--bg-surface-secondary);
+  --secondary-foreground: var(--label-primary);
+  --muted: var(--bg-surface-secondary);
+  --muted-foreground: var(--label-secondary);
+  --accent: var(--bg-hover);
+  --accent-foreground: var(--label-primary);
+  --destructive: var(--sys-red);
+  --destructive-foreground: #ffffff;
+  --border: var(--separator);
+  --input: var(--separator-strong);
+  --ring: var(--sys-blue);
+}
+
+/* ==========================================================================
+   Adaptive Component Surface Tinting (when custom solid / picker color active)
+   ========================================================================== */
+.light.custom-bg-active:not(.glass) {
+  --bg-surface: color-mix(in srgb, var(--custom-bg) 16%, #ffffff);
+  --bg-surface-secondary: color-mix(in srgb, var(--custom-bg) 28%, #f2f2f7);
+  --bg-surface-tertiary: color-mix(in srgb, var(--custom-bg) 38%, #e5e7eb);
+  --glass-sidebar: color-mix(in srgb, var(--custom-bg) 22%, rgba(255, 255, 255, 0.88));
+  --glass-toolbar: color-mix(in srgb, var(--custom-bg) 18%, rgba(255, 255, 255, 0.86));
+  --glass-elevated: color-mix(in srgb, var(--custom-bg) 14%, #ffffff);
+  --bg-hover: color-mix(in srgb, var(--custom-bg) 14%, rgba(0, 0, 0, 0.04));
+  --separator: color-mix(in srgb, var(--custom-bg) 24%, rgba(15, 23, 42, 0.10));
+  --separator-strong: color-mix(in srgb, var(--custom-bg) 34%, rgba(15, 23, 42, 0.18));
+}
+
+.dark.custom-bg-active:not(.glass) {
+  --bg-surface: color-mix(in srgb, var(--custom-bg) 52%, #1e2026);
+  --bg-surface-secondary: color-mix(in srgb, var(--custom-bg) 38%, #282b33);
+  --bg-surface-tertiary: color-mix(in srgb, var(--custom-bg) 30%, #343842);
+  --glass-sidebar: color-mix(in srgb, var(--custom-bg) 60%, rgba(20, 22, 28, 0.90));
+  --glass-toolbar: color-mix(in srgb, var(--custom-bg) 56%, rgba(22, 24, 30, 0.88));
+  --glass-elevated: color-mix(in srgb, var(--custom-bg) 45%, #23262e);
+  --bg-hover: color-mix(in srgb, var(--custom-bg) 20%, rgba(255, 255, 255, 0.07));
+  --separator: color-mix(in srgb, var(--custom-bg) 25%, rgba(255, 255, 255, 0.10));
+  --separator-strong: color-mix(in srgb, var(--custom-bg) 35%, rgba(255, 255, 255, 0.18));
+}
+
+.glass.glass-light.custom-bg-active {
+  --bg-surface: color-mix(in srgb, var(--custom-bg) 18%, rgba(255, 255, 255, 0.76));
+  --bg-surface-secondary: color-mix(in srgb, var(--custom-bg) 24%, rgba(255, 255, 255, 0.70));
+  --bg-surface-tertiary: color-mix(in srgb, var(--custom-bg) 30%, rgba(255, 255, 255, 0.80));
+  --glass-sidebar: color-mix(in srgb, var(--custom-bg) 20%, rgba(255, 255, 255, 0.74));
+  --glass-toolbar: color-mix(in srgb, var(--custom-bg) 18%, rgba(255, 255, 255, 0.76));
+  --glass-elevated: color-mix(in srgb, var(--custom-bg) 12%, rgba(255, 255, 255, 0.90));
+  --glass-border: color-mix(in srgb, var(--custom-bg) 25%, rgba(255, 255, 255, 0.72));
+}
+
+.glass.glass-dark.custom-bg-active {
+  --bg-surface: color-mix(in srgb, var(--custom-bg) 52%, rgba(15, 23, 42, 0.76));
+  --bg-surface-secondary: color-mix(in srgb, var(--custom-bg) 42%, rgba(24, 36, 64, 0.74));
+  --bg-surface-tertiary: color-mix(in srgb, var(--custom-bg) 34%, rgba(36, 52, 90, 0.84));
+  --glass-sidebar: color-mix(in srgb, var(--custom-bg) 56%, rgba(10, 18, 36, 0.74));
+  --glass-toolbar: color-mix(in srgb, var(--custom-bg) 52%, rgba(12, 20, 38, 0.78));
+  --glass-elevated: color-mix(in srgb, var(--custom-bg) 42%, rgba(15, 25, 48, 0.90));
+  --glass-border: color-mix(in srgb, var(--custom-bg) 35%, rgba(186, 224, 255, 0.22));
 }

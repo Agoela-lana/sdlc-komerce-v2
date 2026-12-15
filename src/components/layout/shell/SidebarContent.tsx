@@ -1,4 +1,4 @@
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import {
   AlertTriangle,
   BookOpen,
@@ -8,7 +8,6 @@ import {
   FlaskConical,
   Inbox,
   LayoutDashboard,
-  LogOut,
   Map,
   MessageSquare,
   PanelLeftClose,
@@ -21,14 +20,13 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { Avatar } from '@/components/shared';
 import { useAuth } from '@/context/AuthContext';
 import { canAccessOps, isMarketingRole } from '@/lib/rbac';
 import type { ProductResponse } from '@/types';
 import { cn } from '@/lib/utils';
 import sdlcLogo from '../../../../sdlclogo.svg';
 import { ProductSpacesNav } from './ProductSpacesNav';
-import { ThemeMenu } from './ThemeMenu';
+import { ProfileMenu } from './ProfileMenu';
 
 const EXECUTION_ITEMS = [
   { to: '/performance', label: 'Team Performance', icon: TrendingUp },
@@ -72,8 +70,7 @@ export function SidebarContent({
   onToggleCollapse: () => void;
   onCloseMobile?: () => void;
 }) {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const isMarketing = isMarketingRole(user?.role_name);
   const visibleWorkspaceItems = WORKSPACE_ITEMS.filter(
     (item) => item.to !== '/ops' || canAccessOps(user?.role_name)
@@ -260,44 +257,9 @@ export function SidebarContent({
         )}
       </nav>
 
-      {/* Bottom Profile & Appearance */}
-      <div className="p-2.5 border-t border-separator space-y-2 shrink-0">
-        <div
-          className={cn(
-            'flex items-center gap-2',
-            collapsed ? 'flex-col py-1' : 'justify-between px-1.5 py-1'
-          )}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Avatar name={user?.name} src={user?.profile_picture} size="sm" />
-            {!collapsed && (
-              <div className="min-w-0">
-                <div className="text-[13px] font-semibold text-label-primary truncate leading-tight">
-                  {user?.name || 'Member'}
-                </div>
-                <div className="text-[11px] text-label-secondary truncate">
-                  {user?.role_name || 'Team Member'}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className={cn('flex items-center gap-0.5 shrink-0', collapsed && 'flex-col')}>
-            <ThemeMenu collapsed={collapsed} />
-            <button
-              type="button"
-              onClick={() => {
-                logout();
-                navigate('/login');
-              }}
-              title="Sign out"
-              aria-label="Sign out"
-              className="p-1.5 rounded-lg text-label-secondary hover:bg-sys-red/10 hover:text-sys-red cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+      {/* Bottom Profile Popover */}
+      <div className="p-2.5 border-t border-separator shrink-0">
+        <ProfileMenu collapsed={collapsed} />
       </div>
     </div>
   );

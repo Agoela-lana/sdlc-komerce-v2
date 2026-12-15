@@ -1,5 +1,5 @@
 import { Menu, Plus, Search } from 'lucide-react';
-import { Button } from '@/components/shared';
+import { Button, GlassSurface } from '@/components/shared';
 import { NotificationCenter } from '../notifications/NotificationCenter';
 
 export function TopToolbar({
@@ -21,7 +21,10 @@ export function TopToolbar({
 }) {
   return (
     <header className="sticky top-0 z-20 pt-2.5 px-4 lg:px-6 pb-1 shrink-0">
-      <div className="h-[50px] rounded-[16px] bg-surface/92 backdrop-blur-md border border-separator px-4 flex items-center justify-between gap-3">
+      <GlassSurface
+        variant="toolbar"
+        className="h-[50px] bg-surface/92 backdrop-blur-md px-4 flex items-center justify-between gap-3"
+      >
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -65,7 +68,7 @@ export function TopToolbar({
             </Button>
           )}
         </div>
-      </div>
+      </GlassSurface>
     </header>
   );
 }
