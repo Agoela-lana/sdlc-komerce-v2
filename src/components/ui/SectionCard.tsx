@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
+import { GlassSurface } from '@/components/shared';
 
 export interface SectionCardProps {
   title: string;
@@ -96,7 +97,7 @@ export function SectionCard({
   }
 
   return (
-    <section className={cn('apple-card flex flex-col', className)}>
+    <GlassSurface as="section" variant="card" className={cn('flex flex-col', className)}>
       <div className="px-5 py-4 border-b border-separator flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-[15px] font-semibold text-label-primary leading-snug">
@@ -118,6 +119,6 @@ export function SectionCard({
           {footer}
         </div>
       )}
-    </section>
+    </GlassSurface>
   );
 }

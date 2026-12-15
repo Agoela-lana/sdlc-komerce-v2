@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
-import { ProgressBar } from '@/components/shared';
+import { GlassSurface, ProgressBar } from '@/components/shared';
 
 export type MetricTone = 'blue' | 'green' | 'orange' | 'red' | 'purple' | 'indigo' | 'teal' | 'neutral';
 
@@ -44,15 +44,16 @@ export function MetricCard({
 }: MetricCardProps) {
   const accent = TONE_COLOR_VAR[tone];
   const interactive = Boolean(onClick);
-  const Tag = interactive ? 'button' : 'div';
 
   return (
-    <Tag
-      type={interactive ? 'button' : undefined}
-      onClick={onClick}
+    <GlassSurface
+      as={interactive ? 'button' : 'div'}
+      variant="card"
+      interactive={interactive}
+      {...(interactive ? { type: 'button' as const, onClick } : {})}
       className={cn(
-        'apple-card p-5 text-left w-full transition-colors',
-        interactive && 'cursor-pointer hover:border-sys-blue/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sys-blue/40',
+        'p-5 text-left w-full',
+        interactive && 'cursor-pointer',
         active && 'border-sys-blue ring-1 ring-sys-blue/25',
         className
       )}
@@ -106,6 +107,6 @@ export function MetricCard({
           {subtext}
         </p>
       )}
-    </Tag>
+    </GlassSurface>
   );
 }

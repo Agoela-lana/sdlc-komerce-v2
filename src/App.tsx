@@ -6,7 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { ConfirmProvider } from './context/ConfirmContext';
-import { ErrorBoundary } from '@/components/shared';
+import { ErrorBoundary, GlassBackdrop } from '@/components/shared';
 import { canAccessMarketingPath, isMarketingRole } from '@/lib/rbac';
 import { AppShell } from './components/layout/AppShell';
 import { LoginPage } from './pages/LoginPage';
@@ -47,6 +47,9 @@ const ChatPage = lazy(() => import('./pages/ChatPage').then((m) => ({ default: m
 const OpsPage = lazy(() => import('./pages/OpsPage').then((m) => ({ default: m.OpsPage })));
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+const ThemeSettingsPage = lazy(() =>
+  import('./pages/ThemeSettingsPage').then((m) => ({ default: m.ThemeSettingsPage }))
 );
 
 const ReactQueryDevtools = import.meta.env.DEV
@@ -102,6 +105,7 @@ export default function App() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
+          <GlassBackdrop />
           <ToastProvider>
             <ConfirmProvider>
               <AuthProvider>
@@ -128,6 +132,7 @@ export default function App() {
                         <Route path="/chat" element={<ChatPage />} />
                         <Route path="/ops" element={<OpsPage />} />
                         <Route path="/settings" element={<SettingsPage />} />
+                        <Route path="/settings/theme" element={<ThemeSettingsPage />} />
                       </Route>
 
                       <Route path="*" element={<Navigate to="/" replace />} />

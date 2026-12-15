@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @source not "../../MIGRATION_PLAN.md";
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant glass (&:where(.glass, .glass *));
 
 @import "./tokens.css";
 @import "./animations.css";
@@ -142,6 +143,83 @@
 
 .dark .apple-card {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
+}
+
+/* ==========================================================================
+   Global Liquid Glass Surface Rules (applies cleanly across all components)
+   ========================================================================== */
+.glass body {
+  background-color: transparent;
+}
+
+.glass.glass-light body {
+  background-color: #1665b8;
+}
+
+.glass.glass-dark body {
+  background-color: #060d1f;
+}
+
+.glass .apple-card,
+.glass .bg-surface,
+.glass .bg-card,
+.glass .bg-popover {
+  backdrop-filter: saturate(var(--glass-saturate, 145%)) blur(var(--glass-blur, 28px));
+  -webkit-backdrop-filter: saturate(var(--glass-saturate, 145%)) blur(var(--glass-blur, 28px));
+}
+
+.glass .apple-card {
+  background: var(--bg-surface);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass .glass-sidebar {
+  background: var(--glass-sidebar);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass .glass-toolbar {
+  background: var(--glass-toolbar);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass .glass-panel {
+  background: var(--glass-elevated);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass [role="dialog"],
+.glass [data-radix-popper-content-wrapper] > * {
+  background: var(--glass-elevated);
+  backdrop-filter: saturate(var(--glass-saturate, 145%)) blur(30px);
+  -webkit-backdrop-filter: saturate(var(--glass-saturate, 145%)) blur(30px);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass .apple-card,
+  .glass .bg-surface,
+  .glass .bg-card,
+  .glass .bg-popover,
+  .glass .glass-sidebar,
+  .glass .glass-toolbar,
+  .glass .glass-panel {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .glass.glass-light {
+    --bg-surface: rgba(248, 252, 255, 0.94);
+    --glass-elevated: rgba(255, 255, 255, 0.97);
+  }
+  .glass.glass-dark {
+    --bg-surface: rgba(12, 21, 42, 0.94);
+    --glass-elevated: rgba(15, 26, 52, 0.97);
+  }
 }
 
 /* Rich HTML content rendered from TipTap / Backend */
