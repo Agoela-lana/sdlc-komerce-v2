@@ -67,5 +67,7 @@ export interface TaskQueueListProps {
   dropIndicatorIndex?: number | null;
 }
 
-export const PRIORITY_OPTIONS = ['urgent', 'high', 'normal', 'low'] as const;
-export const FIBONACCI_POINTS = [1, 2, 3, 5, 8, 13] as const;
+export {
+  TASK_PRIORITY_VALUES as PRIORITY_OPTIONS,
+  FIBONACCI_POINTS,
+} from '@/config';

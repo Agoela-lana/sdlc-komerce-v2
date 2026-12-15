@@ -1,20 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Link as LinkIcon, MapPin, Users } from 'lucide-react';
-import type { CalendarEventResponse, CalendarEventType, UserResponse } from '../../types/api';
-import { cn } from '../../lib/utils';
-import {
-  Avatar,
-  Button,
-  SheetModal,
-  inputClass,
-  labelClass,
-  textareaClass,
-} from '@/components/shared';
-import {
-  EVENT_TYPE_OPTIONS,
-  safeParseDate,
-  toDateTimeLocalValue,
-} from './calendarTypes';
+import React, { useEffect, useRef, useState } from 'react';
+import { CalendarDays, FileText, Plus, X } from 'lucide-react';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import type { CalendarEventResponse, CalendarEventType, UserResponse } from '@/types';
+import { Button } from '@/components/shared';
+import { EVENT_TYPE_OPTIONS, safeParseDate, toDateTimeLocalValue } from './calendarTypes';
+import { EventMetadataGrid } from './EventMetadataGrid';
 
 export interface EventFormSubmitPayload {
   title: string;
@@ -64,7 +54,7 @@ export function EventFormModal({
   const [eventUrl, setEventUrl] = useState('');
   const [description, setDescription] = useState('');
   const [selectedGuests, setSelectedGuests] = useState<number[]>([]);
-  const [guestSearch, setGuestSearch] = useState('');
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -97,8 +87,13 @@ export function EventFormModal({
       setDescription('');
       setSelectedGuests([]);
     }
-    setGuestSearch('');
+    window.setTimeout(() => titleInputRef.current?.focus(), 60);
   }, [open, editingEvent, defaultStart]);
+
+  const handleClose = () => {
+    if (saving) return;
+    onClose();
+  };
 
   const toggleGuest = (id: number) => {
     setSelectedGuests((prev) =>
@@ -106,9 +101,13 @@ export function EventFormModal({
     );
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim() || !startDate || !endDate) return;
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!title.trim()) {
+      titleInputRef.current?.focus();
+      return;
+    }
+    if (!startDate || !endDate) return;
     await onSubmit({
       title: title.trim(),
       event_type: eventType,
@@ -122,187 +121,135 @@ export function EventFormModal({
     });
   };
 
-  const filteredUsers = users.filter((u) => {
-    if (!guestSearch.trim()) return true;
-    const q = guestSearch.toLowerCase();
-    return u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
-  });
+  const activeCategory =
+    EVENT_TYPE_OPTIONS.find((o) => o.apiType === eventType) ?? EVENT_TYPE_OPTIONS[0];
 
   return (
-    <SheetModal
-      open={open}
-      onClose={onClose}
-      title={editingEvent ? 'Edit Calendar Event' : 'New Calendar Event'}
-      subtitle="Synced directly with /api/v1/calendar-events"
-      maxWidth="max-w-xl"
-    >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className={labelClass}>Event Title *</label>
-          <input
-            required
-            autoFocus
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Sprint 26 Backlog Grooming"
-            className={inputClass}
-          />
-        </div>
+    <Sheet open={open} onOpenChange={(v) => !v && handleClose()}>
+      <SheetContent
+        side="right"
+        hideClose
+        className="w-full sm:max-w-[780px] p-0 sm:rounded-l-[20px] flex flex-col overflow-hidden"
+      >
+        <SheetTitle className="sr-only">
+          {editingEvent ? 'Edit Calendar Event Drawer' : 'Create Calendar Event Drawer'}
+        </SheetTitle>
 
-        {/* Category Pills */}
-        <div>
-          <label className={labelClass}>Calendar Category</label>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {EVENT_TYPE_OPTIONS.map((opt) => {
-              const active = eventType === opt.apiType;
-              return (
-                <button
-                  key={opt.apiType}
-                  type="button"
-                  onClick={() => setEventType(opt.apiType)}
-                  className={cn(
-                    'flex items-center gap-2 px-2.5 py-2 rounded-[10px] border text-[12.5px] font-medium transition-all cursor-pointer',
-                    active
-                      ? 'bg-surface border-separator-strong text-label-primary shadow-2xs'
-                      : 'bg-surface-secondary/60 border-transparent text-label-secondary hover:text-label-primary'
-                  )}
-                >
-                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: opt.color }} />
-                  <span className="truncate">{opt.label}</span>
-                </button>
-              );
-            })}
+        {/* Top Drawer Bar — matches CreateTaskModal */}
+        <div className="px-4 py-3 border-b border-separator flex items-center justify-between gap-3 shrink-0 bg-surface">
+          <div className="flex items-center gap-2 min-w-0 text-[12.5px] text-label-secondary">
+            <CalendarDays className="w-3.5 h-3.5 text-sys-blue shrink-0" />
+            <span className="truncate font-medium">Calendar</span>
+            <span>/</span>
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-secondary border border-separator text-label-primary shrink-0">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: activeCategory.color }}
+              />
+              {activeCategory.label}
+            </span>
+            <span>/</span>
+            <span className="font-mono-code text-[12px] font-semibold text-label-primary shrink-0">
+              {editingEvent ? 'Edit Event' : 'New Event'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={saving}
+              onClick={handleClose}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              loading={saving}
+              disabled={!title.trim() || !startDate || !endDate}
+              onClick={() => void handleSubmit()}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {editingEvent ? 'Save Changes' : 'Add Event'}
+            </Button>
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close event drawer"
+              className="w-7 h-7 rounded-full bg-surface-secondary hover:bg-surface-tertiary flex items-center justify-center text-label-secondary cursor-pointer shrink-0 ml-1"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
-        {/* All-day + Start/End */}
-        <div className="space-y-2.5">
-          <label className="inline-flex items-center gap-2 text-[12.5px] font-medium text-label-primary cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={allDay}
-              onChange={(e) => setAllDay(e.target.checked)}
-              className="rounded border-separator-strong accent-sys-blue"
-            />
-            All-day event
-          </label>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className={labelClass}>Start *</label>
-              <input
-                required
-                type="datetime-local"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className={labelClass}>End *</label>
-              <input
-                required
-                type="datetime-local"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className={labelClass}>
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5" /> Location
+        {/* Body — mirrors CreateTaskModal vertical hierarchy & 2-col metadata grid */}
+        <form
+          onSubmit={(e) => void handleSubmit(e)}
+          className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5"
+        >
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-surface-secondary border border-separator text-label-secondary">
+                <CalendarDays className="w-3 h-3 text-sys-blue" /> Event
               </span>
-            </label>
-            <input
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="Meeting Room / Google Meet"
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label className={labelClass}>
-              <span className="inline-flex items-center gap-1">
-                <LinkIcon className="w-3.5 h-3.5" /> Meeting / Event URL
+              <span className="font-mono-code text-[12px] font-semibold text-label-tertiary">
+                {editingEvent ? `EVT-${editingEvent.id}` : 'DRAFT'}
               </span>
-            </label>
+            </div>
+
             <input
-              type="url"
-              value={eventUrl}
-              onChange={(e) => setEventUrl(e.target.value)}
-              placeholder="https://meet.google.com/..."
-              className={inputClass}
+              ref={titleInputRef}
+              required
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  void handleSubmit();
+                }
+              }}
+              placeholder="Event Name… (e.g. Sprint 26 Backlog Grooming)"
+              className="w-full bg-transparent text-[21px] font-semibold text-label-primary placeholder:text-label-quaternary font-display leading-snug focus:outline-none"
             />
           </div>
-        </div>
 
-        {/* Guests Multi-Select */}
-        {users.length > 0 && (
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-[12.5px] font-medium text-label-secondary inline-flex items-center gap-1">
-                <Users className="w-3.5 h-3.5" /> Guests ({selectedGuests.length})
-              </label>
-              <input
-                type="text"
-                value={guestSearch}
-                onChange={(e) => setGuestSearch(e.target.value)}
-                placeholder="Filter team…"
-                className="h-7 px-2.5 rounded-lg bg-surface-secondary border border-separator text-[12px] text-label-primary placeholder:text-label-tertiary focus:outline-none focus:border-sys-blue"
-              />
-            </div>
-            <div className="max-h-32 overflow-y-auto rounded-[10px] border border-separator bg-surface-secondary/40 p-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1">
-              {filteredUsers.map((u) => {
-                const picked = selectedGuests.includes(u.id);
-                return (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => toggleGuest(u.id)}
-                    className={cn(
-                      'flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left text-[12px] transition-colors cursor-pointer',
-                      picked
-                        ? 'bg-active text-sys-blue font-medium'
-                        : 'hover:bg-hover text-label-primary'
-                    )}
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <Avatar name={u.name} src={u.profile_picture} size="xs" />
-                      <span className="truncate">{u.name}</span>
-                    </span>
-                    {picked && <Check className="w-3.5 h-3.5 shrink-0" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div>
-          <label className={labelClass}>Agenda / Notes</label>
-          <textarea
-            rows={3}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Topics, links, or deployment checklist…"
-            className={textareaClass}
+          <EventMetadataGrid
+            eventType={eventType}
+            allDay={allDay}
+            startDate={startDate}
+            endDate={endDate}
+            location={location}
+            eventUrl={eventUrl}
+            selectedGuests={selectedGuests}
+            users={users}
+            onChangeEventType={setEventType}
+            onToggleAllDay={() => setAllDay((prev) => !prev)}
+            onChangeStartDate={setStartDate}
+            onChangeEndDate={setEndDate}
+            onChangeLocation={setLocation}
+            onChangeEventUrl={setEventUrl}
+            onToggleGuest={toggleGuest}
           />
-        </div>
 
-        <div className="pt-3 flex justify-end gap-2 border-t border-separator">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={saving}>
-            {editingEvent ? 'Save Changes' : 'Add Event'}
-          </Button>
-        </div>
-      </form>
-    </SheetModal>
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-label-tertiary">
+              <FileText className="w-3.5 h-3.5" />
+              <span>Description &amp; Agenda</span>
+            </div>
+            <textarea
+              rows={6}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Write agenda, related task links, or deployment checklist…"
+              className="w-full px-3.5 py-3 rounded-xl bg-surface-secondary/45 hover:bg-surface-secondary/65 focus:bg-surface border border-separator focus:border-sys-blue text-[13.5px] leading-relaxed text-label-primary placeholder:text-label-quaternary focus:outline-none resize-y transition-colors"
+            />
+          </div>
+        </form>
+      </SheetContent>
+    </Sheet>
   );
 }

@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { FolderPlus, Trash2, Upload } from 'lucide-react';
+import { toProductOptions } from '@/config';
 import { qaApi } from '@/services/api';
 import { validateExcelFile } from '@/services/api/upload.api';
-import { Button, inputClass, labelClass } from '@/components/shared';
+import { Button, SelectField, inputClass, labelClass } from '@/components/shared';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/context/ToastContext';
 import { useConfirm } from '@/context/ConfirmContext';
@@ -87,18 +88,13 @@ export function QaModulesModal({
               </div>
               <div>
                 <label className={labelClass}>Product</label>
-                <select
+                <SelectField
+                  ariaLabel="Module Product"
                   value={productId}
-                  onChange={(e) => setProductId(e.target.value)}
-                  className={inputClass}
-                >
-                  <option value="">All Products</option>
-                  {products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setProductId}
+                  className="w-full"
+                  options={toProductOptions(products, 'All Products')}
+                />
               </div>
             </div>
             <Button type="submit" size="sm" loading={saving}>

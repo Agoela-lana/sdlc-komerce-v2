@@ -6,6 +6,14 @@ import { roadmapApi } from '@/services/api';
 import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
 import { useRoadmapQuery } from '@/hooks/queries/usePlanningQueries';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import {
+  QUARTER_OPTIONS,
+  ROADMAP_PHASE_OPTIONS,
+  ROADMAP_RELEASE_STATUS_OPTIONS,
+  ROADMAP_TSHIRT_SIZE_OPTIONS,
+  toProductOptions,
+  withAllOption,
+} from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 import type { WorkspaceOutletContext } from '../components/layout/AppShell';
 import {
@@ -13,6 +21,7 @@ import {
   EmptyState,
   ProgressBar,
   SearchField,
+  SelectField,
   SheetModal,
   SkeletonTransition,
   StatusPill,
@@ -123,41 +132,24 @@ export function RoadmapPage() {
 
       <div className="apple-card p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            aria-label="Filter by product"
+          <SelectField
+            ariaLabel="Filter by product"
             value={productFilter}
-            onChange={(e) => setProductFilter(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-          >
-            <option value="">All Products</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Filter by release status"
+            onChange={setProductFilter}
+            options={toProductOptions(products, 'All Products')}
+          />
+          <SelectField
+            ariaLabel="Filter by release status"
             value={releaseStatus}
-            onChange={(e) => setReleaseStatus(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-          >
-            <option value="">All Release Status</option>
-            <option value="planned">Planned</option>
-            <option value="in_progress">In Progress</option>
-            <option value="released">Released</option>
-          </select>
-          <select
-            aria-label="Filter by phase"
+            onChange={setReleaseStatus}
+            options={withAllOption('All Release Status', ROADMAP_RELEASE_STATUS_OPTIONS)}
+          />
+          <SelectField
+            ariaLabel="Filter by phase"
             value={phaseFilter}
-            onChange={(e) => setPhaseFilter(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-          >
-            <option value="">All Phases</option>
-            <option value="drafting">Drafting</option>
-            <option value="development">Development</option>
-            <option value="production">Production</option>
-          </select>
+            onChange={setPhaseFilter}
+            options={withAllOption('All Phases', ROADMAP_PHASE_OPTIONS)}
+          />
         </div>
         <SearchField value={search} onChange={setSearch} placeholder="Search features…" className="w-full sm:w-64" />
       </div>
@@ -278,23 +270,11 @@ export function RoadmapPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className={labelClass}>Product</label>
-              <select value={productId} onChange={(e) => setProductId(Number(e.target.value))} className={inputClass}>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <SelectField ariaLabel="Product" value={String(productId)} onChange={(v) => setProductId(Number(v))} className="w-full" options={toProductOptions(products)} />
             </div>
             <div>
               <label className={labelClass}>Quarter</label>
-              <select value={quarter} onChange={(e) => setQuarter(Number(e.target.value))} className={inputClass}>
-                {[1, 2, 3, 4].map((q) => (
-                  <option key={q} value={q}>
-                    Q{q}
-                  </option>
-                ))}
-              </select>
+              <SelectField ariaLabel="Quarter" value={String(quarter)} onChange={(v) => setQuarter(Number(v))} className="w-full" options={QUARTER_OPTIONS} />
             </div>
             <div>
               <label className={labelClass}>Year</label>
@@ -304,12 +284,7 @@ export function RoadmapPage() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelClass}>T-Shirt Size</label>
-              <select value={taskLevel} onChange={(e) => setTaskLevel(e.target.value)} className={inputClass}>
-                <option value="S">S (Small)</option>
-                <option value="M">M (Medium)</option>
-                <option value="L">L (Large)</option>
-                <option value="XL">XL (Epic)</option>
-              </select>
+              <SelectField ariaLabel="T-Shirt Size" value={taskLevel} onChange={setTaskLevel} className="w-full" options={ROADMAP_TSHIRT_SIZE_OPTIONS} />
             </div>
             <div>
               <label className={labelClass}>Estimated Points</label>

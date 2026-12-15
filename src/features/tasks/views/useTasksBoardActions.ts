@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { gooeyToast } from 'goey-toast';
 import { taskApi } from '@/services/api';
-import { buildAssigneesUpdatePayload } from '@/lib/taskAssignees';
+import { buildAssigneesUpdatePayload, syncMainTaskAssignees } from '@/lib/taskAssignees';
 import { useToast } from '@/context/ToastContext';
 import type { TaskQueueItem, TaskQueuePatch } from '@/features/dashboard/queue/types';
 import type { TaskResponse } from '@/types';
@@ -85,10 +85,12 @@ export function useTasksBoardActions({
           ...(patch.title !== undefined ? { title: patch.title } : {}),
           ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
           ...(patch.due_date !== undefined ? { due_date: patch.due_date } : {}),
-          ...(nextAssignees !== undefined ? { assignees: nextAssignees } : {}),
         };
         if (Object.keys(apiPatch).length > 0) {
           await taskApi.update(taskId, apiPatch);
+        }
+        if (nextAssignees !== undefined) {
+          await syncMainTaskAssignees(taskId, currentTask?.assignees, nextAssignees);
         }
         await invalidateTasks();
       } catch (err) {

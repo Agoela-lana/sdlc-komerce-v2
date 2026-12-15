@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { taskApi } from '@/services/api';
 import { queryKeys } from '@/lib/queryKeys';
-import { buildAssigneesUpdatePayload } from '@/lib/taskAssignees';
+import { buildAssigneesUpdatePayload, syncMainTaskAssignees } from '@/lib/taskAssignees';
 import { emitAppNotification } from '@/lib/notificationSound';
 import { getStatusMeta } from '@/lib/status';
 import { useToast } from '@/context/ToastContext';
@@ -33,14 +33,13 @@ export function useDashboardActions(tasks: TaskResponse[]) {
       if (patch.due_date !== undefined) apiPatch.due_date = patch.due_date;
       if (patch.product_id !== undefined) apiPatch.product_id = patch.product_id;
 
+      let nextAssignees: ReturnType<typeof buildAssigneesUpdatePayload>;
       if (patch.assigneeIds !== undefined || patch.total_points !== undefined) {
-        const nextAssignees = buildAssigneesUpdatePayload(targetTask?.assignees, {
+        nextAssignees = buildAssigneesUpdatePayload(targetTask?.assignees, {
           assigneeIds: patch.assigneeIds,
           totalPoints: patch.total_points,
         });
-        if (nextAssignees) {
-          apiPatch.assignees = nextAssignees;
-        } else if (patch.total_points !== undefined) {
+        if (!nextAssignees && patch.total_points !== undefined) {
           toast('Assign minimal 1 member sebelum mengubah points', 'info');
           return;
         }
@@ -51,6 +50,9 @@ export function useDashboardActions(tasks: TaskResponse[]) {
       }
       if (Object.keys(apiPatch).length > 0) {
         await taskApi.update(taskId, apiPatch);
+      }
+      if (nextAssignees !== undefined) {
+        await syncMainTaskAssignees(taskId, targetTask?.assignees, nextAssignees);
       }
 
       await invalidateDashboardTasks();
@@ -192,18 +194,27 @@ export function useDashboardActions(tasks: TaskResponse[]) {
         }
         const apiPatch: Parameters<typeof taskApi.update>[1] = {};
         if (patch.title !== undefined) apiPatch.title = patch.title;
-        if (patch.status !== undefined) apiPatch.status = patch.status;
         if (patch.priority !== undefined) apiPatch.priority = patch.priority;
         if (patch.due_date !== undefined) apiPatch.due_date = patch.due_date;
         if (patch.product_id !== undefined) apiPatch.product_id = patch.product_id;
-        if (patch.assigneeIds !== undefined || patch.total_points !== undefined) {
-          const nextAssignees = buildAssigneesUpdatePayload(targetTask?.assignees, {
-            assigneeIds: patch.assigneeIds,
-            totalPoints: patch.total_points,
-          });
-          if (nextAssignees) apiPatch.assignees = nextAssignees;
+
+        const nextAssignees =
+          patch.assigneeIds !== undefined || patch.total_points !== undefined
+            ? buildAssigneesUpdatePayload(targetTask?.assignees, {
+                assigneeIds: patch.assigneeIds,
+                totalPoints: patch.total_points,
+              })
+            : undefined;
+
+        if (patch.status !== undefined) {
+          await taskApi.updateStatus(entry.taskId, patch.status);
         }
-        await taskApi.update(entry.taskId, apiPatch);
+        if (Object.keys(apiPatch).length > 0) {
+          await taskApi.update(entry.taskId, apiPatch);
+        }
+        if (nextAssignees !== undefined) {
+          await syncMainTaskAssignees(entry.taskId, targetTask?.assignees, nextAssignees);
+        }
       })
     );
     await invalidateDashboardTasks();

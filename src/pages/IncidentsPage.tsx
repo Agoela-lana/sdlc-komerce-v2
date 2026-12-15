@@ -5,6 +5,13 @@ import { incidentApi } from '@/services/api';
 import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
 import { useIncidentsQuery, useIncidentStatsQuery } from '@/hooks/queries/useOperationsQueries';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import {
+  INCIDENT_SEVERITY_OPTIONS,
+  INCIDENT_STATUS_OPTIONS,
+  INCIDENT_TYPE_OPTIONS,
+  toProductOptions,
+  withAllOption,
+} from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 import type { IncidentResponse } from '@/types';
 import { formatDateTime } from '../lib/utils';
@@ -14,6 +21,7 @@ import {
   PriorityBadge,
   RichHtmlContent,
   SearchField,
+  SelectField,
   SheetModal,
   SkeletonTransition,
   StatusPill,
@@ -191,17 +199,12 @@ export function IncidentsPage() {
       )}
 
       <div className="apple-card p-3 flex flex-wrap items-center justify-between gap-3">
-        <select
+        <SelectField
+          ariaLabel="Filter severity"
           value={severity}
-          onChange={(e) => setSeverity(e.target.value)}
-          className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-        >
-          <option value="">All Severities</option>
-          <option value="CRITICAL">Critical</option>
-          <option value="HIGH">High</option>
-          <option value="MEDIUM">Medium</option>
-          <option value="LOW">Low</option>
-        </select>
+          onChange={setSeverity}
+          options={withAllOption('All Severities', INCIDENT_SEVERITY_OPTIONS)}
+        />
         <SearchField value={search} onChange={setSearch} placeholder="Search INC code or title…" className="w-full sm:w-64" />
       </div>
 
@@ -262,19 +265,13 @@ export function IncidentsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <PriorityBadge priority={selected.severity} />
-                <select
-                  aria-label="Incident status"
+                <SelectField
+                  ariaLabel="Incident status"
+                  size="sm"
                   value={selected.status}
-                  onChange={(e) => void handleStatusChange(selected.id, e.target.value)}
-                  className="h-8 px-2.5 rounded-lg bg-surface-secondary border border-separator text-[12px] cursor-pointer"
-                >
-                  <option value="ACTIVE_SOP">ACTIVE_SOP</option>
-                  <option value="INVESTIGATING">INVESTIGATING</option>
-                  <option value="IN_PROGRESS">IN_PROGRESS</option>
-                  <option value="RESOLVED">RESOLVED</option>
-                  <option value="PERMANENTLY_FIXED">PERMANENTLY_FIXED</option>
-                  <option value="CLOSED">CLOSED</option>
-                </select>
+                  onChange={(v) => void handleStatusChange(selected.id, v)}
+                  options={INCIDENT_STATUS_OPTIONS}
+                />
               </div>
               <Button size="sm" variant="destructive" onClick={() => void handleDelete(selected.id)}>
                 <Trash2 className="w-3.5 h-3.5" /> Delete
@@ -346,27 +343,15 @@ export function IncidentsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className={labelClass}>Product</label>
-              <select value={productId} onChange={(e) => setProductId(Number(e.target.value))} className={inputClass}>
-                {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
+              <SelectField ariaLabel="Product" value={String(productId)} onChange={(v) => setProductId(Number(v))} className="w-full" options={toProductOptions(products)} />
             </div>
             <div>
               <label className={labelClass}>Type</label>
-              <select value={incType} onChange={(e) => setIncType(e.target.value)} className={inputClass}>
-                <option value="SYSTEM_BUG">System Bug</option>
-                <option value="CRITICAL_HOTFIX">Critical Hotfix</option>
-                <option value="RECURRING_ISSUE">Recurring Issue</option>
-                <option value="INFRASTRUCTURE">Infrastructure</option>
-              </select>
+              <SelectField ariaLabel="Type" value={incType} onChange={setIncType} className="w-full" options={INCIDENT_TYPE_OPTIONS} />
             </div>
             <div>
               <label className={labelClass}>Severity</label>
-              <select value={incSeverity} onChange={(e) => setIncSeverity(e.target.value)} className={inputClass}>
-                <option value="CRITICAL">Critical</option>
-                <option value="HIGH">High</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="LOW">Low</option>
-              </select>
+              <SelectField ariaLabel="Severity" value={incSeverity} onChange={setIncSeverity} className="w-full" options={INCIDENT_SEVERITY_OPTIONS} />
             </div>
           </div>
           <div>

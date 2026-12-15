@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { toProductOptions } from '@/config';
 import { deploymentApi } from '@/services/api';
-import { Button, inputClass, labelClass, textareaClass } from '@/components/shared';
+import { Button, SelectField, inputClass, labelClass, textareaClass } from '@/components/shared';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/context/ToastContext';
 import type { DeploymentDetailResponse, ProductResponse } from '@/types';
@@ -80,17 +81,13 @@ export function CreateDeploymentModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelClass}>Product *</label>
-              <select
-                value={productId}
-                onChange={(e) => setProductId(Number(e.target.value))}
-                className={inputClass}
-              >
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <SelectField
+                ariaLabel="Product"
+                value={String(productId)}
+                onChange={(v) => setProductId(Number(v))}
+                className="w-full"
+                options={toProductOptions(products)}
+              />
             </div>
             <div>
               <label className={labelClass}>Est. Downtime (min)</label>

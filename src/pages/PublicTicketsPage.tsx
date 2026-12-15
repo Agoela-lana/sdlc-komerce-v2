@@ -1,6 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Ticket, Search, CheckCircle2, ArrowLeft, Paperclip, FileText, X } from 'lucide-react';
+import {
+  PUBLIC_TICKET_CATEGORY_OPTIONS,
+  TICKET_PRIORITY_OPTIONS,
+  toProductOptions,
+} from '@/config';
 import { ticketApi, uploadApi } from '@/services/api';
 import { usePublicProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
 import type { TrackTicketResponse } from '@/types';
@@ -10,6 +15,7 @@ import {
   PriorityBadge,
   RichHtmlContent,
   SegmentedControl,
+  SelectField,
   StatusPill,
   inputClass,
   labelClass,
@@ -212,33 +218,17 @@ export function PublicTicketsPage() {
                   </div>
                   <div>
                     <label className={labelClass}>Product</label>
-                    <select value={productId} onChange={(e) => setProductId(e.target.value)} className={inputClass}>
-                      <option value="">General / Unspecified</option>
-                      {products.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
+                    <SelectField ariaLabel="Product" value={productId} onChange={setProductId} className="w-full" options={toProductOptions(products, 'General / Unspecified')} />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3.5">
                   <div>
                     <label className={labelClass}>Category</label>
-                    <select value={category} onChange={(e) => setCategory(e.target.value)} className={inputClass}>
-                      <option value="bug">Bug Report</option>
-                      <option value="feature">Feature Request</option>
-                      <option value="support">Operational Support</option>
-                    </select>
+                    <SelectField ariaLabel="Category" value={category} onChange={setCategory} className="w-full" options={PUBLIC_TICKET_CATEGORY_OPTIONS} />
                   </div>
                   <div>
                     <label className={labelClass}>Priority</label>
-                    <select value={priority} onChange={(e) => setPriority(e.target.value)} className={inputClass}>
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                      <option value="urgent">Urgent</option>
-                    </select>
+                    <SelectField ariaLabel="Priority" value={priority} onChange={setPriority} className="w-full" options={TICKET_PRIORITY_OPTIONS} />
                   </div>
                 </div>
                 <div>

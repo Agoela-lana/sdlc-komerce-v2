@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bug, ExternalLink, FileText, FlaskConical, GitPullRequest, Plus, Trash2 } from 'lucide-react';
 import { gitlabApi, sprintApi } from '@/services/api';
-import { Button, inputClass } from '@/components/shared';
+import { SPRINT_DOC_TYPE_OPTIONS } from '@/config';
+import { Button, SelectField, inputClass } from '@/components/shared';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { useConfirm } from '@/context/ConfirmContext';
@@ -156,17 +157,14 @@ export function SprintDocsSection({
         )}
 
         <form onSubmit={handleAddDoc} className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
-          <select
+          <SelectField
+            ariaLabel="Document type"
+            size="sm"
             value={docType}
-            onChange={(e) => setDocType(e.target.value)}
-            className={`${inputClass} sm:col-span-3 h-8.5 text-[12px]`}
-          >
-            <option value="Dokumentasi">Dokumentasi</option>
-            <option value="ERD">ERD</option>
-            <option value="Swagger">Swagger</option>
-            <option value="TC">TC</option>
-            <option value="Bugs">Bugs</option>
-          </select>
+            onChange={setDocType}
+            className="w-full sm:col-span-3 h-8.5 text-[12px]"
+            options={SPRINT_DOC_TYPE_OPTIONS}
+          />
           <input
             value={docTitle}
             onChange={(e) => setDocTitle(e.target.value)}

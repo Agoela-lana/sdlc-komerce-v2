@@ -6,6 +6,7 @@ import { prdApi } from '@/services/api';
 import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
 import { usePrdsQuery } from '@/hooks/queries/usePlanningQueries';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { GHERKIN_SCENARIO_TYPE_OPTIONS, toProductOptions } from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 import type { WorkspaceOutletContext } from '../components/layout/AppShell';
 import {
@@ -13,6 +14,7 @@ import {
   EmptyState,
   RichHtmlContent,
   SearchField,
+  SelectField,
   SheetModal,
   SkeletonTransition,
   StatusPill,
@@ -158,19 +160,12 @@ export function PrdsPage() {
       </div>
 
       <div className="apple-card p-3 flex flex-wrap items-center justify-between gap-3">
-        <select
-          aria-label="Filter PRDs by product"
+        <SelectField
+          ariaLabel="Filter PRDs by product"
           value={productFilter}
-          onChange={(e) => setProductFilter(e.target.value)}
-          className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-        >
-          <option value="">All Products</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+          onChange={setProductFilter}
+          options={toProductOptions(products, 'All Products')}
+        />
         <SearchField value={search} onChange={setSearch} placeholder="Search PRDs…" className="w-full sm:w-64" />
       </div>
 
@@ -333,13 +328,7 @@ export function PrdsPage() {
         <form onSubmit={handleCreatePrd} className="space-y-4">
           <div>
             <label className={labelClass}>Product *</label>
-            <select value={prdProductId} onChange={(e) => setPrdProductId(Number(e.target.value))} className={inputClass}>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <SelectField ariaLabel="PRD Product" value={String(prdProductId)} onChange={(v) => setPrdProductId(Number(v))} className="w-full" options={toProductOptions(products)} />
           </div>
           <div>
             <label className={labelClass}>Feature / PRD Title *</label>
@@ -365,11 +354,7 @@ export function PrdsPage() {
           </div>
           <div>
             <label className={labelClass}>Scenario Type</label>
-            <select value={ghType} onChange={(e) => setGhType(e.target.value)} className={inputClass}>
-              <option value="positive">Positive</option>
-              <option value="negative">Negative</option>
-              <option value="edge">Edge Case</option>
-            </select>
+            <SelectField ariaLabel="Scenario Type" value={ghType} onChange={setGhType} className="w-full" options={GHERKIN_SCENARIO_TYPE_OPTIONS} />
           </div>
           <div>
             <label className={labelClass}>Given / When / Then *</label>

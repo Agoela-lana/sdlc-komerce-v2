@@ -16,9 +16,8 @@ import {
   AssigneePointsPopover,
   type AssigneePointEntry,
 } from '@/features/tasks/shared/AssigneePointsPopover';
+import { TASK_PRIORITY_VALUES } from '@/config';
 import { InspectorPointsCell } from './InspectorPointsCell';
-
-const PRIORITY_OPTIONS = ['urgent', 'high', 'normal', 'low'] as const;
 
 export function InspectorMetadataGrid({
   task,
@@ -69,8 +68,9 @@ export function InspectorMetadataGrid({
   const dateMeta = getTaskDateMeta(dateEntityKey);
 
   const handleAssigneesChange = (next: AssigneePointEntry[]) => {
+    const existingByUserId = new Map(currentAssignees.map((a) => [a.user_id, a]));
     const mapped = next.map((a) => ({
-      id: Date.now() + a.user_id,
+      id: existingByUserId.get(a.user_id)?.id ?? 0,
       user_id: a.user_id,
       user_name: a.user_name,
       profile_picture: a.profile_picture,
@@ -106,7 +106,7 @@ export function InspectorMetadataGrid({
               <div className="px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-label-tertiary">
                 {useUiUxStatuses ? 'UI/UX Room Statuses' : 'Workflow Statuses'}
               </div>
-              <div className="max-h-[220px] overflow-y-auto space-y-0.5">
+              <div className="max-h-[176px] overflow-y-auto space-y-0.5">
                 {roleStatuses.map((s) => {
                   const m = getStatusMeta(s);
                   const active = s.toLowerCase() === currentStatus.toLowerCase();
@@ -203,7 +203,7 @@ export function InspectorMetadataGrid({
             </button>
           </PopoverTrigger>
           <PopoverContent align="start" sideOffset={6} className="w-[160px] p-1.5 rounded-[14px] space-y-0.5 z-[60]">
-            {PRIORITY_OPTIONS.map((p) => {
+            {TASK_PRIORITY_VALUES.map((p) => {
               const pm = getPriorityMeta(p);
               const active = (currentPriority || '').toLowerCase() === p;
               return (
@@ -261,32 +261,34 @@ export function InspectorMetadataGrid({
               {task.product_name || 'Select product'}
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" sideOffset={6} className="w-[200px] p-1.5 rounded-[14px] space-y-0.5 z-[60]">
-            {products.map((prod) => {
-              const active = prod.id === task.product_id;
-              return (
-                <button
-                  key={prod.id}
-                  type="button"
-                  onClick={() => {
-                    void onFieldUpdate(
-                      { product_id: prod.id, product_name: prod.name },
-                      `Product → ${prod.name}`
-                    );
-                    setProductOpen(false);
-                  }}
-                  className={cn(
-                    'w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] flex items-center justify-between gap-2 cursor-pointer',
-                    active
-                      ? 'bg-active text-sys-blue font-medium'
-                      : 'hover:bg-hover text-label-primary'
-                  )}
-                >
-                  <span className="truncate">{prod.name}</span>
-                  {active && <Check className="w-3.5 h-3.5 shrink-0" />}
-                </button>
-              );
-            })}
+          <PopoverContent align="start" sideOffset={6} className="w-[210px] p-1.5 rounded-[14px] z-[60]">
+            <div className="max-h-[176px] overflow-y-auto space-y-0.5">
+              {products.map((prod) => {
+                const active = prod.id === task.product_id;
+                return (
+                  <button
+                    key={prod.id}
+                    type="button"
+                    onClick={() => {
+                      void onFieldUpdate(
+                        { product_id: prod.id, product_name: prod.name },
+                        `Product → ${prod.name}`
+                      );
+                      setProductOpen(false);
+                    }}
+                    className={cn(
+                      'w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] flex items-center justify-between gap-2 cursor-pointer',
+                      active
+                        ? 'bg-active text-sys-blue font-medium'
+                        : 'hover:bg-hover text-label-primary'
+                    )}
+                  >
+                    <span className="truncate">{prod.name}</span>
+                    {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
           </PopoverContent>
         </Popover>
       </div>

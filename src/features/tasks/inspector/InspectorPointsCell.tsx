@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { FIBONACCI_POINTS, MAX_SPRINT_POINTS } from '@/config';
 import { cn } from '@/lib/utils';
 import type { AssigneeResponse, SubtaskResponse, TaskResponse } from '@/types';
-
-const FIBONACCI_POINTS = [1, 2, 3, 5, 8, 13] as const;
 
 export function InspectorPointsCell({
   task,
@@ -31,32 +30,50 @@ export function InspectorPointsCell({
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent align="start" sideOffset={6} className="w-[228px] p-2 rounded-[14px] space-y-2 z-[60]">
         <div className="text-[10.5px] font-semibold uppercase tracking-wider text-label-tertiary px-0.5">
-          Fibonacci Points (Max 13)
+          Fibonacci Points (Max {MAX_SPRINT_POINTS})
         </div>
-        <div className="grid grid-cols-6 gap-1">
-          {FIBONACCI_POINTS.map((fp) => (
+        {currentAssignees.length === 0 ? (
+          <div className="space-y-2 px-0.5 py-1">
+            <p className="text-[12px] text-label-secondary leading-snug">
+              Assign minimal 1 member terlebih dahulu agar poin bisa tersimpan.
+            </p>
             <button
-              key={fp}
               type="button"
               onClick={() => {
-                const synced =
-                  currentAssignees.length === 1
-                    ? [{ ...currentAssignees[0], points: fp }]
-                    : undefined;
-                void onUpdatePoints(fp, synced);
                 setOpen(false);
+                onOpenAssigneePicker();
               }}
-              className={cn(
-                'h-7 rounded-lg text-[12px] font-semibold tabular-nums cursor-pointer transition-colors border',
-                currentPoints === fp
-                  ? 'bg-sys-blue text-white border-sys-blue'
-                  : 'bg-surface-secondary text-label-primary border-separator hover:border-sys-blue hover:text-sys-blue'
-              )}
+              className="w-full h-7.5 rounded-lg bg-sys-blue text-white text-[12px] font-medium hover:opacity-90 cursor-pointer"
             >
-              {fp}
+              Pilih Assignee
             </button>
-          ))}
-        </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-6 gap-1">
+            {FIBONACCI_POINTS.map((fp) => (
+              <button
+                key={fp}
+                type="button"
+                onClick={() => {
+                  const synced =
+                    currentAssignees.length === 1
+                      ? [{ ...currentAssignees[0], points: fp }]
+                      : undefined;
+                  void onUpdatePoints(fp, synced);
+                  setOpen(false);
+                }}
+                className={cn(
+                  'h-7 rounded-lg text-[12px] font-semibold tabular-nums cursor-pointer transition-colors border',
+                  currentPoints === fp
+                    ? 'bg-sys-blue text-white border-sys-blue'
+                    : 'bg-surface-secondary text-label-primary border-separator hover:border-sys-blue hover:text-sys-blue'
+                )}
+              >
+                {fp}
+              </button>
+            ))}
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

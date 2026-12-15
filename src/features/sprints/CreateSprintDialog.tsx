@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Button, SheetModal, inputClass, labelClass, textareaClass } from '@/components/shared';
+import { toProductOptions } from '@/config';
+import { Button, SelectField, SheetModal, inputClass, labelClass, textareaClass } from '@/components/shared';
 import type { ProductResponse } from '@/types';
 
 export interface CreateSprintInput {
@@ -85,17 +86,13 @@ export function CreateSprintDialog({
         </div>
         <div>
           <label className={labelClass}>Product Space *</label>
-          <select
-            value={productId}
-            onChange={(e) => setProductId(Number(e.target.value))}
-            className={inputClass}
-          >
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <SelectField
+            ariaLabel="Product Space"
+            value={String(productId)}
+            onChange={(v) => setProductId(Number(v))}
+            className="w-full"
+            options={toProductOptions(products)}
+          />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>

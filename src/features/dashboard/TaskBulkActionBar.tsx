@@ -122,7 +122,7 @@ export function TaskBulkActionBar({
                   <span>Status</span>
                 </button>
               </PopoverTrigger>
-              <PopoverContent side="top" align="start" sideOffset={10} className="w-[210px] max-h-[196px] overflow-y-auto p-1.5 rounded-[14px] space-y-0.5 z-[90]">
+              <PopoverContent side="top" align="start" sideOffset={10} className="w-[210px] max-h-[176px] overflow-y-auto p-1.5 rounded-[14px] space-y-0.5 z-[90]">
                 {moveStatuses.map((st) => {
                   const meta = getStatusMeta(st);
                   return (
@@ -154,7 +154,7 @@ export function TaskBulkActionBar({
                   <span>Assignees</span>
                 </button>
               </PopoverTrigger>
-              <PopoverContent side="top" align="start" sideOffset={10} className="w-[220px] max-h-[196px] overflow-y-auto p-1.5 rounded-[14px] space-y-0.5 z-[90]">
+              <PopoverContent side="top" align="start" sideOffset={10} className="w-[220px] max-h-[176px] overflow-y-auto p-1.5 rounded-[14px] space-y-0.5 z-[90]">
                 {users.map((u) => (
                   <button
                     key={u.id}
@@ -212,7 +212,7 @@ export function TaskBulkActionBar({
                   <span>Product</span>
                 </button>
               </PopoverTrigger>
-              <PopoverContent side="top" align="end" sideOffset={10} className="w-[220px] max-h-[196px] overflow-y-auto p-1.5 rounded-[14px] space-y-0.5 z-[90]">
+              <PopoverContent side="top" align="end" sideOffset={10} className="w-[220px] max-h-[176px] overflow-y-auto p-1.5 rounded-[14px] space-y-0.5 z-[90]">
                 {products.map((prod) => (
                   <button
                     key={prod.id}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { APP_CONFIG } from '@/config';
 import { cn } from '@/lib/utils';
 
 export interface SelectOption<T extends string = string> {
@@ -14,16 +15,18 @@ export function SelectField<T extends string = string>({
   onChange,
   options,
   icon,
-  ariaLabel,
+  placeholder,
+  ariaLabel = 'Select option',
   size = 'md',
   disabled = false,
   className,
 }: {
   value: T;
   onChange: (val: T) => void;
-  options: SelectOption<T>[];
+  options: readonly SelectOption<T>[];
   icon?: React.ReactNode;
-  ariaLabel: string;
+  placeholder?: string;
+  ariaLabel?: string;
   size?: 'sm' | 'md';
   disabled?: boolean;
   className?: string;
@@ -31,6 +34,8 @@ export function SelectField<T extends string = string>({
   const [open, setOpen] = useState(false);
 
   const selectedOption = options.find((o) => o.value === value);
+  const displayLabel = selectedOption?.label ?? placeholder ?? options[0]?.label ?? '';
+  const isPlaceholder = !selectedOption && Boolean(placeholder);
   const hasGroups = options.some((o) => Boolean(o.group));
   const grouped = hasGroups
     ? options.reduce<Record<string, SelectOption<T>[]>>((acc, opt) => {
@@ -54,7 +59,7 @@ export function SelectField<T extends string = string>({
           setOpen(false);
         }}
         className={cn(
-          'w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] flex items-center justify-between gap-2 cursor-pointer transition-colors',
+          'w-full h-8 px-2.5 rounded-lg text-left text-[12.5px] flex items-center justify-between gap-2 cursor-pointer transition-colors shrink-0',
           active
             ? 'bg-active text-sys-blue font-medium'
             : 'hover:bg-hover text-label-primary'
@@ -86,7 +91,9 @@ export function SelectField<T extends string = string>({
               {icon}
             </span>
           )}
-          <span className="truncate flex-1">{selectedOption?.label ?? options[0]?.label ?? ''}</span>
+          <span className={cn('truncate flex-1', isPlaceholder && 'text-label-tertiary font-normal')}>
+            {displayLabel}
+          </span>
           <ChevronDown
             className={cn(
               'w-3.5 h-3.5 text-label-tertiary shrink-0 transition-transform duration-150',
@@ -98,9 +105,15 @@ export function SelectField<T extends string = string>({
 
       <PopoverContent
         align="start"
-        className="min-w-[var(--radix-popover-trigger-width)] w-auto min-w-[160px] p-1.5 max-h-[210px] overflow-y-auto space-y-0.5"
+        sideOffset={6}
+        className="min-w-[max(var(--radix-popover-trigger-width),160px)] w-auto p-1.5 rounded-[14px] z-[80]"
       >
-        <div role="listbox" aria-label={ariaLabel} className="space-y-0.5">
+        <div
+          role="listbox"
+          aria-label={ariaLabel}
+          onWheel={(e) => e.stopPropagation()}
+          className={cn(APP_CONFIG.ui.dropdownMaxHeightClass, 'overflow-y-auto space-y-0.5')}
+        >
           {grouped
             ? Object.entries(grouped).map(([groupLabel, groupOpts], gIdx) => (
                 <div

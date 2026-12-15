@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, CloudDownload, FolderKanban } from 'lucide-react';
+import { toProductOptions } from '@/config';
 import { clickupApi, type ClickUpRemoteTask } from '@/services/api/clickup.api';
-import { Button, StatusPill, inputClass, labelClass } from '@/components/shared';
+import { Button, SelectField, StatusPill, labelClass } from '@/components/shared';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/context/ToastContext';
 import { cn } from '@/lib/utils';
@@ -158,35 +159,31 @@ export function ImportClickUpModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className={labelClass}>ClickUp List</label>
-              <select
+              <SelectField
+                ariaLabel="ClickUp List"
                 value={activeListId}
-                onChange={(e) => {
-                  setSelectedListId(e.target.value);
+                onChange={(v) => {
+                  setSelectedListId(v);
                   setSelectedTaskIds([]);
                 }}
-                className={inputClass}
-              >
-                {lists.length === 0 && <option value="">Loading lists…</option>}
-                {lists.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
+                placeholder="Loading lists…"
+                className="w-full"
+                options={
+                  lists.length === 0
+                    ? [{ value: '', label: 'Loading lists…' }]
+                    : lists.map((l) => ({ value: l.id, label: l.label }))
+                }
+              />
             </div>
             <div>
               <label className={labelClass}>Target Product</label>
-              <select
+              <SelectField
+                ariaLabel="Target Product"
                 value={targetProductId}
-                onChange={(e) => setTargetProductId(e.target.value)}
-                className={inputClass}
-              >
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setTargetProductId}
+                className="w-full"
+                options={toProductOptions(products)}
+              />
             </div>
           </div>
 

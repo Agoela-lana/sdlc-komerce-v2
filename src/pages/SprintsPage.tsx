@@ -10,6 +10,7 @@ import {
   useInternalSprintsQuery,
 } from '@/hooks/queries/usePlanningQueries';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { SPRINT_STATUS_OPTIONS, toProductOptions, withAllOption } from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 import type { WorkspaceOutletContext } from '@/components/layout/AppShell';
 import {
@@ -17,6 +18,7 @@ import {
   EmptyState,
   SearchField,
   SegmentedControl,
+  SelectField,
   SkeletonTransition,
 } from '@/components/shared';
 import { CardGridSkeleton } from '@/components/ui/PageSkeletons';
@@ -126,30 +128,18 @@ export function SprintsPage() {
               { value: 'clickup', label: 'ClickUp Sprints' },
             ]}
           />
-          <select
-            aria-label="Filter sprint status"
+          <SelectField
+            ariaLabel="Filter sprint status"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-          >
-            <option value="">All Statuses</option>
-            <option value="PLANNING">Planning</option>
-            <option value="ACTIVE">Active</option>
-            <option value="COMPLETED">Completed</option>
-          </select>
-          <select
-            aria-label="Filter sprint product"
+            onChange={setStatusFilter}
+            options={withAllOption('All Statuses', SPRINT_STATUS_OPTIONS)}
+          />
+          <SelectField
+            ariaLabel="Filter sprint product"
             value={productFilter}
-            onChange={(e) => setProductFilter(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-          >
-            <option value="">All Products</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+            onChange={setProductFilter}
+            options={toProductOptions(products, 'All Products')}
+          />
         </div>
         <SearchField
           value={search}

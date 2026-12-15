@@ -6,6 +6,13 @@ import { ticketApi } from '@/services/api';
 import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
 import { useTicketsQuery } from '@/hooks/queries/useOperationsQueries';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import {
+  TICKET_CATEGORY_OPTIONS,
+  TICKET_PRIORITY_OPTIONS,
+  TICKET_STATUS_OPTIONS,
+  toProductOptions,
+  withAllOption,
+} from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 import type { TicketResponse } from '@/types';
 import type { WorkspaceOutletContext } from '@/components/layout/AppShell';
@@ -16,6 +23,7 @@ import {
   EmptyState,
   PriorityBadge,
   SearchField,
+  SelectField,
   SheetModal,
   SkeletonTransition,
   StatusPill,
@@ -131,17 +139,12 @@ export function TicketsPage() {
       </div>
 
       <div className="apple-card p-3 flex flex-wrap items-center justify-between gap-3">
-        <select
+        <SelectField
+          ariaLabel="Filter ticket status"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-        >
-          <option value="">All Statuses</option>
-          <option value="open">Open</option>
-          <option value="in_progress">In Progress</option>
-          <option value="resolved">Resolved</option>
-          <option value="closed">Closed</option>
-        </select>
+          onChange={setStatusFilter}
+          options={withAllOption('All Statuses', TICKET_STATUS_OPTIONS)}
+        />
         <SearchField
           value={search}
           onChange={setSearch}
@@ -229,42 +232,21 @@ export function TicketsPage() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelClass}>Status</label>
-              <select value={editStatus} onChange={(e) => setEditStatus(e.target.value)} className={inputClass}>
-                <option value="open">Open</option>
-                <option value="in_progress">In Progress</option>
-                <option value="resolved">Resolved</option>
-                <option value="closed">Closed</option>
-              </select>
+              <SelectField ariaLabel="Ticket status" value={editStatus} onChange={setEditStatus} className="w-full" options={TICKET_STATUS_OPTIONS} />
             </div>
             <div>
               <label className={labelClass}>Priority</label>
-              <select value={editPriority} onChange={(e) => setEditPriority(e.target.value)} className={inputClass}>
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
-              </select>
+              <SelectField ariaLabel="Ticket priority" value={editPriority} onChange={setEditPriority} className="w-full" options={TICKET_PRIORITY_OPTIONS} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelClass}>Category</label>
-              <select value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className={inputClass}>
-                <option value="bug">Bug</option>
-                <option value="feature">Feature</option>
-                <option value="support">Support</option>
-              </select>
+              <SelectField ariaLabel="Ticket category" value={editCategory} onChange={setEditCategory} className="w-full" options={TICKET_CATEGORY_OPTIONS} />
             </div>
             <div>
               <label className={labelClass}>Product</label>
-              <select value={editProductId} onChange={(e) => setEditProductId(e.target.value)} className={inputClass}>
-                <option value="">General</option>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <SelectField ariaLabel="Ticket product" value={editProductId} onChange={setEditProductId} className="w-full" options={toProductOptions(products, 'General')} />
             </div>
           </div>
           <div>

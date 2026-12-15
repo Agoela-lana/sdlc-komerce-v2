@@ -16,7 +16,7 @@ export function useTasksDragAndDrop({
   setBoardCache: (
     updater: (curr: Record<string, BoardColumnResponse>) => Record<string, BoardColumnResponse>
   ) => void;
-  setTasksCache: (updater: (prev: TaskResponse[]) => TaskResponse[]) => void;
+  setTasksCache?: (updater: (prev: TaskResponse[]) => TaskResponse[]) => void;
   invalidateTasks: () => Promise<void>;
 }) {
   const { toast } = useToast();
@@ -93,7 +93,7 @@ export function useTasksDragAndDrop({
       });
 
       let reorderedGroupAfter: TaskResponse[] = [];
-      setTasksCache((curr) => {
+      setTasksCache?.((curr) => {
         const movedTask: TaskResponse = statusChanged
           ? { ...task, status: normTarget, updated_at: new Date().toISOString() }
           : curr.find((t) => t.id === task.id) || task;
@@ -136,7 +136,7 @@ export function useTasksDragAndDrop({
         await invalidateTasks();
       } catch (err) {
         setBoardCache(() => prevBoard);
-        setTasksCache(() => prevTasks);
+        setTasksCache?.(() => prevTasks);
         toast('Status update failed', 'error', err instanceof Error ? err.message : '');
       }
     },

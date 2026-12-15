@@ -7,11 +7,12 @@ import {
   useProductStatusesQuery,
   useUsersQuery,
 } from '@/hooks/queries/useWorkspaceQueries';
-import { useTasksBoardQuery, useTasksListQuery } from '@/hooks/queries/useTaskQueries';
+import { useTasksBoardQuery } from '@/hooks/queries/useTaskQueries';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { APP_CONFIG } from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 import { DEFAULT_TASK_STATUSES } from '@/lib/status';
-import type { BoardColumnResponse, TaskListResponse, TaskResponse } from '@/types';
+import type { BoardColumnResponse, TaskResponse } from '@/types';
 import type { WorkspaceOutletContext } from '@/components/layout/AppShell';
 import { SkeletonTransition } from '@/components/shared';
 import { TasksSkeleton } from '@/components/ui/PageSkeletons';
@@ -27,7 +28,7 @@ import { TasksKanbanBoard } from '@/features/tasks/views/TasksKanbanBoard';
 import { useTasksBoardActions } from '@/features/tasks/views/useTasksBoardActions';
 import { useTasksDragAndDrop } from '@/features/tasks/views/useTasksDragAndDrop';
 
-const VIEW_MODE_STORAGE_KEY = 'kpi_tasks_view_mode_v1';
+const VIEW_MODE_STORAGE_KEY = APP_CONFIG.storageKeys.tasksViewMode;
 
 export function TasksPage() {
   const { openTaskInspector, openCreateTask } = useOutletContext<WorkspaceOutletContext>();
@@ -60,7 +61,7 @@ export function TasksPage() {
 
   const selectedProductId = searchParams.get('product_id') || '';
   const deepLinkTaskId = searchParams.get('task_id');
-  const debouncedSearch = useDebouncedValue(search.trim(), 220);
+  const debouncedSearch = useDebouncedValue(search.trim(), APP_CONFIG.debounceMs.search);
 
   useEffect(() => {
     if (!deepLinkTaskId) return;
@@ -75,12 +76,11 @@ export function TasksPage() {
 
   const { data: products = [] } = useProductsQuery();
   const { data: users = [] } = useUsersQuery();
-  const effectiveBoardProductId = selectedProductId || (products[0]?.id ? String(products[0].id) : '');
   const { data: productStatuses = [] } = useProductStatusesQuery(
     selectedProductId ? Number(selectedProductId) : null
   );
 
-  const queryFilters = useMemo(
+  const boardQueryFilters = useMemo(
     () => ({
       product_id: selectedProductId || undefined,
       priority: priority || undefined,
@@ -93,46 +93,18 @@ export function TasksPage() {
       created_at_end: advancedFilters.created_at_end || undefined,
       updated_at_start: advancedFilters.updated_at_start || undefined,
       updated_at_end: advancedFilters.updated_at_end || undefined,
-      limit: 100,
+      limit: APP_CONFIG.pagination.defaultLimit,
     }),
     [selectedProductId, priority, debouncedSearch, advancedFilters]
   );
 
-  const boardQueryFilters = useMemo(
-    () => ({
-      ...queryFilters,
-      product_id: effectiveBoardProductId || undefined,
-    }),
-    [queryFilters, effectiveBoardProductId]
-  );
+  // Both List and Board views consume the same /tasks/board endpoint
+  const boardQuery = useTasksBoardQuery(boardQueryFilters, true);
 
-  const listQuery = useTasksListQuery(queryFilters, viewMode === 'list');
-  const boardQuery = useTasksBoardQuery(
-    boardQueryFilters,
-    viewMode === 'board' && Boolean(effectiveBoardProductId)
-  );
+  const board = useMemo(() => boardQuery.data ?? {}, [boardQuery.data]);
+  const loading = boardQuery.isLoading;
 
-  const tasks = listQuery.data?.tasks ?? [];
-  const board = boardQuery.data ?? {};
-  const loading = viewMode === 'list' ? listQuery.isLoading : boardQuery.isLoading;
-
-  const listQueryKey = useMemo(() => queryKeys.tasks.list(queryFilters), [queryFilters]);
   const boardQueryKey = useMemo(() => queryKeys.tasks.board(boardQueryFilters), [boardQueryFilters]);
-
-  const setTasksCache = useCallback(
-    (updater: (prev: TaskResponse[]) => TaskResponse[]) => {
-      queryClient.setQueryData<TaskListResponse>(listQueryKey, (curr) => {
-        const nextTasks = updater(curr?.tasks ?? []);
-        return {
-          tasks: nextTasks,
-          total: nextTasks.length,
-          page: curr?.page ?? 1,
-          total_pages: curr?.total_pages ?? 1,
-        };
-      });
-    },
-    [queryClient, listQueryKey]
-  );
 
   const setBoardCache = useCallback(
     (
@@ -145,6 +117,57 @@ export function TasksPage() {
     [queryClient, boardQueryKey]
   );
 
+  const canonicalStatuses = useMemo<string[]>(() => {
+    if (productStatuses.length > 0) {
+      return productStatuses.map((s) => s.name.toLowerCase().trim());
+    }
+    return [...DEFAULT_TASK_STATUSES];
+  }, [productStatuses]);
+
+  const boardStatuses = useMemo(() => {
+    const extras = Object.keys(board)
+      .map((k) => k.toLowerCase().trim())
+      .filter((k) => k && !canonicalStatuses.includes(k));
+    return [...canonicalStatuses, ...extras];
+  }, [board, canonicalStatuses]);
+
+  const tasks = useMemo<TaskResponse[]>(() => {
+    const seen = new Set<number>();
+    const all: TaskResponse[] = [];
+    boardStatuses.forEach((st) => {
+      (board[st]?.tasks ?? []).forEach((t) => {
+        if (!seen.has(t.id)) {
+          seen.add(t.id);
+          all.push(t);
+        }
+      });
+    });
+    return all;
+  }, [board, boardStatuses]);
+
+  const setTasksCache = useCallback(
+    (updater: (prev: TaskResponse[]) => TaskResponse[]) => {
+      setBoardCache((curr) => {
+        const flat = Object.values(curr).flatMap((col) => col.tasks ?? []);
+        const nextFlat = updater(flat);
+        const nextBoard: Record<string, BoardColumnResponse> = {};
+        Object.entries(curr).forEach(([key, col]) => {
+          nextBoard[key] = { ...col, tasks: [], total: 0 };
+        });
+        nextFlat.forEach((t) => {
+          const st = (t.status || 'backlog').toLowerCase().trim();
+          if (!nextBoard[st]) {
+            nextBoard[st] = { tasks: [], total: 0, page: 1, limit: 100 };
+          }
+          nextBoard[st].tasks.push(t);
+          nextBoard[st].total = nextBoard[st].tasks.length;
+        });
+        return nextBoard;
+      });
+    },
+    [setBoardCache]
+  );
+
   const invalidateTasks = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all }),
@@ -154,45 +177,16 @@ export function TasksPage() {
   }, [queryClient]);
 
   const actions = useTasksBoardActions({ tasks, setTasksCache, invalidateTasks });
-  const dnd = useTasksDragAndDrop({ board, tasks, setBoardCache, setTasksCache, invalidateTasks });
-
-  const canonicalStatuses = useMemo<string[]>(() => {
-    if (productStatuses.length > 0) {
-      return productStatuses.map((s) => s.name.toLowerCase());
-    }
-    return [...DEFAULT_TASK_STATUSES];
-  }, [productStatuses]);
-
-  const boardStatuses = useMemo(() => {
-    const extras = Object.keys(board)
-      .map((k) => k.toLowerCase())
-      .filter((k) => !canonicalStatuses.includes(k));
-    return [...canonicalStatuses, ...extras];
-  }, [board, canonicalStatuses]);
+  const dnd = useTasksDragAndDrop({ board, tasks, setBoardCache, invalidateTasks });
 
   const groupedList = useMemo(() => {
-    const canonical = canonicalStatuses
+    return boardStatuses
       .map((st) => ({
         status: st,
-        items: tasks.filter((t) => t.status.toLowerCase() === st),
+        items: board[st]?.tasks ?? [],
       }))
       .filter((g) => g.items.length > 0);
-
-    const extraStatuses = Array.from(
-      new Set(
-        tasks
-          .map((t) => t.status.toLowerCase())
-          .filter((st) => !canonicalStatuses.includes(st))
-      )
-    );
-    extraStatuses.forEach((st) => {
-      canonical.push({
-        status: st,
-        items: tasks.filter((t) => t.status.toLowerCase() === st),
-      });
-    });
-    return canonical;
-  }, [tasks, canonicalStatuses]);
+  }, [board, boardStatuses]);
 
   const handleExport = async () => {
     setExporting(true);

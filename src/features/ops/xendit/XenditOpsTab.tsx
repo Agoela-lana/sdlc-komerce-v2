@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Eye, RefreshCw, Zap } from 'lucide-react';
+import { XENDIT_STATUS_OPTIONS, withAllOption } from '@/config';
 import { xenditApi } from '@/services/api';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { Button, SearchField, SegmentedControl, SkeletonTransition } from '@/components/shared';
+import { Button, SearchField, SegmentedControl, SelectField, SkeletonTransition } from '@/components/shared';
 import { TableListSkeleton } from '@/components/ui/PageSkeletons';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/context/ToastContext';
@@ -136,20 +137,12 @@ export function XenditOpsTab() {
             onChange={(e) => setDateTo(e.target.value)}
             className="h-9 px-2.5 rounded-[10px] bg-surface-secondary border border-separator text-[12.5px]"
           />
-          <select
-            aria-label="Xendit status"
+          <SelectField
+            ariaLabel="Xendit status"
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            className="h-9 px-2.5 rounded-[10px] bg-surface-secondary border border-separator text-[12.5px]"
-          >
-            <option value="">All Status</option>
-            <option value="PAID">PAID</option>
-            <option value="PENDING">PENDING</option>
-            <option value="COMPLETED">COMPLETED</option>
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="EXPIRED">EXPIRED</option>
-            <option value="FAILED">FAILED</option>
-          </select>
+            onChange={setStatus}
+            options={withAllOption('All Status', XENDIT_STATUS_OPTIONS)}
+          />
           <SearchField value={search} onChange={setSearch} placeholder="Search external ID…" className="w-48" />
           <Button size="sm" variant="secondary" onClick={() => void listQuery.refetch()}>
             <RefreshCw className="w-3.5 h-3.5" /> Refresh

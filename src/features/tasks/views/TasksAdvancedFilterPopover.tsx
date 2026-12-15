@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { tagApi } from '@/services/api';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { DEFAULT_TASK_STATUSES } from '@/lib/status';
-import { Button, inputClass } from '@/components/shared';
+import { Button, SelectField, inputClass } from '@/components/shared';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { UserResponse } from '@/types';
 
@@ -92,35 +92,33 @@ export function TasksAdvancedFilterPopover({
               <label className="block text-[11px] font-medium text-label-secondary mb-1">
                 Exclude Status
               </label>
-              <select
+              <SelectField
+                ariaLabel="Exclude status"
+                size="sm"
                 value={filters.exclude_status}
-                onChange={(e) => patch({ exclude_status: e.target.value, status_not: e.target.value })}
-                className={`${inputClass} h-8 text-[12px]`}
-              >
-                <option value="">None</option>
-                {DEFAULT_TASK_STATUSES.map((st) => (
-                  <option key={st} value={st}>
-                    Not {st}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => patch({ exclude_status: v, status_not: v })}
+                className="w-full"
+                options={[
+                  { value: '', label: 'None' },
+                  ...DEFAULT_TASK_STATUSES.map((st) => ({ value: st, label: `Not ${st}` })),
+                ]}
+              />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-label-secondary mb-1">
                 Created By
               </label>
-              <select
+              <SelectField
+                ariaLabel="Created by"
+                size="sm"
                 value={filters.created_by}
-                onChange={(e) => patch({ created_by: e.target.value })}
-                className={`${inputClass} h-8 text-[12px]`}
-              >
-                <option value="">Anyone</option>
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => patch({ created_by: v })}
+                className="w-full"
+                options={[
+                  { value: '', label: 'Anyone' },
+                  ...users.map((u) => ({ value: String(u.id), label: u.name })),
+                ]}
+              />
             </div>
           </div>
 
@@ -135,18 +133,17 @@ export function TasksAdvancedFilterPopover({
                 className={`${inputClass} h-8 pl-8 text-[12px]`}
               />
             </div>
-            <select
+            <SelectField
+              ariaLabel="Filter by tag"
+              size="sm"
               value={filters.tag_id}
-              onChange={(e) => patch({ tag_id: e.target.value })}
-              className={`${inputClass} h-8 text-[12px]`}
-            >
-              <option value="">All Tags</option>
-              {(tagsQuery.data ?? []).map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => patch({ tag_id: v })}
+              className="w-full"
+              options={[
+                { value: '', label: 'All Tags' },
+                ...(tagsQuery.data ?? []).map((t) => ({ value: String(t.id), label: t.name })),
+              ]}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-2">

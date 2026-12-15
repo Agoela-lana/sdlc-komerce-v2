@@ -10,12 +10,14 @@ import {
 import { CreateDeploymentModal, EditTechnicalDetailsModal } from '@/features/deployments/CreateDeploymentModal';
 import { DeploymentDetailSheet } from '@/features/deployments/DeploymentDetailSheet';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { DEPLOYMENT_STATUS_OPTIONS, toProductOptions, withAllOption } from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 import { formatDateTime } from '../lib/utils';
 import {
   Button,
   EmptyState,
   SearchField,
+  SelectField,
   SkeletonTransition,
   StatusPill,
 } from '@/components/shared';
@@ -133,31 +135,18 @@ export function DeploymentsPage() {
 
       <div className="apple-card p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            aria-label="Filter deployment status"
+          <SelectField
+            ariaLabel="Filter deployment status"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-          >
-            <option value="">All Statuses</option>
-            <option value="REQUEST">Pending Review (REQUEST)</option>
-            <option value="ACTIVE">Active</option>
-            <option value="COMPLETED">Completed</option>
-            <option value="REVISI">Revisi</option>
-          </select>
-          <select
-            aria-label="Filter deployment product"
+            onChange={setStatusFilter}
+            options={withAllOption('All Statuses', DEPLOYMENT_STATUS_OPTIONS)}
+          />
+          <SelectField
+            ariaLabel="Filter deployment product"
             value={productFilter}
-            onChange={(e) => setProductFilter(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-          >
-            <option value="">All Products</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+            onChange={setProductFilter}
+            options={toProductOptions(products, 'All Products')}
+          />
           <input
             type="date"
             aria-label="Filter by deploy date"

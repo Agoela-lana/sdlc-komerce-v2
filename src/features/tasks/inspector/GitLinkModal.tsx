@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { GitBranch, GitPullRequest, Link2 } from 'lucide-react';
+import { DEFAULT_GIT_REF_BRANCH } from '@/config';
 import { gitlabApi, taskApi } from '@/services/api';
-import { Button, SegmentedControl, inputClass, labelClass, textareaClass } from '@/components/shared';
+import { Button, SegmentedControl, SelectField, inputClass, labelClass, textareaClass } from '@/components/shared';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/context/ToastContext';
 import type { TaskResponse } from '@/types';
@@ -24,7 +25,7 @@ export function GitLinkModal({
   const [mode, setMode] = useState<GitModalMode>('branch');
   const [projectId, setProjectId] = useState('');
   const [branchName, setBranchName] = useState(`feat/${task.task_code.toLowerCase()}`);
-  const [refBranch, setRefBranch] = useState('main');
+  const [refBranch, setRefBranch] = useState<string>(DEFAULT_GIT_REF_BRANCH);
   const [sourceBranch, setSourceBranch] = useState(
     task.git_links?.[0]?.branch_name || `feat/${task.task_code.toLowerCase()}`
   );
@@ -122,19 +123,18 @@ export function GitLinkModal({
           {mode !== 'manual' && (
             <div>
               <label className={labelClass}>GitLab Repository *</label>
-              <select
-                required
-                value={selectedProjectId || ''}
-                onChange={(e) => setProjectId(e.target.value)}
-                className={inputClass}
-              >
-                {projects.length === 0 && <option value="">Loading projects…</option>}
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.path_with_namespace}
-                  </option>
-                ))}
-              </select>
+              <SelectField
+                ariaLabel="GitLab Repository"
+                value={selectedProjectId ? String(selectedProjectId) : ''}
+                onChange={setProjectId}
+                placeholder="Loading projects…"
+                className="w-full"
+                options={
+                  projects.length === 0
+                    ? [{ value: '', label: 'Loading projects…' }]
+                    : projects.map((p) => ({ value: String(p.id), label: p.path_with_namespace }))
+                }
+              />
             </div>
           )}
 
@@ -184,21 +184,17 @@ export function GitLinkModal({
               </div>
               <div>
                 <label className={labelClass}>Create From (Ref Branch) *</label>
-                <select
+                <SelectField
+                  ariaLabel="Create From Branch"
                   value={refBranch}
-                  onChange={(e) => setRefBranch(e.target.value)}
-                  className={inputClass}
-                >
-                  {branches.length === 0 ? (
-                    <option value="main">main</option>
-                  ) : (
-                    branches.map((b) => (
-                      <option key={b.name} value={b.name}>
-                        {b.name}
-                      </option>
-                    ))
-                  )}
-                </select>
+                  onChange={setRefBranch}
+                  className="w-full"
+                  options={
+                    branches.length === 0
+                      ? [{ value: DEFAULT_GIT_REF_BRANCH, label: DEFAULT_GIT_REF_BRANCH }]
+                      : branches.map((b) => ({ value: b.name, label: b.name }))
+                  }
+                />
               </div>
             </>
           ) : (
@@ -215,21 +211,17 @@ export function GitLinkModal({
                 </div>
                 <div>
                   <label className={labelClass}>Target Branch *</label>
-                  <select
+                  <SelectField
+                    ariaLabel="Target Branch"
                     value={targetBranch}
-                    onChange={(e) => setTargetBranch(e.target.value)}
-                    className={inputClass}
-                  >
-                    {branches.length === 0 ? (
-                      <option value="main">main</option>
-                    ) : (
-                      branches.map((b) => (
-                        <option key={b.name} value={b.name}>
-                          {b.name}
-                        </option>
-                      ))
-                    )}
-                  </select>
+                    onChange={setTargetBranch}
+                    className="w-full"
+                    options={
+                      branches.length === 0
+                        ? [{ value: DEFAULT_GIT_REF_BRANCH, label: DEFAULT_GIT_REF_BRANCH }]
+                        : branches.map((b) => ({ value: b.name, label: b.name }))
+                    }
+                  />
                 </div>
               </div>
               <div>

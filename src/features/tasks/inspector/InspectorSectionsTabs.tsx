@@ -16,7 +16,13 @@ import { gitlabApi } from '@/services/api';
 import { Button, SegmentedControl, StatusPill } from '@/components/shared';
 import { useConfirm } from '@/context/ConfirmContext';
 import { useToast } from '@/context/ToastContext';
-import type { BugResponse, SubtaskResponse, TaskResponse, TestCaseResponse } from '@/types';
+import type {
+  BugResponse,
+  SubtaskResponse,
+  TaskResponse,
+  TestCaseResponse,
+  UserResponse,
+} from '@/types';
 import { InspectorSubtasksTab } from './InspectorSubtasksTab';
 import { InspectorBugsTab, InspectorTestCasesTab } from './InspectorQaTabs';
 import { InspectorScenariosSection } from './InspectorScenariosSection';
@@ -28,6 +34,7 @@ export function InspectorSectionsTabs({
   task,
   activeSubtask,
   subtasks,
+  users,
   testCases,
   bugs,
   busy,
@@ -47,13 +54,17 @@ export function InspectorSectionsTabs({
   task: TaskResponse;
   activeSubtask: SubtaskResponse | null;
   subtasks: SubtaskResponse[];
+  users: UserResponse[];
   testCases: TestCaseResponse[];
   bugs: BugResponse[];
   busy: boolean;
   onCloseDrawer: () => void;
   onSelectSubtask: (subId: number) => void;
   onAddSubtask: (title: string) => Promise<void>;
-  onPatchSubtask: (subId: number, patch: { total_points?: number; priority?: string }) => Promise<void>;
+  onPatchSubtask: (
+    subId: number,
+    patch: { total_points?: number; priority?: string; assigneeIds?: number[] }
+  ) => Promise<void>;
   onDeleteSubtask: (subId: number) => Promise<void>;
   onAddTestCase: (title: string, behavior: 'positive' | 'negative') => Promise<void>;
   onRunTest: (
@@ -159,6 +170,7 @@ export function InspectorSectionsTabs({
         <InspectorSubtasksTab
           parentStatus={task.status || 'backlog'}
           subtasks={scopedSubtasks}
+          users={users}
           busy={busy}
           onSelectSubtask={onSelectSubtask}
           onAddSubtask={onAddSubtask}

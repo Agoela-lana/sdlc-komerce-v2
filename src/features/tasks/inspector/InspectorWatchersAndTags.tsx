@@ -106,7 +106,7 @@ export function InspectorWatchersAndTags({
               </button>
             </PopoverTrigger>
             <PopoverContent align="start" className="w-[230px] p-2 rounded-[12px] z-[60]">
-              <div className="max-h-[220px] overflow-y-auto space-y-0.5">
+              <div className="max-h-[176px] overflow-y-auto space-y-0.5">
                 {users.map((u) => {
                   const active = watcherIds.includes(u.id);
                   return (

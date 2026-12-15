@@ -16,6 +16,7 @@ import {
   Avatar,
   Button,
   SegmentedControl,
+  SelectField,
   SkeletonTransition,
   inputClass,
   labelClass,
@@ -191,11 +192,13 @@ export function SettingsPage() {
             </div>
             <div className="xl:col-span-2">
               <label className={labelClass}>Role</label>
-              <select value={newMemberRole} onChange={(e) => setNewMemberRole(Number(e.target.value))} className={inputClass}>
-                {roles.map((r) => (
-                  <option key={r.id} value={r.id}>{r.name}</option>
-                ))}
-              </select>
+              <SelectField
+                ariaLabel="New member role"
+                value={String(newMemberRole)}
+                onChange={(v) => setNewMemberRole(Number(v))}
+                className="w-full"
+                options={roles.map((r) => ({ value: String(r.id), label: r.name }))}
+              />
             </div>
             <Button type="submit" loading={submitting === 'member'} className="h-9.5 w-full xl:col-span-2">
               <Plus className="w-4 h-4" /> Add Member
@@ -224,21 +227,23 @@ export function SettingsPage() {
                         </div>
                       </td>
                       <td className="py-3 px-3">
-                        <select
-                          aria-label={`Role for ${u.name}`}
-                          value={u.role_id || ''}
-                          onChange={(e) =>
-                            void userApi.updateRole(u.id, e.target.value ? Number(e.target.value) : null)
+                        <SelectField
+                          ariaLabel={`Role for ${u.name}`}
+                          size="sm"
+                          value={u.role_id ? String(u.role_id) : ''}
+                          onChange={(val) =>
+                            void userApi
+                              .updateRole(u.id, val ? Number(val) : null)
                               .then(() => {
                                 toast('Role updated', 'success');
                                 void queryClient.invalidateQueries({ queryKey: queryKeys.users.all() });
                               })
-                              .catch((err) => toast('Role update failed', 'error', err instanceof Error ? err.message : ''))
+                              .catch((err) =>
+                                toast('Role update failed', 'error', err instanceof Error ? err.message : '')
+                              )
                           }
-                          className="h-8 px-2 rounded-lg bg-surface-secondary border border-separator text-[12.5px] cursor-pointer"
-                        >
-                          {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                        </select>
+                          options={roles.map((r) => ({ value: String(r.id), label: r.name }))}
+                        />
                       </td>
                       <td className="py-3 px-3 text-label-secondary">{u.email}</td>
                       <td className="py-3 px-3 text-right">

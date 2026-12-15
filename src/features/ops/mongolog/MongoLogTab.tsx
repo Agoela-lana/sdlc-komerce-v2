@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import {
+  APP_CONFIG,
+  MONGOLOG_LEVEL_OPTIONS,
+  MONGOLOG_SEARCH_FIELD_OPTIONS,
+  withAllOption,
+} from '@/config';
 import { mongologApi } from '@/services/api';
 import { useMongoCollectionsQuery } from '@/hooks/queries/useOperationsQueries';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { formatDateTime, toLocalISODate } from '@/lib/utils';
-import { Button, SearchField, SkeletonTransition } from '@/components/shared';
+import { Button, SearchField, SelectField, SkeletonTransition } from '@/components/shared';
 import { TableListSkeleton } from '@/components/ui/PageSkeletons';
 import { useToast } from '@/context/ToastContext';
 
@@ -29,7 +35,7 @@ export function MongoLogTab() {
   const [startDate, setStartDate] = useState(initialRange.start);
   const [endDate, setEndDate] = useState(initialRange.end);
   const [page, setPage] = useState(1);
-  const debouncedSearch = useDebouncedValue(search.trim(), 250);
+  const debouncedSearch = useDebouncedValue(search.trim(), APP_CONFIG.debounceMs.logs);
 
   const collectionsQuery = useMongoCollectionsQuery(true);
   const collections = collectionsQuery.data ?? [];
@@ -71,7 +77,7 @@ export function MongoLogTab() {
           start_date: startDate || undefined,
           end_date: endDate || undefined,
           page,
-          limit: 20,
+          limit: APP_CONFIG.pagination.logsLimit,
         },
         signal
       ),
@@ -84,52 +90,37 @@ export function MongoLogTab() {
   return (
     <div className="space-y-4">
       <div className="apple-card p-3 flex flex-wrap items-center gap-2.5">
-        <select
-          aria-label="MongoDB collection"
+        <SelectField
+          ariaLabel="MongoDB collection"
           value={collection}
-          onChange={(e) => {
-            setCollection(e.target.value);
+          onChange={(v) => {
+            setCollection(v);
             setPage(1);
           }}
-          className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] font-mono-code"
-        >
-          {collections.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          placeholder="Select collection"
+          className="font-mono-code"
+          options={collections.map((c) => ({ value: c, label: c }))}
+        />
 
-        <select
-          aria-label="Search field"
+        <SelectField
+          ariaLabel="Search field"
           value={searchField}
-          onChange={(e) => {
-            setSearchField(e.target.value);
+          onChange={(v) => {
+            setSearchField(v);
             setPage(1);
           }}
-          className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px]"
-        >
-          <option value="">All Fields</option>
-          <option value="message">message</option>
-          <option value="body">body</option>
-          <option value="feature">feature</option>
-          <option value="source">source</option>
-        </select>
+          options={withAllOption('All Fields', MONGOLOG_SEARCH_FIELD_OPTIONS)}
+        />
 
-        <select
-          aria-label="Log level"
+        <SelectField
+          ariaLabel="Log level"
           value={level}
-          onChange={(e) => {
-            setLevel(e.target.value);
+          onChange={(v) => {
+            setLevel(v);
             setPage(1);
           }}
-          className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px]"
-        >
-          <option value="">All Levels</option>
-          <option value="info">info</option>
-          <option value="warn">warn</option>
-          <option value="error">error</option>
-        </select>
+          options={withAllOption('All Levels', MONGOLOG_LEVEL_OPTIONS)}
+        />
 
         <input
           type="date"

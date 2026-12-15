@@ -10,7 +10,7 @@ import {
   useTaskTestCasesQuery,
 } from '@/hooks/queries/useTaskQueries';
 import { queryKeys } from '@/lib/queryKeys';
-import { buildAssigneesUpdatePayload } from '@/lib/taskAssignees';
+import { buildAssigneesUpdatePayload, syncMainTaskAssignees } from '@/lib/taskAssignees';
 import { emitAppNotification } from '@/lib/notificationSound';
 import { DEFAULT_TASK_STATUSES, UIUX_TASK_STATUSES, getStatusMeta } from '@/lib/status';
 import { useToast } from '@/context/ToastContext';
@@ -208,10 +208,7 @@ export function useTaskInspectorController({
         const nextSubAssignees =
           patch.assignees !== undefined
             ? patch.assignees.map((a) => ({
-                id: a.id,
                 user_id: a.user_id,
-                user_name: a.user_name,
-                profile_picture: a.profile_picture,
                 points: a.points,
               }))
             : patch.total_points !== undefined
@@ -219,26 +216,47 @@ export function useTaskInspectorController({
                   totalPoints: patch.total_points,
                 })
               : undefined;
-        await taskApi.updateSubtask(task.id, activeSubtask.id, {
+
+        if (patch.total_points !== undefined && patch.assignees === undefined && !nextSubAssignees) {
+          toast('Assign minimal 1 member pada subtask sebelum mengubah points', 'info');
+          return;
+        }
+
+        const subBody: Record<string, unknown> = {
           ...(patch.description !== undefined ? { description: patch.description } : {}),
           ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
           ...(patch.due_date !== undefined ? { due_date: patch.due_date } : {}),
           ...(nextSubAssignees !== undefined ? { assignees: nextSubAssignees } : {}),
-        });
+        };
+        if (Object.keys(subBody).length > 0) {
+          await taskApi.updateSubtask(task.id, activeSubtask.id, subBody);
+        }
       } else {
         const nextTaskAssignees =
           patch.assignees !== undefined
-            ? patch.assignees
+            ? patch.assignees.map((a) => ({ user_id: a.user_id, points: a.points }))
             : patch.total_points !== undefined
               ? buildAssigneesUpdatePayload(task.assignees, { totalPoints: patch.total_points })
               : undefined;
-        await taskApi.update(task.id, {
+
+        if (patch.total_points !== undefined && patch.assignees === undefined && !nextTaskAssignees) {
+          toast('Assign minimal 1 member sebelum mengubah points', 'info');
+          return;
+        }
+
+        const taskBody: Parameters<typeof taskApi.update>[1] = {
           ...(patch.description !== undefined ? { description: patch.description } : {}),
           ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
           ...(patch.due_date !== undefined ? { due_date: patch.due_date } : {}),
           ...(patch.product_id !== undefined ? { product_id: patch.product_id } : {}),
-          ...(nextTaskAssignees !== undefined ? { assignees: nextTaskAssignees } : {}),
-        });
+        };
+
+        if (Object.keys(taskBody).length > 0) {
+          await taskApi.update(task.id, taskBody);
+        }
+        if (nextTaskAssignees !== undefined) {
+          await syncMainTaskAssignees(task.id, task.assignees, nextTaskAssignees);
+        }
       }
       toast(successLabel, 'success');
       emitAppNotification(

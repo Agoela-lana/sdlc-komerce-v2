@@ -10,13 +10,11 @@ import {
 import { getPriorityMeta, getStatusMeta } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import type { ProductResponse, UserResponse } from '@/types';
+import { FIBONACCI_POINTS, MAX_SPRINT_POINTS, TASK_PRIORITY_VALUES } from '@/config';
 import {
   AssigneePointsPopover,
   type AssigneePointEntry,
 } from '@/features/tasks/shared/AssigneePointsPopover';
-
-const PRIORITY_OPTIONS = ['urgent', 'high', 'normal', 'low'] as const;
-const FIBONACCI_POINTS = [1, 2, 3, 5, 8, 13] as const;
 
 export function CreateTaskMetadataGrid({
   status,
@@ -93,7 +91,7 @@ export function CreateTaskMetadataGrid({
             <div className="px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-label-tertiary">
               {isUiUxRoom ? 'UI/UX Room Statuses' : 'Workflow Statuses'}
             </div>
-            <div className="max-h-[220px] overflow-y-auto space-y-0.5">
+            <div className="max-h-[176px] overflow-y-auto space-y-0.5">
               {roleStatuses.map((s) => {
                 const m = getStatusMeta(s);
                 const active = s.toLowerCase() === status.toLowerCase();
@@ -173,7 +171,7 @@ export function CreateTaskMetadataGrid({
             </button>
           </PopoverTrigger>
           <PopoverContent align="start" sideOffset={6} className="w-[160px] p-1.5 rounded-[14px] space-y-0.5 z-[60]">
-            {PRIORITY_OPTIONS.map((p) => {
+            {TASK_PRIORITY_VALUES.map((p) => {
               const pm = getPriorityMeta(p);
               const active = priority === p;
               return (
@@ -242,7 +240,7 @@ export function CreateTaskMetadataGrid({
             </PopoverTrigger>
             <PopoverContent align="start" sideOffset={6} className="w-[228px] p-2 rounded-[14px] space-y-2 z-[60]">
               <div className="text-[10.5px] font-semibold uppercase tracking-wider text-label-tertiary px-0.5">
-                Fibonacci Points (Max 13)
+                Fibonacci Points (Max {MAX_SPRINT_POINTS})
               </div>
               <div className="grid grid-cols-6 gap-1">
                 {FIBONACCI_POINTS.map((fp) => (
@@ -288,29 +286,31 @@ export function CreateTaskMetadataGrid({
               {selectedProduct?.name || 'Select product'}
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" sideOffset={6} className="w-[200px] p-1.5 rounded-[14px] space-y-0.5 z-[60]">
-            {products.map((prod) => {
-              const active = prod.id === productId;
-              return (
-                <button
-                  key={prod.id}
-                  type="button"
-                  onClick={() => {
-                    onChangeProductId(prod.id);
-                    onProductPopoverOpenChange(false);
-                  }}
-                  className={cn(
-                    'w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] flex items-center justify-between gap-2 cursor-pointer',
-                    active
-                      ? 'bg-active text-sys-blue font-medium'
-                      : 'hover:bg-hover text-label-primary'
-                  )}
-                >
-                  <span className="truncate">{prod.name}</span>
-                  {active && <Check className="w-3.5 h-3.5 shrink-0" />}
-                </button>
-              );
-            })}
+          <PopoverContent align="start" sideOffset={6} className="w-[210px] p-1.5 rounded-[14px] z-[60]">
+            <div className="max-h-[176px] overflow-y-auto space-y-0.5">
+              {products.map((prod) => {
+                const active = prod.id === productId;
+                return (
+                  <button
+                    key={prod.id}
+                    type="button"
+                    onClick={() => {
+                      onChangeProductId(prod.id);
+                      onProductPopoverOpenChange(false);
+                    }}
+                    className={cn(
+                      'w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] flex items-center justify-between gap-2 cursor-pointer',
+                      active
+                        ? 'bg-active text-sys-blue font-medium'
+                        : 'hover:bg-hover text-label-primary'
+                    )}
+                  >
+                    <span className="truncate">{prod.name}</span>
+                    {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
           </PopoverContent>
         </Popover>
       </div>

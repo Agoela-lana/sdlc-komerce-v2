@@ -138,6 +138,7 @@ export function TaskInspectorDrawer({
                   task={task}
                   activeSubtask={activeSubtask}
                   subtasks={ctrl.subtasks}
+                  users={ctrl.users}
                   testCases={ctrl.testCases}
                   bugs={ctrl.bugs}
                   busy={ctrl.busy}

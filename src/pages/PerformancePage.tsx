@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { TrendingUp, ChevronRight } from 'lucide-react';
+import {
+  APP_CONFIG,
+  PERFORMANCE_ROLE_FILTER_OPTIONS,
+  QUARTER_OPTIONS,
+  buildYearOptions,
+  withAllOption,
+} from '@/config';
 import { useTeamPerformanceQuery } from '@/hooks/queries/usePlanningQueries';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import type { WorkspaceOutletContext } from '@/components/layout/AppShell';
@@ -12,6 +19,7 @@ import {
   ProgressBar,
   SearchField,
   SegmentedControl,
+  SelectField,
   SkeletonTransition,
 } from '@/components/shared';
 import { TableListSkeleton } from '../components/ui/PageSkeletons';
@@ -23,14 +31,14 @@ export function PerformancePage() {
   const [year, setYear] = useState<number>(initial.year);
   const [role, setRole] = useState('');
   const [search, setSearch] = useState('');
-  const debouncedSearch = useDebouncedValue(search.trim(), 220);
+  const debouncedSearch = useDebouncedValue(search.trim(), APP_CONFIG.debounceMs.search);
 
   const listQuery = useTeamPerformanceQuery({
     quarter: Number(quarter),
     year,
     role: role || undefined,
     search: debouncedSearch || undefined,
-    limit: 50,
+    limit: APP_CONFIG.pagination.performanceLimit,
   });
 
   const rows = listQuery.data?.performances ?? [];
@@ -57,44 +65,27 @@ export function PerformancePage() {
           <SegmentedControl
             value={quarter}
             onChange={setQuarter}
-            options={[
-              { value: '1', label: 'Q1' },
-              { value: '2', label: 'Q2' },
-              { value: '3', label: 'Q3' },
-              { value: '4', label: 'Q4' },
-            ]}
+            options={QUARTER_OPTIONS}
           />
-          <select
-            aria-label="Select year"
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-            className="h-9 px-3 rounded-[10px] bg-surface border border-separator text-[13px] font-medium tabular-nums cursor-pointer"
-          >
-            {[year - 1, year, year + 1].map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
+          <SelectField
+            ariaLabel="Select year"
+            value={String(year)}
+            onChange={(v) => setYear(Number(v))}
+            className="bg-surface tabular-nums"
+            options={buildYearOptions(year)}
+          />
         </div>
       </div>
 
       {/* Filters Toolbar */}
       <div className="apple-card p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            aria-label="Filter by role"
+          <SelectField
+            ariaLabel="Filter by role"
             value={role}
-            onChange={(e) => setRole(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-          >
-            <option value="">All Engineering & QA Roles</option>
-            <option value="Backend">Backend</option>
-            <option value="Frontend">Frontend</option>
-            <option value="Mobile">Mobile</option>
-            <option value="Quality Assurance">Quality Assurance</option>
-            <option value="UI/UX">UI/UX</option>
-          </select>
+            onChange={setRole}
+            options={withAllOption('All Engineering & QA Roles', PERFORMANCE_ROLE_FILTER_OPTIONS)}
+          />
         </div>
         <SearchField value={search} onChange={setSearch} placeholder="Search team member…" className="w-full sm:w-64" />
       </div>

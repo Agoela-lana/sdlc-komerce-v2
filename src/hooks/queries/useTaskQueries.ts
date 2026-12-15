@@ -8,6 +8,7 @@ import {
   taskSubtasksApi,
   testCaseApi,
 } from '@/services/api';
+import { APP_CONFIG } from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 
 export function useTasksListQuery(filters?: TaskFilterParams, enabled = true) {
@@ -31,7 +32,7 @@ export function useTaskJumpListQuery(search?: string, productId?: number | strin
     queryKey: queryKeys.tasks.jumpList(search, productId),
     queryFn: ({ signal }) => taskCoreApi.jumpList(search, productId, signal),
     enabled,
-    staleTime: 15_000,
+    staleTime: APP_CONFIG.queryStaleMs.short,
   });
 }
 
@@ -79,6 +80,6 @@ export function useTagsQuery(search?: string) {
   return useQuery({
     queryKey: queryKeys.tags.all(search),
     queryFn: ({ signal }) => tagApi.listTags(search, signal),
-    staleTime: 60_000,
+    staleTime: APP_CONFIG.queryStaleMs.default,
   });
 }

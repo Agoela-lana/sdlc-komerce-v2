@@ -6,6 +6,7 @@ import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
 import { useMasterTestCasesQuery, useQaModulesQuery } from '@/hooks/queries/usePlanningQueries';
 import { QaExcelImportButton, QaModulesModal } from '@/features/qa/QaModuleAndImportModal';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { QA_BEHAVIOR_OPTIONS, QA_PRIORITY_OPTIONS, toProductOptions, withAllOption } from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 import { stripHtmlToText } from '@/lib/richHtml';
 import {
@@ -13,6 +14,7 @@ import {
   EmptyState,
   PriorityBadge,
   SearchField,
+  SelectField,
   SheetModal,
   SkeletonTransition,
   inputClass,
@@ -155,38 +157,24 @@ export function QaPage() {
 
       <div className="apple-card p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
+          <SelectField
+            ariaLabel="Filter by product"
             value={productFilter}
-            onChange={(e) => setProductFilter(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-          >
-            <option value="">All Products</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          <select
+            onChange={setProductFilter}
+            options={toProductOptions(products, 'All Products')}
+          />
+          <SelectField
+            ariaLabel="Filter by priority"
             value={priority}
-            onChange={(e) => setPriority(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-          >
-            <option value="">All Priorities</option>
-            <option value="critical">Critical</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-          </select>
-          <select
+            onChange={setPriority}
+            options={withAllOption('All Priorities', QA_PRIORITY_OPTIONS)}
+          />
+          <SelectField
+            ariaLabel="Filter by behavior"
             value={behavior}
-            onChange={(e) => setBehavior(e.target.value)}
-            className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] cursor-pointer"
-          >
-            <option value="">All Behaviors</option>
-            <option value="positive">Positive</option>
-            <option value="negative">Negative</option>
-          </select>
+            onChange={setBehavior}
+            options={withAllOption('All Behaviors', QA_BEHAVIOR_OPTIONS)}
+          />
         </div>
         <SearchField value={search} onChange={setSearch} placeholder="Search test cases…" className="w-full sm:w-64" />
       </div>
@@ -291,29 +279,33 @@ export function QaPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className={labelClass}>Module</label>
-              <select value={moduleId} onChange={(e) => setModuleId(Number(e.target.value))} className={inputClass}>
-                {modules.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
+              <SelectField
+                ariaLabel="Module"
+                value={String(moduleId)}
+                onChange={(v) => setModuleId(Number(v))}
+                className="w-full"
+                options={modules.map((m) => ({ value: String(m.id), label: m.name }))}
+              />
             </div>
             <div>
               <label className={labelClass}>Behavior</label>
-              <select value={formBehavior} onChange={(e) => setFormBehavior(e.target.value)} className={inputClass}>
-                <option value="positive">Positive</option>
-                <option value="negative">Negative</option>
-              </select>
+              <SelectField
+                ariaLabel="Behavior"
+                value={formBehavior}
+                onChange={setFormBehavior}
+                className="w-full"
+                options={QA_BEHAVIOR_OPTIONS}
+              />
             </div>
             <div>
               <label className={labelClass}>Priority</label>
-              <select value={formPriority} onChange={(e) => setFormPriority(e.target.value)} className={inputClass}>
-                <option value="critical">Critical</option>
-                <option value="high">High</option>
-                <option value="medium">Medium</option>
-                <option value="low">Low</option>
-              </select>
+              <SelectField
+                ariaLabel="Priority"
+                value={formPriority}
+                onChange={setFormPriority}
+                className="w-full"
+                options={QA_PRIORITY_OPTIONS}
+              />
             </div>
           </div>
           <div>

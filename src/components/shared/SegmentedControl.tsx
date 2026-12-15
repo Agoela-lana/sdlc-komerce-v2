@@ -9,6 +9,7 @@ export function SegmentedControl<T extends string>({
   onChange,
   size = 'md',
   maxVisible,
+  minVisible,
   hideZeroInVisible = false,
   promoteActiveFromOverflow = true,
   showZeroBadge = false,
@@ -20,6 +21,7 @@ export function SegmentedControl<T extends string>({
   onChange: (val: T) => void;
   size?: 'sm' | 'md';
   maxVisible?: number;
+  minVisible?: number;
   hideZeroInVisible?: boolean;
   promoteActiveFromOverflow?: boolean;
   showZeroBadge?: boolean;
@@ -40,6 +42,7 @@ export function SegmentedControl<T extends string>({
   let overflowOptions: typeof options = [];
 
   if (typeof maxVisible === 'number') {
+    const effectiveMax = Math.max(maxVisible, minVisible ?? 0);
     const primary = hideZeroInVisible
       ? options.filter((o, idx) => idx === 0 || o.value === value || (o.badge ?? 0) > 0)
       : options;
@@ -47,9 +50,9 @@ export function SegmentedControl<T extends string>({
       ? options.filter((o, idx) => idx !== 0 && o.value !== value && (o.badge ?? 0) === 0)
       : [];
 
-    if (primary.length > maxVisible) {
-      const sliced = primary.slice(0, maxVisible);
-      const restPrimary = primary.slice(maxVisible);
+    if (primary.length > effectiveMax) {
+      const sliced = primary.slice(0, effectiveMax);
+      const restPrimary = primary.slice(effectiveMax);
       const activeIdxInRest = promoteActiveFromOverflow
         ? restPrimary.findIndex((o) => o.value === value)
         : -1;
@@ -68,8 +71,18 @@ export function SegmentedControl<T extends string>({
         overflowOptions = [...restPrimary, ...secondary];
       }
     } else {
-      visibleOptions = primary;
-      overflowOptions = secondary;
+      const targetMin = Math.min(minVisible ?? 0, effectiveMax, options.length);
+      if (hideZeroInVisible && primary.length < targetMin && secondary.length > 0) {
+        const needed = targetMin - primary.length;
+        const promoted = secondary.slice(0, needed);
+        const remainingSecondary = secondary.slice(needed);
+        const visibleSet = new Set([...primary, ...promoted].map((o) => o.value));
+        visibleOptions = options.filter((o) => visibleSet.has(o.value));
+        overflowOptions = remainingSecondary;
+      } else {
+        visibleOptions = primary;
+        overflowOptions = secondary;
+      }
     }
   }
 
@@ -181,7 +194,7 @@ export function SegmentedControl<T extends string>({
           <PopoverContent
             align="end"
             side={overflowPlacement}
-            className="min-w-[190px] max-h-[210px] overflow-y-auto py-1.5 px-0"
+            className="min-w-[190px] max-h-[184px] overflow-y-auto py-1.5 px-0"
           >
             {overflowOptions.map((opt) => {
               const active = opt.value === value;

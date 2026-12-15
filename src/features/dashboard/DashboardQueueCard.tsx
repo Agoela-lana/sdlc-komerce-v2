@@ -3,6 +3,7 @@ import { FolderKanban, Plus } from 'lucide-react';
 import { Button, SegmentedControl } from '@/components/shared';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { EmptyBoxIllustration } from '@/components/ui/EmptyBoxIllustration';
+import { APP_CONFIG } from '@/config';
 import { getStatusMeta } from '@/lib/status';
 import type { DashboardPovId, DashboardPovMeta } from '@/lib/dashboardPov';
 import type { UserResponse } from '@/types';
@@ -62,16 +63,20 @@ export function DashboardQueueCard({
   onDeleteTask: (taskId: number, subtaskId?: number) => Promise<void>;
   onCopyLink: (taskId: number) => void;
 }) {
-  const [responsiveMaxTabs, setResponsiveMaxTabs] = useState<number>(4);
+  const [responsiveMaxTabs, setResponsiveMaxTabs] = useState<number>(
+    APP_CONFIG.ui.dashboardMinVisibleStatusTabs
+  );
   const tabBarRowRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = tabBarRowRef.current;
     if (!el) return;
     const updateTabsCount = (width: number) => {
-      if (width >= 760) setResponsiveMaxTabs(5);
-      else if (width >= 630) setResponsiveMaxTabs(4);
-      else setResponsiveMaxTabs(3);
+      if (width >= APP_CONFIG.ui.dashboardDesktopBreakpointPx) {
+        setResponsiveMaxTabs(APP_CONFIG.ui.dashboardDesktopMaxStatusTabs);
+      } else {
+        setResponsiveMaxTabs(APP_CONFIG.ui.dashboardMinVisibleStatusTabs);
+      }
     };
     updateTabsCount(el.getBoundingClientRect().width);
     const observer = new ResizeObserver((entries) => {
@@ -169,6 +174,7 @@ export function DashboardQueueCard({
           <SegmentedControl
             size="sm"
             maxVisible={responsiveMaxTabs}
+            minVisible={APP_CONFIG.ui.dashboardMinVisibleStatusTabs}
             hideZeroInVisible
             promoteActiveFromOverflow
             showZeroBadge

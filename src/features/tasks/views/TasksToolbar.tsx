@@ -1,5 +1,6 @@
 import { CloudDownload, Download, Kanban, List } from 'lucide-react';
-import { SearchField, SegmentedControl } from '@/components/shared';
+import { SearchField, SegmentedControl, SelectField } from '@/components/shared';
+import { TASK_PRIORITY_OPTIONS, toProductOptions, withAllOption } from '@/config';
 import type { ProductResponse, UserResponse } from '@/types';
 import {
   TasksAdvancedFilterPopover,
@@ -53,32 +54,19 @@ export function TasksToolbar({
           ]}
         />
 
-        <select
-          aria-label="Filter by product"
+        <SelectField
+          ariaLabel="Filter by product"
           value={selectedProductId}
-          onChange={(e) => onChangeProductId(e.target.value)}
-          className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] text-label-primary cursor-pointer"
-        >
-          <option value="">All Products</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+          onChange={onChangeProductId}
+          options={toProductOptions(products, 'All Products')}
+        />
 
-        <select
-          aria-label="Filter by priority"
+        <SelectField
+          ariaLabel="Filter by priority"
           value={priority}
-          onChange={(e) => onChangePriority(e.target.value)}
-          className="h-9 px-3 rounded-[10px] bg-surface-secondary border border-separator text-[13px] text-label-primary cursor-pointer"
-        >
-          <option value="">All Priorities</option>
-          <option value="urgent">Urgent</option>
-          <option value="high">High</option>
-          <option value="normal">Normal</option>
-          <option value="low">Low</option>
-        </select>
+          onChange={onChangePriority}
+          options={withAllOption('All Priorities', TASK_PRIORITY_OPTIONS)}
+        />
       </div>
 
       <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">

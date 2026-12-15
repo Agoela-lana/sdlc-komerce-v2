@@ -49,14 +49,17 @@ export function useTaskInspectorMutations({
 
   const handleSubtaskPatch = async (
     subId: number,
-    patch: { total_points?: number; priority?: string }
+    patch: { total_points?: number; priority?: string; assigneeIds?: number[] }
   ) => {
     if (!task) return;
     const targetSub = task.subtasks?.find((s) => s.id === subId);
     try {
       const nextAssignees =
-        patch.total_points !== undefined
-          ? buildAssigneesUpdatePayload(targetSub?.assignees, { totalPoints: patch.total_points })
+        patch.assigneeIds !== undefined || patch.total_points !== undefined
+          ? buildAssigneesUpdatePayload(targetSub?.assignees, {
+              assigneeIds: patch.assigneeIds,
+              totalPoints: patch.total_points,
+            })
           : undefined;
       if (patch.total_points !== undefined && !nextAssignees) {
         toast('Assign minimal 1 member pada subtask sebelum mengubah points', 'info');

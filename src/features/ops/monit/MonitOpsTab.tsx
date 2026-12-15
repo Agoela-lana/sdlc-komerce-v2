@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CreditCard, Eye, RefreshCw, Send } from 'lucide-react';
+import { MONIT_STATUS_OPTIONS, MONIT_TX_TYPE_OPTIONS, withAllOption } from '@/config';
 import { monitApi } from '@/services/api';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import {
   Button,
   SearchField,
   SegmentedControl,
+  SelectField,
   SkeletonTransition,
 } from '@/components/shared';
 import { TableListSkeleton } from '@/components/ui/PageSkeletons';
@@ -121,17 +123,12 @@ export function MonitOpsTab() {
                 placeholder="Card ID…"
                 className="h-9 w-32 px-2.5 rounded-[10px] bg-surface-secondary border border-separator text-[12.5px] font-mono-code"
               />
-              <select
-                aria-label="Transaction type"
+              <SelectField
+                ariaLabel="Transaction type"
                 value={txType}
-                onChange={(e) => setTxType(e.target.value)}
-                className="h-9 px-2.5 rounded-[10px] bg-surface-secondary border border-separator text-[12.5px]"
-              >
-                <option value="">All Types</option>
-                <option value="AUTHORIZATION">AUTHORIZATION</option>
-                <option value="SETTLEMENT">SETTLEMENT</option>
-                <option value="REFUND">REFUND</option>
-              </select>
+                onChange={setTxType}
+                options={withAllOption('All Types', MONIT_TX_TYPE_OPTIONS)}
+              />
               <input
                 type="date"
                 aria-label="Start date"
@@ -148,18 +145,12 @@ export function MonitOpsTab() {
               />
             </>
           )}
-          <select
-            aria-label="Monit status"
+          <SelectField
+            ariaLabel="Monit status"
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            className="h-9 px-2.5 rounded-[10px] bg-surface-secondary border border-separator text-[12.5px]"
-          >
-            <option value="">All Status</option>
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="SETTLED">SETTLED</option>
-            <option value="DECLINED">DECLINED</option>
-            <option value="FROZEN">FROZEN</option>
-          </select>
+            onChange={setStatus}
+            options={withAllOption('All Status', MONIT_STATUS_OPTIONS)}
+          />
           <SearchField
             value={refId}
             onChange={setRefId}

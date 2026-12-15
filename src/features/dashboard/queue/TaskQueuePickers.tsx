@@ -77,7 +77,7 @@ export function InlineStatusPicker({
         <div className="px-1.5 pt-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-label-tertiary">
           {isUiUxRoom ? 'UI/UX Room Statuses' : 'Workflow Statuses'}
         </div>
-        <div className="max-h-[210px] overflow-y-auto space-y-0.5">
+        <div className="max-h-[176px] overflow-y-auto space-y-0.5">
           {filtered.map((s) => {
             const m = getStatusMeta(s);
             const active = s.toLowerCase() === status.toLowerCase();
@@ -171,7 +171,7 @@ export function InlineAssigneePicker({
             className="w-full h-8 pl-8 pr-2.5 rounded-lg bg-surface-secondary border border-separator text-[12px] text-label-primary focus:outline-none focus:border-sys-blue"
           />
         </div>
-        <div className="max-h-[200px] overflow-y-auto space-y-0.5">
+        <div className="max-h-[184px] overflow-y-auto space-y-0.5">
           {filteredUsers.length === 0 ? (
             <p className="text-[12px] text-label-tertiary text-center py-3">
               No members found

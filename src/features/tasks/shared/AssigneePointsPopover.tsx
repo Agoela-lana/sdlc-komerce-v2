@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Avatar } from '@/components/shared';
+import { FIBONACCI_POINTS } from '@/config';
 import { cn } from '@/lib/utils';
 import type { UserResponse } from '@/types';
 
@@ -12,8 +13,6 @@ export interface AssigneePointEntry {
   role_name?: string;
   points: number;
 }
-
-const FIBONACCI_POINTS = [1, 2, 3, 5, 8, 13] as const;
 
 export function AssigneePointsPopover({
   assignees,
@@ -162,7 +161,7 @@ export function AssigneePointsPopover({
             className="w-full h-8 pl-8 pr-2.5 rounded-lg bg-surface-secondary border border-separator text-[12px] text-label-primary focus:outline-none focus:border-sys-blue"
           />
         </div>
-        <div className="max-h-[240px] overflow-y-auto space-y-1">
+        <div className="max-h-[184px] overflow-y-auto space-y-1">
           {filteredUsers.map((u) => {
             const assignedEntry = assignees.find((a) => a.user_id === u.id);
             const assigned = Boolean(assignedEntry);
