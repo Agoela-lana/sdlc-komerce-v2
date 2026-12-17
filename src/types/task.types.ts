@@ -59,6 +59,16 @@ export interface TaskScenarioResponse {
   is_verified: boolean;
 }
 
+export interface TaskSprintResponse {
+  id: number;
+  title: string;
+  name?: string;
+  type: 'internal' | 'clickup' | string;
+  status: string;
+  start_date?: string | null;
+  end_date?: string | null;
+}
+
 export interface SubtaskResponse {
   id: number;
   task_id: number;
@@ -73,6 +83,7 @@ export interface SubtaskResponse {
   assignees?: AssigneeResponse[];
   watchers?: UserBrief[];
   tags?: TagResponse[];
+  sprints?: TaskSprintResponse[];
   created_at?: string;
   updated_at?: string;
 }
@@ -98,6 +109,7 @@ export interface TaskResponse {
   watchers?: UserBrief[];
   tags?: TagResponse[];
   subtasks?: SubtaskResponse[];
+  sprints?: TaskSprintResponse[];
   prds?: TaskPrdResponse[];
   git_links?: TaskGitLinkResponse[];
   merge_requests?: TaskMergeRequestResponse[];

@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'framer-motion';
+import { directionalSlideVariants } from '@/config';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { ManageMarketingCategoriesModal, Skeleton } from '@/components/shared';
 import { queryKeys } from '@/lib/queryKeys';
 import { formatDate } from '@/lib/utils';
+import type { TaskSprintResponse } from '@/types';
 import { useTaskInspectorController } from './useTaskInspectorController';
 import { InspectorTitleHeader, InspectorTopBar } from './InspectorTopBar';
 import { InspectorMetadataGrid } from './InspectorMetadataGrid';
@@ -32,6 +36,7 @@ export function TaskInspectorDrawer({
   isUiUxRoom?: boolean;
   isMarketingMode?: boolean;
 }) {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [previewFileName, setPreviewFileName] = useState<string | null>(null);
   const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false);
@@ -55,7 +60,34 @@ export function TaskInspectorDrawer({
     setPreviewFileName(null);
   }, [taskId, ctrl.activeSubtaskId]);
 
-  const { task, activeSubtask } = ctrl;
+  const lastTaskRef = useRef(ctrl.task);
+  if (ctrl.task) lastTaskRef.current = ctrl.task;
+  const task = ctrl.task ?? (!taskId ? lastTaskRef.current : null);
+  const { activeSubtask } = ctrl;
+  const linkedSprints = useMemo<TaskSprintResponse[]>(() => {
+    const seen = new Set<string>();
+    const list: TaskSprintResponse[] = [];
+    const append = (items?: TaskSprintResponse[]) => {
+      if (!Array.isArray(items)) return;
+      for (const sp of items) {
+        if (!sp || !sp.id) continue;
+        const key = `${sp.type || 'internal'}-${sp.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        list.push(sp);
+      }
+    };
+    if (activeSubtask) append(activeSubtask.sprints);
+    append(task?.sprints);
+    return list;
+  }, [activeSubtask, task?.sprints]);
+
+  const handleSelectSprint = (sprint: TaskSprintResponse) => {
+    const source = (sprint.type || 'internal').toLowerCase() === 'clickup' ? 'clickup' : 'internal';
+    onClose();
+    navigate(`/sprints?source=${source}&sprintId=${sprint.id}`);
+  };
+
   const currentStatus = task?.status || 'backlog';
   const currentDescription = activeSubtask
     ? activeSubtask.description || ''
@@ -100,12 +132,22 @@ export function TaskInspectorDrawer({
             </div>
           ) : task ? (
             <div className="grid grid-cols-1 lg:grid-cols-12 flex-1 min-h-0">
-              <div className="lg:col-span-8 flex flex-col min-h-0 overflow-y-auto p-6 space-y-5">
-                <InspectorTitleHeader
-                  task={task}
-                  activeSubtask={activeSubtask}
-                  onClearSubtask={() => ctrl.setActiveSubtaskId(null)}
-                />
+              <div className="lg:col-span-8 flex flex-col min-h-0 overflow-y-auto p-6">
+                <AnimatePresence mode="wait" initial={false} custom={activeSubtask ? 1 : -1}>
+                  <motion.div
+                    key={`${task.id}-${activeSubtask?.id ?? 'main'}`}
+                    custom={activeSubtask ? 1 : -1}
+                    variants={directionalSlideVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    className="space-y-5"
+                  >
+                    <InspectorTitleHeader
+                      task={task}
+                      activeSubtask={activeSubtask}
+                      onClearSubtask={() => ctrl.setActiveSubtaskId(null)}
+                    />
 
                 <InspectorMetadataGrid
                   task={task}
@@ -170,18 +212,22 @@ export function TaskInspectorDrawer({
                   />
                 )}
 
-                <div className="pt-3 border-t border-separator flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-label-tertiary">
-                  <span className="font-mono-code font-medium">
-                    # {activeSubtask ? activeSubtask.subtask_code : task.task_code}
-                  </span>
-                  {createdByName && <span>Created by {createdByName}</span>}
-                  <span>Created {formatDate(activeSubtask?.created_at || task.created_at)}</span>
-                  <span>Updated {formatDate(activeSubtask?.updated_at || task.updated_at)}</span>
-                </div>
+                    <div className="pt-3 border-t border-separator flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-label-tertiary">
+                      <span className="font-mono-code font-medium">
+                        # {activeSubtask ? activeSubtask.subtask_code : task.task_code}
+                      </span>
+                      {createdByName && <span>Created by {createdByName}</span>}
+                      <span>Created {formatDate(activeSubtask?.created_at || task.created_at)}</span>
+                      <span>Updated {formatDate(activeSubtask?.updated_at || task.updated_at)}</span>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
               </div>
 
               <InspectorCommentsPane
                 createdAt={activeSubtask?.created_at || task.created_at}
+                sprints={ctrl.useMarketingMode ? undefined : linkedSprints}
+                onSelectSprint={handleSelectSprint}
                 scopedActivities={ctrl.scopedActivities}
                 users={ctrl.users}
                 busy={ctrl.busy}

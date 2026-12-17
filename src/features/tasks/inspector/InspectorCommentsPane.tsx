@@ -4,9 +4,10 @@ import { taskApi } from '@/services/api';
 import { Avatar, Button, SegmentedControl } from '@/components/shared';
 import { useToast } from '@/context/ToastContext';
 import { cn, formatDate } from '@/lib/utils';
-import type { TaskActivityResponse, UserResponse } from '@/types';
+import type { TaskActivityResponse, TaskSprintResponse, UserResponse } from '@/types';
 import { extractUrls, uploadTaskFiles, type LocalFileMeta } from './fileBlockUtils';
 import { CommentCard } from './CommentCard';
+import { InspectorSprintsSection } from './InspectorSprintsSection';
 
 const COMMENT_EMOJIS = [
   '👍', '🔥', '🎉', '✅', '❤️', '😂', '🚀', '👀',
@@ -15,6 +16,8 @@ const COMMENT_EMOJIS = [
 
 export function InspectorCommentsPane({
   createdAt,
+  sprints,
+  onSelectSprint,
   scopedActivities,
   users,
   busy,
@@ -25,6 +28,8 @@ export function InspectorCommentsPane({
   onUpdateActivities,
 }: {
   createdAt?: string;
+  sprints?: TaskSprintResponse[];
+  onSelectSprint?: (sprint: TaskSprintResponse) => void;
   scopedActivities: TaskActivityResponse[];
   users: UserResponse[];
   busy: boolean;
@@ -105,6 +110,10 @@ export function InspectorCommentsPane({
 
   return (
     <aside className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-separator bg-surface-secondary/30 flex flex-col min-h-0">
+      {sprints !== undefined && (
+        <InspectorSprintsSection sprints={sprints} onSelectSprint={onSelectSprint} />
+      )}
+
       <div className="px-4 py-2.5 border-b border-separator flex items-center justify-between gap-2 shrink-0">
         <SegmentedControl
           size="sm"

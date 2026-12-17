@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
 import { Plus, Zap } from 'lucide-react';
 import { sprintApi } from '@/services/api';
 import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
@@ -10,7 +11,7 @@ import {
   useInternalSprintsQuery,
 } from '@/hooks/queries/usePlanningQueries';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { SPRINT_STATUS_OPTIONS, toProductOptions, withAllOption } from '@/config';
+import { SPRINT_STATUS_OPTIONS, getListItemMotion, toProductOptions, withAllOption } from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 import type { WorkspaceOutletContext } from '@/components/layout/AppShell';
 import {
@@ -34,15 +35,45 @@ type SprintSource = 'internal' | 'clickup';
 
 export function SprintsPage() {
   const { openTaskInspector } = useOutletContext<WorkspaceOutletContext>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [source, setSource] = useState<SprintSource>('internal');
+  const initialSource: SprintSource =
+    searchParams.get('source') === 'clickup' ? 'clickup' : 'internal';
+  const [source, setSource] = useState<SprintSource>(initialSource);
   const [statusFilter, setStatusFilter] = useState('');
   const [productFilter, setProductFilter] = useState('');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search.trim(), 220);
-  const [selectedSprintId, setSelectedSprintId] = useState<number | null>(null);
+  const [selectedSprintId, setSelectedSprintId] = useState<number | null>(() => {
+    const raw = Number(searchParams.get('sprintId'));
+    return initialSource === 'internal' && Number.isFinite(raw) && raw > 0 ? raw : null;
+  });
+
+  useEffect(() => {
+    const paramSource = searchParams.get('source');
+    const rawId = Number(searchParams.get('sprintId'));
+    if (paramSource === 'clickup') {
+      setSource('clickup');
+      setSelectedSprintId(null);
+    } else if (paramSource === 'internal' || (Number.isFinite(rawId) && rawId > 0)) {
+      setSource('internal');
+      if (Number.isFinite(rawId) && rawId > 0) {
+        setSelectedSprintId(rawId);
+      }
+    }
+  }, [searchParams]);
+
+  const handleCloseSprintDialog = () => {
+    setSelectedSprintId(null);
+    if (searchParams.has('sprintId') || searchParams.has('source')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('sprintId');
+      next.delete('source');
+      setSearchParams(next, { replace: true });
+    }
+  };
   const [closing, setClosing] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -164,8 +195,10 @@ export function SprintsPage() {
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {internalSprints.map((sp) => (
-                <InternalSprintCard key={sp.id} sprint={sp} onSelect={setSelectedSprintId} />
+              {internalSprints.map((sp, idx) => (
+                <motion.div key={sp.id} {...getListItemMotion(idx)}>
+                  <InternalSprintCard sprint={sp} onSelect={setSelectedSprintId} />
+                </motion.div>
               ))}
             </div>
           )
@@ -177,8 +210,10 @@ export function SprintsPage() {
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {clickupSprints.map((sp) => (
-              <ClickUpSprintCard key={sp.id} sprint={sp} />
+            {clickupSprints.map((sp, idx) => (
+              <motion.div key={sp.id} {...getListItemMotion(idx)}>
+                <ClickUpSprintCard sprint={sp} />
+              </motion.div>
             ))}
           </div>
         )}
@@ -187,7 +222,7 @@ export function SprintsPage() {
       <SprintDetailDialog
         sprint={selectedSprint}
         closing={closing}
-        onClose={() => setSelectedSprintId(null)}
+        onClose={handleCloseSprintDialog}
         onSync={(id) => void handleSync(id)}
         onCloseSprint={(id, notes) => void handleCloseSprint(id, notes)}
         onOpenTask={openTaskInspector}
