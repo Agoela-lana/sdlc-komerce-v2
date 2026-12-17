@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
 import { Rocket, Clock, Plus, Download } from 'lucide-react';
 import { deploymentApi } from '@/services/api';
 import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
@@ -10,7 +11,7 @@ import {
 import { CreateDeploymentModal, EditTechnicalDetailsModal } from '@/features/deployments/CreateDeploymentModal';
 import { DeploymentDetailSheet } from '@/features/deployments/DeploymentDetailSheet';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { DEPLOYMENT_STATUS_OPTIONS, toProductOptions, withAllOption } from '@/config';
+import { DEPLOYMENT_STATUS_OPTIONS, getListItemMotion, toProductOptions, withAllOption } from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 import { formatDateTime } from '../lib/utils';
 import {
@@ -167,9 +168,10 @@ export function DeploymentsPage() {
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {rows.map((dep) => (
-            <div
+          {rows.map((dep, idx) => (
+            <motion.div
               key={dep.id}
+              {...getListItemMotion(idx)}
               onClick={() => openDetail(dep.id)}
               className="apple-card p-5 space-y-3.5 hover:border-sys-blue/45 transition-all cursor-pointer"
             >
@@ -198,7 +200,7 @@ export function DeploymentsPage() {
                   <Clock className="w-3.5 h-3.5" /> Est. downtime: {dep.estimatedDowntime}m
                 </span>
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
       )}

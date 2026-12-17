@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
 import { AlertTriangle, Plus, Repeat, CheckCircle2, Flame, ShieldAlert, Trash2 } from 'lucide-react';
 import { incidentApi } from '@/services/api';
 import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
@@ -9,6 +10,7 @@ import {
   INCIDENT_SEVERITY_OPTIONS,
   INCIDENT_STATUS_OPTIONS,
   INCIDENT_TYPE_OPTIONS,
+  getListItemMotion,
   toProductOptions,
   withAllOption,
 } from '@/config';
@@ -217,9 +219,10 @@ export function IncidentsPage() {
         />
       ) : (
         <div className="space-y-3">
-          {items.map((inc) => (
-            <div
+          {items.map((inc, idx) => (
+            <motion.div
               key={inc.id}
+              {...getListItemMotion(idx)}
               onClick={() => void openIncident(inc)}
               className="apple-card p-4 hover:border-sys-blue/45 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
@@ -246,7 +249,7 @@ export function IncidentsPage() {
                   {formatDateTime(inc.last_occurred_at || inc.occurred_at)}
                 </div>
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
       )}

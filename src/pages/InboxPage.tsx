@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Inbox as InboxIcon, CheckCheck, Trash2, Archive } from 'lucide-react';
+import { MOTION_EASE, getListItemMotion } from '@/config';
 import { inboxApi } from '@/services/api';
 import { useInfiniteInboxQuery } from '@/hooks/queries/useOperationsQueries';
 import { queryKeys } from '@/lib/queryKeys';
@@ -156,57 +158,71 @@ export function InboxPage() {
       ) : (
         <div className="space-y-3">
           <div className="apple-card divide-y divide-separator overflow-hidden">
-            {items.map((item) => (
-              <div
-                key={item.id}
-                onClick={() => handleOpen(item)}
-                className={`p-3.5 sm:p-4 flex items-start justify-between gap-3 sm:gap-4 hover:bg-hover transition-colors cursor-pointer ${
-                  !item.is_read && tab !== 'cleared' ? 'bg-sys-blue/[0.04]' : ''
-                }`}
-              >
-                <div className="flex items-start gap-3 min-w-0 flex-1">
-                  <div className="relative mt-0.5 shrink-0">
-                    <Avatar
-                      name={item.activity?.user?.name || item.activity?.user_name || 'System'}
-                      src={item.activity?.user?.profile_picture || item.activity?.profile_picture}
-                      size="sm"
-                    />
-                    {!item.is_read && tab !== 'cleared' && (
-                      <span className="w-2.5 h-2.5 rounded-full bg-sys-blue ring-2 ring-surface absolute -top-0.5 -right-0.5" />
+            <AnimatePresence initial={false}>
+              {items.map((item, idx) => {
+                const cascade = getListItemMotion(idx);
+                return (
+                <motion.div
+                  key={item.id}
+                  layout="position"
+                  initial={cascade.initial}
+                  animate={cascade.animate}
+                  exit={{ opacity: 0, x: 24, height: 0, transition: { duration: 0.18, ease: MOTION_EASE } }}
+                  transition={cascade.transition}
+                  className="overflow-hidden"
+                >
+                  <div
+                    onClick={() => handleOpen(item)}
+                    className={`p-3.5 sm:p-4 flex items-start justify-between gap-3 sm:gap-4 hover:bg-hover transition-colors cursor-pointer ${
+                      !item.is_read && tab !== 'cleared' ? 'bg-sys-blue/[0.04]' : ''
+                    }`}
+                  >
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <div className="relative mt-0.5 shrink-0">
+                        <Avatar
+                          name={item.activity?.user?.name || item.activity?.user_name || 'System'}
+                          src={item.activity?.user?.profile_picture || item.activity?.profile_picture}
+                          size="sm"
+                        />
+                        {!item.is_read && tab !== 'cleared' && (
+                          <span className="w-2.5 h-2.5 rounded-full bg-sys-blue ring-2 ring-surface absolute -top-0.5 -right-0.5" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="text-[13.5px] font-semibold text-label-primary break-words">
+                            {item.task_title || `Task #${item.task_id}`}
+                          </span>
+                          {item.task_status && <StatusPill status={item.task_status} size="xs" />}
+                        </div>
+                        <p className="text-[13px] text-label-secondary leading-snug break-words [overflow-wrap:anywhere] line-clamp-3">
+                          <span className="font-medium text-label-primary">
+                            {item.activity?.user?.name || item.activity?.user_name || 'System'}:{' '}
+                          </span>
+                          {stripHtmlToText(item.activity?.content || '')}
+                        </p>
+                        <div className="text-[11.5px] text-label-tertiary">
+                          {formatRelativeTime(item.created_at)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {tab !== 'cleared' && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleClear(e, item.id)}
+                        title="Clear notification"
+                        aria-label="Clear notification"
+                        className="p-1.5 rounded-lg text-label-tertiary hover:text-sys-red hover:bg-sys-red/10 cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     )}
                   </div>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-[13.5px] font-semibold text-label-primary break-words">
-                        {item.task_title || `Task #${item.task_id}`}
-                      </span>
-                      {item.task_status && <StatusPill status={item.task_status} size="xs" />}
-                    </div>
-                    <p className="text-[13px] text-label-secondary leading-snug break-words [overflow-wrap:anywhere] line-clamp-3">
-                      <span className="font-medium text-label-primary">
-                        {item.activity?.user?.name || item.activity?.user_name || 'System'}:{' '}
-                      </span>
-                      {stripHtmlToText(item.activity?.content || '')}
-                    </p>
-                    <div className="text-[11.5px] text-label-tertiary">
-                      {formatRelativeTime(item.created_at)}
-                    </div>
-                  </div>
-                </div>
-
-                {tab !== 'cleared' && (
-                  <button
-                    type="button"
-                    onClick={(e) => handleClear(e, item.id)}
-                    title="Clear notification"
-                    aria-label="Clear notification"
-                    className="p-1.5 rounded-lg text-label-tertiary hover:text-sys-red hover:bg-sys-red/10 cursor-pointer shrink-0"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            ))}
+                </motion.div>
+                );
+              })}
+            </AnimatePresence>
           </div>
 
           {inboxQuery.hasNextPage && (

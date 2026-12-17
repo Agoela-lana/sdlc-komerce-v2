@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
 import { Ticket, ArrowRightLeft, ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import { ticketApi } from '@/services/api';
 import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
@@ -10,6 +11,7 @@ import {
   TICKET_CATEGORY_OPTIONS,
   TICKET_PRIORITY_OPTIONS,
   TICKET_STATUS_OPTIONS,
+  getListItemMotion,
   toProductOptions,
   withAllOption,
 } from '@/config';
@@ -167,9 +169,10 @@ export function TicketsPage() {
           />
         ) : (
           <div className="space-y-3">
-            {items.map((t) => (
-              <div
+            {items.map((t, idx) => (
+              <motion.div
                 key={t.id}
+                {...getListItemMotion(idx)}
                 className="apple-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
               >
                 <div className="space-y-1.5 min-w-0">
@@ -217,7 +220,7 @@ export function TicketsPage() {
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         )}

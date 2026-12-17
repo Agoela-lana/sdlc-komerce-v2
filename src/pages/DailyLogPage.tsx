@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, CheckCircle2, History, Send, Users } from 'lucide-react';
+import { getListItemMotion } from '@/config/motion.config';
 import { dailyLogApi } from '@/services/api';
 import {
   useDailyLogByDateQuery,
@@ -254,9 +256,10 @@ export function DailyLogPage() {
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(feed?.feed || []).map((entry) => (
-              <div
+            {(feed?.feed || []).map((entry, idx) => (
+              <motion.div
                 key={entry.user_id}
+                {...getListItemMotion(idx)}
                 onClick={() =>
                   canInspectHistory &&
                   setInspectUser({ id: entry.user_id, name: entry.user_name })
@@ -294,7 +297,7 @@ export function DailyLogPage() {
                 ) : (
                   <p className="text-[12.5px] text-label-tertiary italic">Waiting for today’s standup update…</p>
                 )}
-              </div>
+              </motion.div>
             ))}
           </div>
           {inspectUser && (
@@ -340,8 +343,8 @@ export function DailyLogPage() {
               No daily log history recorded yet.
             </div>
           ) : (
-            (historyQuery.data ?? []).map((entry) => (
-              <div key={entry.id} className="apple-card p-4 space-y-2">
+            (historyQuery.data ?? []).map((entry, idx) => (
+              <motion.div key={entry.id} {...getListItemMotion(idx)} className="apple-card p-4 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[13.5px] font-semibold font-mono-code text-sys-blue">
                     {entry.log_date}
@@ -357,7 +360,7 @@ export function DailyLogPage() {
                     {entry.notes}
                   </p>
                 )}
-              </div>
+              </motion.div>
             ))
           )}
         </div>

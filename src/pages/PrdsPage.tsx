@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
 import { FileText, Plus, Code2, Trash2 } from 'lucide-react';
 import { prdApi } from '@/services/api';
 import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
 import { usePrdsQuery } from '@/hooks/queries/usePlanningQueries';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { GHERKIN_SCENARIO_TYPE_OPTIONS, toProductOptions } from '@/config';
+import { GHERKIN_SCENARIO_TYPE_OPTIONS, getListItemMotion, toProductOptions } from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 import type { WorkspaceOutletContext } from '../components/layout/AppShell';
 import {
@@ -185,11 +186,12 @@ export function PrdsPage() {
         /* Apple macOS Master-Detail Split View */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-4 lg:h-[calc(100vh-16.5rem)] lg:overflow-y-auto lg:pr-1.5 overscroll-contain space-y-2">
-            {prds.map((prd) => {
+            {prds.map((prd, idx) => {
               const active = prd.id === selectedId;
               return (
-                <button
+                <motion.button
                   key={prd.id}
+                  {...getListItemMotion(idx)}
                   type="button"
                   onClick={() => setSelectedId(prd.id)}
                   className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer ${
@@ -204,7 +206,7 @@ export function PrdsPage() {
                   </div>
                   <div className="text-[14px] font-semibold text-label-primary mt-1">{prd.feature}</div>
                   <div className="text-[12px] text-label-tertiary mt-1.5 tabular-nums">{prd.gherkins.length} scenarios · {prd.linked_tasks.length} linked tasks</div>
-                </button>
+                </motion.button>
               );
             })}
           </div>

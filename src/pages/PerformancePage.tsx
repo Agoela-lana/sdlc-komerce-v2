@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { TrendingUp, ChevronRight } from 'lucide-react';
 import {
   APP_CONFIG,
   PERFORMANCE_ROLE_FILTER_OPTIONS,
   QUARTER_OPTIONS,
   buildYearOptions,
+  getListItemMotion,
   withAllOption,
 } from '@/config';
 import { useTeamPerformanceQuery } from '@/hooks/queries/usePlanningQueries';
@@ -114,9 +116,10 @@ export function PerformancePage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-separator text-[13.5px]">
-                {rows.map((row) => (
-                  <tr
+                {rows.map((row, idx) => (
+                  <motion.tr
                     key={row.user_id}
+                    {...getListItemMotion(idx)}
                     onClick={() => openMemberDetail(row.user_id)}
                     className="hover:bg-hover transition-colors cursor-pointer"
                   >
@@ -156,7 +159,7 @@ export function PerformancePage() {
                         Breakdown <ChevronRight className="w-3.5 h-3.5" />
                       </span>
                     </td>
-                  </tr>
+                  </motion.tr>
                 ))}
               </tbody>
             </table>

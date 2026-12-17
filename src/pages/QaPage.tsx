@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
 import { FlaskConical, Plus, Download, FileSpreadsheet, FolderCog, Trash2 } from 'lucide-react';
 import { qaApi } from '@/services/api';
 import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
 import { useMasterTestCasesQuery, useQaModulesQuery } from '@/hooks/queries/usePlanningQueries';
 import { QaExcelImportButton, QaModulesModal } from '@/features/qa/QaModuleAndImportModal';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { QA_BEHAVIOR_OPTIONS, QA_PRIORITY_OPTIONS, toProductOptions, withAllOption } from '@/config';
+import { QA_BEHAVIOR_OPTIONS, QA_PRIORITY_OPTIONS, getListItemMotion, toProductOptions, withAllOption } from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 import { stripHtmlToText } from '@/lib/richHtml';
 import {
@@ -205,8 +206,8 @@ export function QaPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-separator text-[13.5px]">
-                {items.map((tc) => (
-                  <tr key={tc.id} className="hover:bg-hover transition-colors">
+                {items.map((tc, idx) => (
+                  <motion.tr key={tc.id} {...getListItemMotion(idx)} className="hover:bg-hover transition-colors">
                     <td className="py-3.5 pl-5 pr-3">
                       <div className="font-medium text-label-primary">{tc.title}</div>
                       {tc.expected_result && (
@@ -261,7 +262,7 @@ export function QaPage() {
                         </button>
                       </div>
                     </td>
-                  </tr>
+                  </motion.tr>
                 ))}
               </tbody>
             </table>

@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { directionalSlideVariants } from '@/config';
 import type { WorkspaceOutletContext } from '@/components/layout/AppShell';
 import { SkeletonTransition } from '@/components/shared';
 import { CalendarSkeleton } from '@/components/ui/PageSkeletons';
@@ -16,6 +19,19 @@ export function CalendarPage() {
   const navigate = useNavigate();
   const { openTaskInspector } = useOutletContext<WorkspaceOutletContext>();
   const c = useCalendarController();
+  const [stepDir, setStepDir] = useState<number>(1);
+
+  const handleStepPeriod = (delta: -1 | 1) => {
+    setStepDir(delta);
+    c.stepPeriod(delta);
+  };
+
+  const periodKey =
+    c.viewMode === 'year'
+      ? `year-${c.selectedDate.getFullYear()}`
+      : c.viewMode === 'month'
+        ? `month-${c.selectedDate.getFullYear()}-${c.selectedDate.getMonth()}`
+        : `${c.viewMode}-${c.selectedDate.getFullYear()}-${c.selectedDate.getMonth()}-${c.selectedDate.getDate()}`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -39,7 +55,7 @@ export function CalendarPage() {
           onToggleLeftSidebar={c.handleToggleLeftSidebar}
           onToggleRightRail={c.handleToggleRightRail}
           onToggleMobileFilters={() => c.setMobileFiltersOpen((v) => !v)}
-          onStepPeriod={c.stepPeriod}
+          onStepPeriod={handleStepPeriod}
           onJumpToday={c.jumpToday}
           onAddEvent={() => c.openCreateModal(c.selectedDate, 10)}
         />
@@ -65,53 +81,65 @@ export function CalendarPage() {
               skeleton={<div className="p-4 sm:p-6"><CalendarSkeleton /></div>}
               className="flex-1 min-h-0 flex flex-col"
             >
-              {c.viewMode === 'day' ? (
-                <DayView
-                  selectedDate={c.selectedDate}
-                  items={c.visibleItems}
-                  selectedItemUid={c.selectedItemUid}
-                  onSelectDate={c.setSelectedDate}
-                  onSelectItem={c.handleSelectItem}
-                  onQuickCreate={(d, h) => c.openCreateModal(d, h)}
-                />
-              ) : c.viewMode === 'week' ? (
-                <WeekView
-                  selectedDate={c.selectedDate}
-                  items={c.visibleItems}
-                  selectedItemUid={c.selectedItemUid}
-                  onSelectDate={c.setSelectedDate}
-                  onSelectItem={c.handleSelectItem}
-                  onQuickCreate={(d, h) => c.openCreateModal(d, h)}
-                />
-              ) : c.viewMode === 'month' ? (
-                <MonthView
-                  cursorDate={c.selectedDate}
-                  selectedDate={c.selectedDate}
-                  items={c.visibleItems}
-                  selectedItemUid={c.selectedItemUid}
-                  onSelectDate={c.setSelectedDate}
-                  onSelectItem={c.handleSelectItem}
-                  onOpenDay={(d) => {
-                    c.setSelectedDate(d);
-                    c.setViewMode('day');
-                  }}
-                  onQuickCreate={(d, h) => c.openCreateModal(d, h)}
-                />
-              ) : (
-                <YearView
-                  year={c.selectedDate.getFullYear()}
-                  selectedDate={c.selectedDate}
-                  items={c.visibleItems}
-                  onSelectMonth={(monthIdx) => {
-                    c.setSelectedDate(new Date(c.selectedDate.getFullYear(), monthIdx, 1));
-                    c.setViewMode('month');
-                  }}
-                  onSelectDay={(d) => {
-                    c.setSelectedDate(d);
-                    c.setViewMode('day');
-                  }}
-                />
-              )}
+              <AnimatePresence mode="wait" initial={false} custom={stepDir}>
+                <motion.div
+                  key={periodKey}
+                  custom={stepDir}
+                  variants={directionalSlideVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  className="flex-1 min-h-0 flex flex-col"
+                >
+                  {c.viewMode === 'day' ? (
+                    <DayView
+                      selectedDate={c.selectedDate}
+                      items={c.visibleItems}
+                      selectedItemUid={c.selectedItemUid}
+                      onSelectDate={c.setSelectedDate}
+                      onSelectItem={c.handleSelectItem}
+                      onQuickCreate={(d, h) => c.openCreateModal(d, h)}
+                    />
+                  ) : c.viewMode === 'week' ? (
+                    <WeekView
+                      selectedDate={c.selectedDate}
+                      items={c.visibleItems}
+                      selectedItemUid={c.selectedItemUid}
+                      onSelectDate={c.setSelectedDate}
+                      onSelectItem={c.handleSelectItem}
+                      onQuickCreate={(d, h) => c.openCreateModal(d, h)}
+                    />
+                  ) : c.viewMode === 'month' ? (
+                    <MonthView
+                      cursorDate={c.selectedDate}
+                      selectedDate={c.selectedDate}
+                      items={c.visibleItems}
+                      selectedItemUid={c.selectedItemUid}
+                      onSelectDate={c.setSelectedDate}
+                      onSelectItem={c.handleSelectItem}
+                      onOpenDay={(d) => {
+                        c.setSelectedDate(d);
+                        c.setViewMode('day');
+                      }}
+                      onQuickCreate={(d, h) => c.openCreateModal(d, h)}
+                    />
+                  ) : (
+                    <YearView
+                      year={c.selectedDate.getFullYear()}
+                      selectedDate={c.selectedDate}
+                      items={c.visibleItems}
+                      onSelectMonth={(monthIdx) => {
+                        c.setSelectedDate(new Date(c.selectedDate.getFullYear(), monthIdx, 1));
+                        c.setViewMode('month');
+                      }}
+                      onSelectDay={(d) => {
+                        c.setSelectedDate(d);
+                        c.setViewMode('day');
+                      }}
+                    />
+                  )}
+                </motion.div>
+              </AnimatePresence>
             </SkeletonTransition>
           </div>
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
 import { Map, Plus, Link2, Trash2 } from 'lucide-react';
 import { roadmapApi } from '@/services/api';
 import { useProductsQuery } from '@/hooks/queries/useWorkspaceQueries';
@@ -11,6 +12,7 @@ import {
   ROADMAP_PHASE_OPTIONS,
   ROADMAP_RELEASE_STATUS_OPTIONS,
   ROADMAP_TSHIRT_SIZE_OPTIONS,
+  getListItemMotion,
   toProductOptions,
   withAllOption,
 } from '@/config';
@@ -180,8 +182,8 @@ export function RoadmapPage() {
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {grp.items.map((item) => (
-                  <div key={item.id} className="apple-card p-5 space-y-3.5">
+                {grp.items.map((item, idx) => (
+                  <motion.div key={item.id} {...getListItemMotion(idx)} className="apple-card p-5 space-y-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[11.5px] font-semibold px-2 py-0.5 rounded-md bg-surface-secondary text-label-secondary">
@@ -247,7 +249,7 @@ export function RoadmapPage() {
                         </div>
                       </div>
                     )}
-                  </div>
+                  </motion.div>
                 ))}
               </div>
             </section>
