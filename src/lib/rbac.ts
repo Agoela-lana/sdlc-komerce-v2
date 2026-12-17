@@ -44,7 +44,7 @@ export function isWorkspaceAdmin(roleName?: string | null): boolean {
   return ADMIN_EXACT_ROLES.has(norm);
 }
 
-export const MARKETING_ALLOWED_PATHS = ['/', '/tasks', '/performance', '/calendar'] as const;
+export const MARKETING_ALLOWED_PATHS = ['/', '/tasks', '/performance', '/calendar', '/settings/theme'] as const;
 
 export function isMarketingLead(roleName?: string | null): boolean {
   const norm = normalizeRole(roleName);

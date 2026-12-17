@@ -265,7 +265,7 @@ export function ThemeSettingsPage() {
     <div className="space-y-6 w-full">
       <PageHeader
         title="Theme & Appearance"
-        description="Pilih mode tampilan dan atur background workspace sesuai preferensi kamu."
+        subtitle="Pilih mode tampilan dan atur background workspace sesuai preferensi kamu."
         actions={
           <Button
             type="button"
