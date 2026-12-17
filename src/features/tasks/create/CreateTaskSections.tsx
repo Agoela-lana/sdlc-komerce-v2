@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Bug,
-  Check,
   CornerDownRight,
   FileText,
   FlaskConical,
@@ -11,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Button, SegmentedControl, inputClass } from '@/components/shared';
+import { Button, LinkPrdModal, SegmentedControl, inputClass } from '@/components/shared';
 import { getStatusMeta } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import type { PrdResponse } from '@/types';
@@ -32,7 +31,7 @@ export interface DraftSubtask {
 export function CreateTaskSections({
   productId,
   selectedProductName,
-  availablePrds,
+  availablePrds: _availablePrds,
   draftACs,
   newACTitle,
   draftSubtasks,
@@ -98,68 +97,41 @@ export function CreateTaskSections({
               Acceptance Criteria ({draftACs.length})
             </span>
             <div className="flex items-center gap-1.5">
-              {availablePrds.length > 0 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setLinkingPrdOpen((v) => !v)}
-                >
-                  <Link2 className="w-3.5 h-3.5" /> Link From PRD
-                </Button>
-              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setLinkingPrdOpen(true)}
+              >
+                <Link2 className="w-3.5 h-3.5" /> Link From PRD
+              </Button>
               <Button type="button" size="sm" variant="ghost" onClick={() => setAddingAC(true)}>
                 <Plus className="w-3.5 h-3.5" /> Add AC
               </Button>
             </div>
           </div>
 
-          {linkingPrdOpen && availablePrds.length > 0 && (
-            <div className="p-2 rounded-xl bg-surface-secondary/55 border border-separator space-y-1 max-h-[160px] overflow-y-auto">
-              <div className="flex items-center justify-between px-1.5 pb-1">
-                <span className="text-[10.5px] font-semibold uppercase tracking-wider text-label-tertiary">
-                  Pilih dari PRD Existing
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setLinkingPrdOpen(false)}
-                  className="text-label-tertiary hover:text-label-primary cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              {availablePrds
-                .filter((p) => !productId || p.product_id === productId)
-                .map((p) => {
-                  const alreadyAdded = draftACs.some((a) => a.id === p.id);
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        if (alreadyAdded) {
-                          onChangeDraftACs((prev) => prev.filter((x) => x.id !== p.id));
-                        } else {
-                          onChangeDraftACs((prev) => [
-                            ...prev,
-                            { id: p.id, feature: p.feature, product_name: p.product_name },
-                          ]);
-                        }
-                      }}
-                      className={cn(
-                        'w-full px-2.5 py-1.5 rounded-lg text-left text-[12.5px] flex items-center justify-between gap-2 cursor-pointer',
-                        alreadyAdded
-                          ? 'bg-active text-sys-blue font-medium'
-                          : 'hover:bg-hover text-label-primary'
-                      )}
-                    >
-                      <span className="truncate">{p.feature}</span>
-                      {alreadyAdded && <Check className="w-3.5 h-3.5 shrink-0" />}
-                    </button>
-                  );
-                })}
-            </div>
-          )}
+          <LinkPrdModal
+            open={linkingPrdOpen}
+            onClose={() => setLinkingPrdOpen(false)}
+            defaultProductId={productId}
+            selectedPrdIds={draftACs.map((a) => a.id)}
+            onTogglePrd={(p) => {
+              const alreadyAdded = draftACs.some((a) => a.id === p.id);
+              if (alreadyAdded) {
+                onChangeDraftACs((prev) => prev.filter((x) => x.id !== p.id));
+              } else {
+                onChangeDraftACs((prev) => [
+                  ...prev,
+                  {
+                    id: p.id,
+                    feature: p.feature,
+                    product_name: p.product?.name || p.product_name,
+                  },
+                ]);
+              }
+            }}
+          />
 
           {draftACs.length > 0 ? (
             <div className="space-y-1.5">

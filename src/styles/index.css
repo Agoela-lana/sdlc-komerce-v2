@@ -243,6 +243,62 @@
 .rich-html-content.rich-html-gherkin p {
   margin: 0.2em 0;
 }
+.rich-html-content.rich-html-gherkin hr {
+  border: 0;
+  border-top: 1px solid var(--separator);
+  margin: 0.6rem 0;
+}
+
+.gherkin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  margin-right: 6px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  vertical-align: baseline;
+}
+.gherkin-badge-given {
+  background: color-mix(in srgb, var(--sys-blue) 15%, transparent);
+  color: var(--sys-blue);
+  border-color: color-mix(in srgb, var(--sys-blue) 30%, transparent);
+}
+.gherkin-badge-when {
+  background: color-mix(in srgb, var(--sys-orange) 15%, transparent);
+  color: var(--sys-orange);
+  border-color: color-mix(in srgb, var(--sys-orange) 30%, transparent);
+}
+.gherkin-badge-then {
+  background: color-mix(in srgb, var(--sys-green) 15%, transparent);
+  color: var(--sys-green);
+  border-color: color-mix(in srgb, var(--sys-green) 30%, transparent);
+}
+.gherkin-badge-and {
+  background: color-mix(in srgb, var(--sys-teal) 15%, transparent);
+  color: var(--sys-teal);
+  border-color: color-mix(in srgb, var(--sys-teal) 30%, transparent);
+}
+.gherkin-badge-or {
+  background: color-mix(in srgb, var(--sys-indigo) 15%, transparent);
+  color: var(--sys-indigo);
+  border-color: color-mix(in srgb, var(--sys-indigo) 30%, transparent);
+}
+.gherkin-badge-but {
+  background: color-mix(in srgb, var(--sys-red) 15%, transparent);
+  color: var(--sys-red);
+  border-color: color-mix(in srgb, var(--sys-red) 30%, transparent);
+}
+.gherkin-badge-feature,
+.gherkin-badge-scenario {
+  background: color-mix(in srgb, var(--sys-purple) 15%, transparent);
+  color: var(--sys-purple);
+  border-color: color-mix(in srgb, var(--sys-purple) 30%, transparent);
+}
 .rich-html-content > *:first-child {
   margin-top: 0;
 }

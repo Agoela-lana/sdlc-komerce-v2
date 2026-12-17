@@ -46,6 +46,25 @@ export function isWorkspaceAdmin(roleName?: string | null): boolean {
 
 export const MARKETING_ALLOWED_PATHS = ['/', '/tasks', '/performance', '/calendar', '/settings/theme'] as const;
 
+const MARKETING_DIVISION_KEYWORDS = [
+  'marketing',
+  'creative',
+  'creative design',
+  'graphic design',
+  'desain',
+  'content',
+  'social media',
+  'socmed',
+  'copywriter',
+  'video editor',
+  'videographer',
+  'seo',
+  'ads',
+  'brand',
+  'kol',
+  'affiliate',
+] as const;
+
 export function isMarketingLead(roleName?: string | null): boolean {
   const norm = normalizeRole(roleName);
   if (!norm) return false;
@@ -54,8 +73,8 @@ export function isMarketingLead(roleName?: string | null): boolean {
 
 export function isMarketingStaff(roleName?: string | null): boolean {
   const norm = normalizeRole(roleName);
-  if (!norm) return false;
-  return norm.includes('marketing') && !isMarketingLead(norm);
+  if (!norm || isMarketingLead(norm)) return false;
+  return MARKETING_DIVISION_KEYWORDS.some((kw) => norm.includes(kw));
 }
 
 export function isMarketingRole(roleName?: string | null): boolean {

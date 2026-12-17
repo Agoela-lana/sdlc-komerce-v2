@@ -29,6 +29,7 @@ export { FormField } from './FormField';
 export { ConfirmDialog } from './ConfirmDialog';
 export { AsyncBoundary } from './AsyncBoundary';
 export { RichHtmlContent } from './RichHtmlContent';
+export { RichTextField } from './RichTextField';
 export { KpiBreakdownSheet, type KpiBreakdownSheetProps } from './KpiBreakdownSheet';
 export { ErrorBoundary } from './ErrorBoundary';
 export { MarketingCategoryPointsPicker } from './MarketingCategoryPointsPicker';
@@ -40,3 +41,8 @@ export {
   type GlassSurfaceProps,
   type GlassSurfaceVariant,
 } from './GlassSurface';
+export {
+  SplitInspectorDrawer,
+  type SplitInspectorDrawerProps,
+} from './SplitInspectorDrawer';
+export { LinkPrdModal, type LinkPrdModalProps } from './LinkPrdModal';

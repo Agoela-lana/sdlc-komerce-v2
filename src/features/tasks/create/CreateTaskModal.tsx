@@ -63,8 +63,8 @@ export function CreateTaskModal({
   const { data: products = [] } = useProductsQuery(open);
   const { data: users = [] } = useUsersQuery(undefined, open);
   const { data: prdListData } = useQuery({
-    queryKey: queryKeys.prds.list({}),
-    queryFn: ({ signal }) => prdApi.list(undefined, signal),
+    queryKey: queryKeys.prds.list({ limit: 200 }),
+    queryFn: ({ signal }) => prdApi.list({ limit: 200 }, signal),
     enabled: open && !isMarketingMode,
   });
   const availablePrds = prdListData?.items ?? [];

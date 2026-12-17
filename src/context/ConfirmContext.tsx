@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { useToast } from './ToastContext';
 
 export interface ConfirmOptions {
   title: string;
@@ -7,7 +8,9 @@ export interface ConfirmOptions {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  immediate?: boolean;
   onConfirm?: () => void | Promise<void>;
+  onUndo?: () => void;
 }
 
 interface ConfirmContextValue {
@@ -17,6 +20,7 @@ interface ConfirmContextValue {
 const ConfirmContext = createContext<ConfirmContextValue | null>(null);
 
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
+  const { scheduleUndoableDelete } = useToast();
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<ConfirmOptions | null>(null);
   const [loading, setLoading] = useState(false);
@@ -58,6 +62,20 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       settle(true);
       return;
     }
+    if (options.destructive && !options.immediate) {
+      const commitFn = options.onConfirm;
+      const undoFn = options.onUndo;
+      const cleanTitle = options.title.replace(/\?$/, '');
+      settle(true);
+      scheduleUndoableDelete({
+        title: cleanTitle,
+        description: 'Penghapusan diproses dalam 10 detik. Klik Undo untuk mengembalikan data.',
+        durationMs: 10_000,
+        onCommit: commitFn,
+        onUndo: undoFn,
+      });
+      return;
+    }
     setLoading(true);
     try {
       await options.onConfirm();
@@ -65,7 +83,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     } catch {
       settle(false);
     }
-  }, [options, loading, settle]);
+  }, [options, loading, settle, scheduleUndoableDelete]);
 
   const contextValue = useMemo(() => ({ confirm }), [confirm]);
 

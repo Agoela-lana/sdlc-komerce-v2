@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { gooeyToast } from 'goey-toast';
+import { useCallback } from 'react';
 import { taskApi } from '@/services/api';
 import {
   formatMarketingCategorySummary,
@@ -10,15 +9,6 @@ import { buildAssigneesUpdatePayload, syncMainTaskAssignees } from '@/lib/taskAs
 import { useToast } from '@/context/ToastContext';
 import type { TaskQueueItem, TaskQueuePatch } from '@/features/dashboard/queue/types';
 import type { TaskResponse } from '@/types';
-
-interface PendingUndoDelete {
-  taskId: number;
-  subtaskId?: number;
-  label: string;
-  taskSnapshot?: TaskResponse;
-  originalIndex: number;
-  undone: boolean;
-}
 
 export function mapTasksToQueueItems(
   list: TaskResponse[],
@@ -72,8 +62,7 @@ export function useTasksBoardActions({
   setTasksCache: (updater: (prev: TaskResponse[]) => TaskResponse[]) => void;
   invalidateTasks: () => Promise<void>;
 }) {
-  const { toast } = useToast();
-  const pendingUndoRef = useRef<PendingUndoDelete | null>(null);
+  const { toast, scheduleUndoableDelete } = useToast();
 
   const handleInlineUpdateTask = useCallback(
     async (taskId: number, patch: TaskQueuePatch) => {
@@ -180,40 +169,8 @@ export function useTasksBoardActions({
     [tasks, invalidateTasks, toast]
   );
 
-  const commitDelete = useCallback(
-    async (item: PendingUndoDelete) => {
-      try {
-        if (item.subtaskId) await taskApi.deleteSubtask(item.taskId, item.subtaskId);
-        else await taskApi.delete(item.taskId);
-        await invalidateTasks();
-      } catch (err) {
-        toast('Failed to delete task', 'error', err instanceof Error ? err.message : '');
-        await invalidateTasks();
-      }
-    },
-    [invalidateTasks, toast]
-  );
-
-  useEffect(() => {
-    return () => {
-      const pending = pendingUndoRef.current;
-      if (pending && !pending.undone) {
-        pending.undone = true;
-        pendingUndoRef.current = null;
-        void commitDelete(pending);
-      }
-    };
-  }, [commitDelete]);
-
   const handleDeleteTask = useCallback(
     async (taskId: number, subtaskId?: number) => {
-      if (pendingUndoRef.current && !pendingUndoRef.current.undone) {
-        const prev = pendingUndoRef.current;
-        prev.undone = true;
-        pendingUndoRef.current = null;
-        await commitDelete(prev);
-      }
-
       const idx = tasks.findIndex((t) => t.id === taskId);
       const taskSnap = idx !== -1 ? structuredClone(tasks[idx]) : undefined;
       const subSnap = subtaskId ? taskSnap?.subtasks?.find((s) => s.id === subtaskId) : undefined;
@@ -222,6 +179,7 @@ export function useTasksBoardActions({
         : taskSnap
           ? `${taskSnap.task_code} · ${taskSnap.title}`
           : `Task #${taskId}`;
+      const originalIndex = idx >= 0 ? idx : 0;
 
       setTasksCache((prev) => {
         if (subtaskId) {
@@ -234,56 +192,37 @@ export function useTasksBoardActions({
         return prev.filter((t) => t.id !== taskId);
       });
 
-      const pendingItem: PendingUndoDelete = {
-        taskId,
-        subtaskId,
-        label,
-        taskSnapshot: taskSnap,
-        originalIndex: idx >= 0 ? idx : 0,
-        undone: false,
-      };
-      pendingUndoRef.current = pendingItem;
-
-      const finalizeIfNotUndone = () => {
-        if (!pendingItem.undone) {
-          pendingItem.undone = true;
-          if (pendingUndoRef.current === pendingItem) pendingUndoRef.current = null;
-          void commitDelete(pendingItem);
-        }
-      };
-
-      gooeyToast.info(`${label} dihapus`, {
-        description: 'Terhapus permanen dalam 15 detik',
-        duration: 15000,
-        timing: { displayDuration: 15000 },
-        showProgress: true,
-        action: {
-          label: 'Undo',
-          successLabel: 'Task dikembalikan!',
-          onClick: () => {
-            pendingItem.undone = true;
-            if (pendingUndoRef.current === pendingItem) pendingUndoRef.current = null;
-            if (pendingItem.taskSnapshot) {
-              const snap = pendingItem.taskSnapshot;
-              setTasksCache((prev) => {
-                if (prev.some((t) => t.id === snap.id)) {
-                  return prev.map((t) => (t.id === snap.id ? snap : t));
-                }
-                const next = [...prev];
-                const insertAt = Math.max(0, Math.min(next.length, pendingItem.originalIndex));
-                next.splice(insertAt, 0, snap);
-                return next;
-              });
-            } else {
-              void invalidateTasks();
-            }
-          },
+      scheduleUndoableDelete({
+        title: `${label} dihapus`,
+        durationMs: 10_000,
+        onCommit: async () => {
+          try {
+            if (subtaskId) await taskApi.deleteSubtask(taskId, subtaskId);
+            else await taskApi.delete(taskId);
+            await invalidateTasks();
+          } catch (err) {
+            toast('Failed to delete task', 'error', err instanceof Error ? err.message : '');
+            await invalidateTasks();
+          }
         },
-        onAutoClose: finalizeIfNotUndone,
-        onDismiss: finalizeIfNotUndone,
+        onUndo: () => {
+          if (taskSnap) {
+            setTasksCache((prev) => {
+              if (prev.some((t) => t.id === taskSnap.id)) {
+                return prev.map((t) => (t.id === taskSnap.id ? taskSnap : t));
+              }
+              const next = [...prev];
+              const insertAt = Math.max(0, Math.min(next.length, originalIndex));
+              next.splice(insertAt, 0, taskSnap);
+              return next;
+            });
+          } else {
+            void invalidateTasks();
+          }
+        },
       });
     },
-    [tasks, commitDelete, setTasksCache, invalidateTasks]
+    [tasks, setTasksCache, invalidateTasks, scheduleUndoableDelete, toast]
   );
 
   const handleCopyLink = useCallback(

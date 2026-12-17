@@ -265,7 +265,7 @@ export function AppShell() {
         <TopToolbar
           pageTitle={pageTitle}
           activeProductName={isMarketing ? undefined : activeProductName}
-          showNewTaskButton={canCreateTasks && location.pathname !== '/' && location.pathname !== '/chat'}
+          showNewTaskButton={canCreateTasks && location.pathname === '/tasks'}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onOpenPalette={() => setPaletteOpen(true)}
           onOpenTask={(id) => openTaskInspector(id)}

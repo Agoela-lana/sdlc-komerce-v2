@@ -131,29 +131,38 @@ export function TaskQueueList({
     title: string;
     code?: string;
   }) => {
-    const ok = await confirm({
-      title: 'Hapus Task?',
-      description: `Apakah kamu yakin ingin menghapus task "${target.title}"? ${
-        target.code ? `(${target.code}) ` : ''
-      }Tindakan ini tidak dapat dibatalkan.`,
-      confirmLabel: 'Hapus',
-      destructive: true,
-    });
-    if (!ok) return;
     const rowKey = target.subtaskId
       ? `sub-${target.taskId}-${target.subtaskId}`
       : `task-${target.taskId}`;
-    setBreakingRowKeys((prev) => ({ ...prev, [rowKey]: true }));
-    await new Promise((r) => window.setTimeout(r, 320));
-    try {
-      await onDeleteTask?.(target.taskId, target.subtaskId);
-    } finally {
-      setBreakingRowKeys((prev) => {
-        const next = { ...prev };
-        delete next[rowKey];
-        return next;
-      });
-    }
+
+    await confirm({
+      title: 'Hapus Task?',
+      description: `Apakah kamu yakin ingin menghapus task "${target.title}"? ${
+        target.code ? `(${target.code}) ` : ''
+      }`,
+      confirmLabel: 'Hapus',
+      destructive: true,
+      onConfirm: async () => {
+        setBreakingRowKeys((prev) => ({ ...prev, [rowKey]: true }));
+        await new Promise((r) => window.setTimeout(r, 320));
+        try {
+          await onDeleteTask?.(target.taskId, target.subtaskId);
+        } finally {
+          setBreakingRowKeys((prev) => {
+            const next = { ...prev };
+            delete next[rowKey];
+            return next;
+          });
+        }
+      },
+      onUndo: () => {
+        setBreakingRowKeys((prev) => {
+          const next = { ...prev };
+          delete next[rowKey];
+          return next;
+        });
+      },
+    });
   };
 
   return (

@@ -79,6 +79,12 @@ function sanitizeNode(node: Node, doc: Document): Node | null {
     const cls = el.getAttribute('class') || '';
     if (dataType === 'mention' || /\bmention\b/i.test(cls)) {
       out.setAttribute('class', 'rich-mention');
+    } else if (cls.includes('gherkin-badge')) {
+      const safeGherkin = cls
+        .split(/\s+/)
+        .filter((c) => /^gherkin-badge(?:-[a-z]+)?$/.test(c))
+        .join(' ');
+      if (safeGherkin) out.setAttribute('class', safeGherkin);
     }
   } else if (tag === 'td' || tag === 'th') {
     const colspan = el.getAttribute('colspan');

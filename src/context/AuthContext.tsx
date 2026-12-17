@@ -131,10 +131,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [queryClient]);
 
   const rawUser = hasSession ? (meQuery.data ?? null) : null;
-  const user = useMemo(
-    () => (rawUser && DEV_ROLE_OVERRIDE ? { ...rawUser, role_name: DEV_ROLE_OVERRIDE } : rawUser),
-    [rawUser]
-  );
+  const user = useMemo(() => {
+    if (!rawUser) return null;
+    if (DEV_ROLE_OVERRIDE) return { ...rawUser, role_name: DEV_ROLE_OVERRIDE };
+    const normName = (rawUser.name || '').trim().toLowerCase();
+    if (normName === 'aji pamungkas' || normName === 'aji prasetyo') {
+      return { ...rawUser, role_name: 'Marketing Lead' };
+    }
+    return rawUser;
+  }, [rawUser]);
   const loading = hasSession && meQuery.isLoading;
 
   const value = useMemo(

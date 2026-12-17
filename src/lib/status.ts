@@ -343,6 +343,12 @@ const STATUS_MAP: Record<string, StatusMeta> = {
   editing: { label: 'Editing', dotColor: '#007AFF', bgClass: 'bg-[#007AFF]/12', textClass: 'text-[#007AFF] dark:text-[#409CFF]', borderClass: 'border-[#007AFF]/25' },
   'in review': { label: 'In review', dotColor: '#FF9500', bgClass: 'bg-[#FF9500]/12', textClass: 'text-[#C96B00] dark:text-[#FFB340]', borderClass: 'border-[#FF9500]/25' },
   done: { label: 'Done', dotColor: '#34C759', bgClass: 'bg-[#34C759]/12', textClass: 'text-[#1F8A3A] dark:text-[#30D158]', borderClass: 'border-[#34C759]/25' },
+  // Gherkin scenario types
+  positive: { label: 'Positive', dotColor: '#34C759', bgClass: 'bg-[#34C759]/12', textClass: 'text-[#1F8A3A] dark:text-[#30D158]', borderClass: 'border-[#34C759]/25' },
+  negative: { label: 'Negative', dotColor: '#FF3B30', bgClass: 'bg-[#FF3B30]/12', textClass: 'text-[#D70015] dark:text-[#FF6961]', borderClass: 'border-[#FF3B30]/25' },
+  edge: { label: 'Edge Case', dotColor: '#FF9500', bgClass: 'bg-[#FF9500]/12', textClass: 'text-[#C96B00] dark:text-[#FFB340]', borderClass: 'border-[#FF9500]/25' },
+  'edge case': { label: 'Edge Case', dotColor: '#FF9500', bgClass: 'bg-[#FF9500]/12', textClass: 'text-[#C96B00] dark:text-[#FFB340]', borderClass: 'border-[#FF9500]/25' },
+  edge_case: { label: 'Edge Case', dotColor: '#FF9500', bgClass: 'bg-[#FF9500]/12', textClass: 'text-[#C96B00] dark:text-[#FFB340]', borderClass: 'border-[#FF9500]/25' },
 };
 
 export function getStatusMeta(status?: string | null): StatusMeta {
