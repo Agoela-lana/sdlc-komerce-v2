@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { Button, SheetModal, StatusPill, labelClass, textareaClass } from '@/components/shared';
@@ -24,6 +24,9 @@ export function SprintDetailDialog({
 }) {
   const queryClient = useQueryClient();
   const [closeNotes, setCloseNotes] = useState('');
+  const lastSprintRef = useRef<InternalSprintResponse | null>(null);
+  if (sprint) lastSprintRef.current = sprint;
+  const displaySprint = sprint ?? lastSprintRef.current;
 
   useEffect(() => {
     if (sprint) setCloseNotes(sprint.close_notes || '');
@@ -33,30 +36,30 @@ export function SprintDetailDialog({
     <SheetModal
       open={Boolean(sprint)}
       onClose={onClose}
-      title={sprint?.title || ''}
+      title={displaySprint?.title || ''}
       subtitle={
-        sprint
-          ? `${sprint.product_name} · ${formatShortDate(sprint.start_date)} – ${formatShortDate(sprint.end_date)}`
+        displaySprint
+          ? `${displaySprint.product_name} · ${formatShortDate(displaySprint.start_date)} – ${formatShortDate(displaySprint.end_date)}`
           : ''
       }
       maxWidth="max-w-2xl"
     >
-      {sprint && (
+      {displaySprint && (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <StatusPill status={sprint.status} />
-            <Button size="sm" variant="secondary" onClick={() => onSync(sprint.id)}>
+            <StatusPill status={displaySprint.status} />
+            <Button size="sm" variant="secondary" onClick={() => onSync(displaySprint.id)}>
               <RefreshCw className="w-3.5 h-3.5" /> Sync Snapshot
             </Button>
           </div>
 
           <div>
             <h4 className="text-[12px] font-semibold uppercase tracking-wider text-label-tertiary mb-2">
-              Sprint Tasks ({sprint.tasks?.length || 0})
+              Sprint Tasks ({displaySprint.tasks?.length || 0})
             </h4>
-            {sprint.tasks && sprint.tasks.length > 0 ? (
+            {displaySprint.tasks && displaySprint.tasks.length > 0 ? (
               <div className="space-y-2">
-                {sprint.tasks.map((t) => (
+                {displaySprint.tasks.map((t) => (
                   <div
                     key={t.id}
                     onClick={() => {
@@ -95,14 +98,16 @@ export function SprintDetailDialog({
           </div>
 
           <SprintDocsSection
-            sprint={sprint}
+            sprint={displaySprint}
             onChanged={async () => {
               await queryClient.invalidateQueries({ queryKey: queryKeys.sprints.all });
-              await queryClient.invalidateQueries({ queryKey: queryKeys.sprints.internalDetail(sprint.id) });
+              await queryClient.invalidateQueries({
+                queryKey: queryKeys.sprints.internalDetail(displaySprint.id),
+              });
             }}
           />
 
-          {sprint.status !== 'COMPLETED' && (
+          {displaySprint.status !== 'COMPLETED' && (
             <div className="pt-4 border-t border-separator space-y-3">
               <label className={labelClass}>Close Sprint & Freeze KPI Performance</label>
               <textarea
@@ -112,7 +117,7 @@ export function SprintDetailDialog({
                 placeholder="Optional retrospective or release notes…"
                 className={textareaClass}
               />
-              <Button onClick={() => onCloseSprint(sprint.id, closeNotes)} loading={closing}>
+              <Button onClick={() => onCloseSprint(displaySprint.id, closeNotes)} loading={closing}>
                 <CheckCircle2 className="w-4 h-4" /> Close Sprint & Calculate KPI
               </Button>
             </div>

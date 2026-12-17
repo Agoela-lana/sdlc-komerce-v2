@@ -17,6 +17,7 @@ interface ConfirmContextValue {
 const ConfirmContext = createContext<ConfirmContextValue | null>(null);
 
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<ConfirmOptions | null>(null);
   const [loading, setLoading] = useState(false);
   const resolverRef = useRef<((confirmed: boolean) => void) | null>(null);
@@ -24,7 +25,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const settle = useCallback((confirmed: boolean) => {
     const resolve = resolverRef.current;
     resolverRef.current = null;
-    setOptions(null);
+    setOpen(false);
     setLoading(false);
     resolve?.(confirmed);
   }, []);
@@ -36,6 +37,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     }
     setLoading(false);
     setOptions(nextOptions);
+    setOpen(true);
     return new Promise<boolean>((resolve) => {
       resolverRef.current = resolve;
     });
@@ -71,7 +73,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     <ConfirmContext.Provider value={contextValue}>
       {children}
       <ConfirmDialog
-        open={Boolean(options)}
+        open={open}
         onOpenChange={handleOpenChange}
         title={options?.title ?? ''}
         description={options?.description ?? ''}

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Copy, Download, FileText, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/shared';
@@ -22,10 +23,13 @@ export function FilePreviewModal({
   onClose: () => void;
 }) {
   const { toast } = useToast();
-  if (!fileName) return null;
+  const lastFileNameRef = useRef<string | null>(null);
+  if (fileName) lastFileNameRef.current = fileName;
+  const activeFileName = fileName ?? lastFileNameRef.current;
+  if (!activeFileName) return null;
 
-  const { name: displayName } = splitFileToken(fileName);
-  const meta = resolveFileMeta(fileName, localFiles);
+  const { name: displayName } = splitFileToken(activeFileName);
+  const meta = resolveFileMeta(activeFileName, localFiles);
   const visual = getFileVisualMeta(displayName, meta?.mime);
   const isPdf = meta?.mime === 'application/pdf' || visual.ext === 'PDF';
   const isAudio =
@@ -86,7 +90,7 @@ export function FilePreviewModal({
           {visual.kind === 'image' && meta?.url ? (
             <img
               src={meta.url}
-              alt={fileName}
+              alt={displayName}
               className="max-w-full max-h-[70vh] rounded-xl object-contain shadow-sm"
             />
           ) : visual.kind === 'video' && meta?.url ? (
