@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Check, CheckCircle2 } from 'lucide-react';
+import { accordionVariants } from '@/config';
 import { EmptyState } from '@/components/shared';
 import { useConfirm } from '@/context/ConfirmContext';
 import { DEFAULT_TASK_STATUSES, MARKETING_TASK_STATUSES, UIUX_TASK_STATUSES } from '@/lib/status';
@@ -237,48 +239,60 @@ export function TaskQueueList({
                   onTaskDrop={onTaskDrop}
                 />
 
-                {isExpanded &&
-                  subtasks.map((sub) => {
-                    const subKey = `sub-${task.id}-${sub.id}`;
-                    return (
-                      <TaskQueueRow
-                        key={subKey}
-                        rowKey={subKey}
-                        taskId={task.id}
-                        subtaskId={sub.id}
-                        code={sub.subtaskCode}
-                        title={sub.title}
-                        status={sub.status}
-                        priority={sub.priority}
-                        dueDate={sub.dueDate}
-                        points={sub.points}
-                        assignees={sub.assignees}
-                        isSubtask
-                        checked={Boolean(selectedIds[subKey])}
-                        isBreaking={Boolean(breakingRowKeys[subKey])}
-                        isNewlyAdded={false}
-                        showProject={showProject}
-                        isUiUxRoom={isUiUxRoom}
-                        roleStatuses={roleStatuses}
-                        users={users}
-                        parentIdx={-1}
-                        totalParentCount={tasks.length}
-                        onToggleSelect={(c) => setSelectedIds((prev) => ({ ...prev, [subKey]: c }))}
-                        onSelect={() => onSelectTask(task.id, sub.id)}
-                        onPatch={(patch) => applyPatch(task.id, sub.id, patch)}
-                        onCopyLink={() => onCopyLink?.(task.id)}
-                        onDuplicate={() => void onDuplicateTask?.(task.id, sub.id)}
-                        onRequestDelete={() =>
-                          void requestDelete({
-                            taskId: task.id,
-                            subtaskId: sub.id,
-                            title: sub.title,
-                            code: sub.subtaskCode,
-                          })
-                        }
-                      />
-                    );
-                  })}
+                <AnimatePresence initial={false}>
+                  {isExpanded && subtasks.length > 0 && (
+                    <motion.div
+                      key={`subs-${task.id}`}
+                      variants={accordionVariants}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      className="overflow-hidden divide-y divide-separator/60"
+                    >
+                      {subtasks.map((sub) => {
+                        const subKey = `sub-${task.id}-${sub.id}`;
+                        return (
+                          <TaskQueueRow
+                            key={subKey}
+                            rowKey={subKey}
+                            taskId={task.id}
+                            subtaskId={sub.id}
+                            code={sub.subtaskCode}
+                            title={sub.title}
+                            status={sub.status}
+                            priority={sub.priority}
+                            dueDate={sub.dueDate}
+                            points={sub.points}
+                            assignees={sub.assignees}
+                            isSubtask
+                            checked={Boolean(selectedIds[subKey])}
+                            isBreaking={Boolean(breakingRowKeys[subKey])}
+                            isNewlyAdded={false}
+                            showProject={showProject}
+                            isUiUxRoom={isUiUxRoom}
+                            roleStatuses={roleStatuses}
+                            users={users}
+                            parentIdx={-1}
+                            totalParentCount={tasks.length}
+                            onToggleSelect={(c) => setSelectedIds((prev) => ({ ...prev, [subKey]: c }))}
+                            onSelect={() => onSelectTask(task.id, sub.id)}
+                            onPatch={(patch) => applyPatch(task.id, sub.id, patch)}
+                            onCopyLink={() => onCopyLink?.(task.id)}
+                            onDuplicate={() => void onDuplicateTask?.(task.id, sub.id)}
+                            onRequestDelete={() =>
+                              void requestDelete({
+                                taskId: task.id,
+                                subtaskId: sub.id,
+                                title: sub.title,
+                                code: sub.subtaskCode,
+                              })
+                            }
+                          />
+                        );
+                      })}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </React.Fragment>
             );
           })}

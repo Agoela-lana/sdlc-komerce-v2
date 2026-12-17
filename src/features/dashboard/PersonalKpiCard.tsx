@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, CheckCircle2, Layers } from 'lucide-react';
-import { Button, GaugeRing, ProgressBar } from '@/components/shared';
+import { AnimatedNumber, Button, GaugeRing, ProgressBar } from '@/components/shared';
 import { ActionBanner } from '@/components/ui/ActionBanner';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { getScoreColor } from '@/lib/status';
@@ -127,7 +127,7 @@ export function PersonalKpiCard({
           <div className="flex items-center justify-between text-[12.5px] tabular-nums">
             <span className="text-label-secondary">Completed Points</span>
             <span className="font-semibold text-label-primary">
-              {personalKpi.completed_points} / {personalKpi.target_point} pts
+              <AnimatedNumber value={personalKpi.completed_points} decimals={1} /> / {personalKpi.target_point} pts
             </span>
           </div>
           <ProgressBar

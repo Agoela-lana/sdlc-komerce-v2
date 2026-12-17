@@ -18,7 +18,7 @@ export function ProgressBar({
       )}
     >
       <div
-        className="h-full rounded-full transition-all duration-300"
+        className="h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
         style={{ width: `${pct}%`, backgroundColor: color }}
       />
     </div>

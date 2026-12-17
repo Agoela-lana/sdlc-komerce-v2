@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { AlertCircle } from 'lucide-react';
+import { staggerCardVariants, staggerContainerVariants } from '@/config';
 import { useDashboardData } from '@/hooks/queries/useDashboardQueries';
 import { useAuth } from '@/context/AuthContext';
 import type { WorkspaceOutletContext } from '@/components/layout/AppShell';
@@ -179,11 +181,19 @@ export function DashboardPage() {
         )}
 
         {/* Row 1: 4 Adaptive Spotlight Cards */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <motion.section
+          key={`${pov}-${selectedQuarter}-${selectedYear}`}
+          variants={staggerContainerVariants}
+          initial="initial"
+          animate="animate"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+        >
           {row1Metrics.map((card, i) => (
-            <MetricCard key={`${pov}-m-${i}`} {...card} />
+            <motion.div key={`${pov}-m-${i}`} variants={staggerCardVariants} className="h-full">
+              <MetricCard {...card} className="h-full" />
+            </motion.div>
           ))}
-        </section>
+        </motion.section>
 
         {/* Row 2: Active Tasks Queue + Leaderboard / Personal KPI */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">

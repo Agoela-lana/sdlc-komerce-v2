@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { MOTION_SPRING, getListItemMotion } from '@/config';
 import { cn, round1 } from '../../lib/utils';
 import { getScoreColor } from '../../lib/status';
 import { Avatar, ProgressBar, SegmentedControl } from '@/components/shared';
@@ -106,21 +108,28 @@ export function LeaderboardCard({
             const interactive = Boolean(onSelectMember);
             const Tag = interactive ? 'button' : 'div';
 
+            const cascade = getListItemMotion(idx);
             return (
-              <Tag
+              <motion.div
                 key={m.id}
-                type={interactive ? 'button' : undefined}
-                onClick={
-                  interactive
-                    ? () => onSelectMember?.(selected ? null : m.id)
-                    : undefined
-                }
-                className={cn(
-                  'w-full text-left px-5 py-2.5 transition-colors flex items-start gap-3',
-                  interactive && 'cursor-pointer hover:bg-hover',
-                  selected && 'bg-active'
-                )}
+                layout="position"
+                initial={cascade.initial}
+                animate={cascade.animate}
+                transition={{ ...cascade.transition, layout: MOTION_SPRING.gentle }}
               >
+                <Tag
+                  type={interactive ? 'button' : undefined}
+                  onClick={
+                    interactive
+                      ? () => onSelectMember?.(selected ? null : m.id)
+                      : undefined
+                  }
+                  className={cn(
+                    'w-full text-left px-5 py-2.5 transition-colors flex items-start gap-3',
+                    interactive && 'cursor-pointer hover:bg-hover',
+                    selected && 'bg-active ring-1 ring-inset ring-sys-blue/35'
+                  )}
+                >
                 <span className="w-5 text-[11.5px] font-semibold tabular-nums text-label-tertiary pt-0.5 shrink-0">
                   #{idx + 1}
                 </span>
@@ -160,7 +169,8 @@ export function LeaderboardCard({
                     color={m.needsAttention ? 'var(--sys-orange)' : getScoreColor(m.resultScore)}
                   />
                 </div>
-              </Tag>
+                </Tag>
+              </motion.div>
             );
           })}
         </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronDown, ChevronRight, Clock, CornerDownRight, GripVertical } from 'lucide-react';
+import { getListItemMotion } from '@/config';
 import {
   DateRangePicker,
   getTaskDateMeta,
@@ -128,10 +129,17 @@ export const TaskQueueRow = React.memo(function TaskQueueRow({
   const dateEntityKey = subtaskId ? `sub-${taskId}-${subtaskId}` : `task-${taskId}`;
   const dateMeta = getTaskDateMeta(dateEntityKey);
 
+  const cascadeMotion = getListItemMotion(isSubtask ? 0 : parentIdx);
+
   return (
     <motion.div
       layout="position"
-      transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
+      initial={cascadeMotion.initial}
+      animate={cascadeMotion.animate}
+      transition={{
+        ...cascadeMotion.transition,
+        layout: { type: 'spring', stiffness: 460, damping: 34, mass: 0.8 },
+      }}
     >
       <div
         draggable={isDraggable}

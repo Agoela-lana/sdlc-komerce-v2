@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Calendar, CheckCircle2, Layers, Trash2, Users, X } from 'lucide-react';
+import { MOTION_SPRING } from '@/config';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Avatar } from '@/components/shared';
 import { useConfirm } from '@/context/ConfirmContext';
@@ -49,8 +51,6 @@ export function TaskBulkActionBar({
   const [openMenu, setOpenMenu] = useState<null | 'status' | 'assignees' | 'date' | 'product'>(null);
 
   const selectedEntries = parseSelectedRowKeys(selectedRowKeys);
-  if (selectedEntries.length === 0) return null;
-
   const moveStatuses = isUiUxRoom ? [...UIUX_TASK_STATUSES] : [...DEFAULT_TASK_STATUSES];
 
   const applyBulk = async (patch: DashboardTaskPatch) => {
@@ -92,8 +92,17 @@ export function TaskBulkActionBar({
   return (
     <>
       {createPortal(
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] max-w-[calc(100vw-24px)]">
-          <div className="relative flex flex-wrap sm:flex-nowrap items-center gap-1.5 px-3 py-2 rounded-[16px] bg-[#18191C] text-[#F2F3F5] border border-white/[0.12] shadow-2xl">
+        <AnimatePresence>
+          {selectedEntries.length > 0 && (
+            <motion.div
+              key="bulk-action-dock"
+              initial={{ opacity: 0, y: 24, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 18, scale: 0.96 }}
+              transition={MOTION_SPRING.dock}
+              className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] max-w-[calc(100vw-24px)]"
+            >
+              <div className="relative flex flex-wrap sm:flex-nowrap items-center gap-1.5 px-3 py-2 rounded-[16px] bg-[#18191C] text-[#F2F3F5] border border-white/[0.12] shadow-2xl">
             {/* Selected count */}
             <div className="flex items-center gap-2 px-2.5 py-1 rounded-[10px] bg-white/[0.08] text-[12.5px] font-medium whitespace-nowrap">
               <span className="tabular-nums">
@@ -239,8 +248,10 @@ export function TaskBulkActionBar({
             >
               <Trash2 className="w-4 h-4" />
             </button>
-          </div>
-        </div>,
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
         document.body
       )}
     </>

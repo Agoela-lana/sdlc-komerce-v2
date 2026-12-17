@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
-import { GlassSurface, ProgressBar } from '@/components/shared';
+import { AnimatedNumber, GlassSurface, ProgressBar } from '@/components/shared';
 
 export type MetricTone = 'blue' | 'green' | 'orange' | 'red' | 'purple' | 'indigo' | 'teal' | 'neutral';
 
@@ -44,6 +44,12 @@ export function MetricCard({
 }: MetricCardProps) {
   const accent = TONE_COLOR_VAR[tone];
   const interactive = Boolean(onClick);
+  const renderedValue =
+    typeof value === 'number' ? (
+      <AnimatedNumber value={value} decimals={Number.isInteger(value) ? 0 : 1} />
+    ) : (
+      value
+    );
 
   return (
     <GlassSurface
@@ -52,8 +58,8 @@ export function MetricCard({
       interactive={interactive}
       {...(interactive ? { type: 'button' as const, onClick } : {})}
       className={cn(
-        'p-5 text-left w-full',
-        interactive && 'cursor-pointer',
+        'p-5 text-left w-full transition-transform duration-200',
+        interactive && 'cursor-pointer hover:-translate-y-0.5 active:scale-[0.985]',
         active && 'border-sys-blue ring-1 ring-sys-blue/25',
         className
       )}
@@ -89,7 +95,7 @@ export function MetricCard({
 
       <div className="mt-1.5 flex items-baseline gap-1.5">
         <span className="text-[28px] font-semibold tabular-nums text-label-primary leading-tight">
-          {value}
+          {renderedValue}
         </span>
         {unit && (
           <span className="text-[12.5px] font-medium text-label-secondary tabular-nums">
