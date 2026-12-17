@@ -113,7 +113,14 @@ export function InspectorPointsCell({
           )}
           <span className="ml-1 text-[12.5px] text-label-secondary">
             total :{' '}
-            <strong className="text-sys-blue font-semibold">
+            <strong
+              key={
+                !activeSubtask && (subtasks.length > 0 || subtasksPointsTotal > 0)
+                  ? currentAssignees.reduce((s, a) => s + (a.points || 0), 0) + subtasksPointsTotal
+                  : currentAssignees.reduce((s, a) => s + (a.points || 0), 0)
+              }
+              className="inline-block text-sys-blue font-semibold animate-badge-pop"
+            >
               {!activeSubtask && (subtasks.length > 0 || subtasksPointsTotal > 0)
                 ? currentAssignees.reduce((s, a) => s + (a.points || 0), 0) + subtasksPointsTotal
                 : currentAssignees.reduce((s, a) => s + (a.points || 0), 0)}
@@ -126,7 +133,9 @@ export function InspectorPointsCell({
             type="button"
             className="px-2 py-0.5 -ml-2 rounded-lg hover:bg-hover text-[13px] font-semibold tabular-nums text-label-primary cursor-pointer"
           >
-            {currentPoints} pts
+            <span key={currentPoints} className="inline-block animate-badge-pop">
+              {currentPoints} pts
+            </span>
           </button>
         )
       ) : (
@@ -136,7 +145,9 @@ export function InspectorPointsCell({
               type="button"
               className="px-1.5 py-0.5 -ml-1.5 rounded-md hover:bg-hover font-semibold text-label-primary cursor-pointer"
             >
-              {currentPoints}
+              <span key={currentPoints} className="inline-block animate-badge-pop">
+                {currentPoints}
+              </span>
             </button>
           )}
           {(subtasks.length > 0 || subtasksPointsTotal > 0) && (
@@ -146,7 +157,10 @@ export function InspectorPointsCell({
                 {subtasksPointsTotal}
               </span>
               <span className="ml-1 text-[12.5px] text-label-secondary">
-                total : <strong className="text-sys-blue font-semibold">{grandTotalPoints}</strong>
+                total :{' '}
+                <strong key={grandTotalPoints} className="inline-block text-sys-blue font-semibold animate-badge-pop">
+                  {grandTotalPoints}
+                </strong>
               </span>
             </>
           )}

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { fadeSlideVariants } from '@/config';
 import {
   Bug,
   CornerDownRight,
@@ -112,6 +114,14 @@ export function InspectorSectionsTabs({
         />
       </div>
 
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={activeTab}
+          variants={fadeSlideVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+        >
       {activeTab === 'acceptance' && (
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
@@ -302,6 +312,8 @@ export function InspectorSectionsTabs({
           </div>
         </div>
       )}
+        </motion.div>
+      </AnimatePresence>
 
       <GitLinkModal
         open={gitModalOpen}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Calendar, GripVertical, Plus } from 'lucide-react';
+import { getListItemMotion } from '@/config';
 import { Avatar, PriorityBadge } from '@/components/shared';
 import { getMarketingTaskPoints, parseMarketingMeta } from '@/lib/marketing';
 import { getStatusMeta } from '@/lib/status';
@@ -156,7 +157,17 @@ export function TasksKanbanBoard({
                         )}
                         <motion.div
                           layout="position"
-                          transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
+                          {...(() => {
+                            const cascade = getListItemMotion(idx);
+                            return {
+                              initial: cascade.initial,
+                              animate: cascade.animate,
+                              transition: {
+                                ...cascade.transition,
+                                layout: { type: 'spring', stiffness: 460, damping: 34, mass: 0.8 },
+                              },
+                            };
+                          })()}
                         >
                           <div
                             draggable

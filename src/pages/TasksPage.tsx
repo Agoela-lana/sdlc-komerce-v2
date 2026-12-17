@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'framer-motion';
 import { taskApi } from '@/services/api';
 import {
   useProductsQuery,
@@ -9,7 +10,7 @@ import {
 } from '@/hooks/queries/useWorkspaceQueries';
 import { useTasksBoardQuery, useTasksListQuery } from '@/hooks/queries/useTaskQueries';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { APP_CONFIG } from '@/config';
+import { APP_CONFIG, fadeSlideVariants } from '@/config';
 import { queryKeys } from '@/lib/queryKeys';
 import { isMarketingTask } from '@/lib/marketing';
 import { isMarketingLead, isMarketingRole, isMarketingStaff } from '@/lib/rbac';
@@ -302,57 +303,67 @@ export function TasksPage() {
       )}
 
       <SkeletonTransition loading={loading} skeleton={<TasksSkeleton />}>
-        {viewMode === 'list' ? (
-          <TasksGroupedList
-            groupedList={groupedList}
-            users={users}
-            selectedProductId={selectedProductId}
-            isMarketingMode={isMarketing}
-            canCreateTasks={canCreateTasks}
-            canDeleteTasks={canDeleteTasks}
-            draggingTaskId={dnd.draggingTaskId}
-            draggingSourceStatus={dnd.draggingSourceStatus}
-            dragOverStatus={dnd.dragOverStatus}
-            dragOverIndex={dnd.dragOverIndex}
-            onOpenCreateTask={openCreateTask}
-            onOpenTaskInspector={openTaskInspector}
-            onInlineUpdateTask={actions.handleInlineUpdateTask}
-            onInlineUpdateSubtask={actions.handleInlineUpdateSubtask}
-            onDuplicateTask={actions.handleDuplicateTask}
-            onDeleteTask={actions.handleDeleteTask}
-            onCopyLink={actions.handleCopyLink}
-            onDragStart={dnd.handleDragStart}
-            onDragEnd={dnd.handleDragEnd}
-            onColumnDragOver={dnd.handleColumnDragOver}
-            onDropOnStatus={dnd.handleDropOnStatus}
-          />
-        ) : (
-          <TasksKanbanBoard
-            boardScrollRef={dnd.boardScrollRef}
-            justDraggedRef={dnd.justDraggedRef}
-            boardStatuses={boardStatuses}
-            board={board}
-            selectedProductId={selectedProductId}
-            isMarketingMode={isMarketing}
-            canCreateTasks={canCreateTasks}
-            draggingTaskId={dnd.draggingTaskId}
-            justDroppedTaskId={dnd.justDroppedTaskId}
-            justDroppedStatus={dnd.justDroppedStatus}
-            draggingSourceStatus={dnd.draggingSourceStatus}
-            dragOverStatus={dnd.dragOverStatus}
-            dragOverIndex={dnd.dragOverIndex}
-            onClearDragOverStatus={(st) =>
-              dnd.setDragOverStatus((curr) => (curr === st ? null : curr))
-            }
-            onOpenCreateTask={openCreateTask}
-            onOpenTaskInspector={(id) => openTaskInspector(id)}
-            onDragStart={dnd.handleDragStart}
-            onDragEnd={dnd.handleDragEnd}
-            onColumnDragOver={dnd.handleColumnDragOver}
-            onCardDragOver={dnd.handleCardDragOver}
-            onDropOnStatus={dnd.handleDropOnStatus}
-          />
-        )}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={viewMode}
+            variants={fadeSlideVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+          >
+            {viewMode === 'list' ? (
+              <TasksGroupedList
+                groupedList={groupedList}
+                users={users}
+                selectedProductId={selectedProductId}
+                isMarketingMode={isMarketing}
+                canCreateTasks={canCreateTasks}
+                canDeleteTasks={canDeleteTasks}
+                draggingTaskId={dnd.draggingTaskId}
+                draggingSourceStatus={dnd.draggingSourceStatus}
+                dragOverStatus={dnd.dragOverStatus}
+                dragOverIndex={dnd.dragOverIndex}
+                onOpenCreateTask={openCreateTask}
+                onOpenTaskInspector={openTaskInspector}
+                onInlineUpdateTask={actions.handleInlineUpdateTask}
+                onInlineUpdateSubtask={actions.handleInlineUpdateSubtask}
+                onDuplicateTask={actions.handleDuplicateTask}
+                onDeleteTask={actions.handleDeleteTask}
+                onCopyLink={actions.handleCopyLink}
+                onDragStart={dnd.handleDragStart}
+                onDragEnd={dnd.handleDragEnd}
+                onColumnDragOver={dnd.handleColumnDragOver}
+                onDropOnStatus={dnd.handleDropOnStatus}
+              />
+            ) : (
+              <TasksKanbanBoard
+                boardScrollRef={dnd.boardScrollRef}
+                justDraggedRef={dnd.justDraggedRef}
+                boardStatuses={boardStatuses}
+                board={board}
+                selectedProductId={selectedProductId}
+                isMarketingMode={isMarketing}
+                canCreateTasks={canCreateTasks}
+                draggingTaskId={dnd.draggingTaskId}
+                justDroppedTaskId={dnd.justDroppedTaskId}
+                justDroppedStatus={dnd.justDroppedStatus}
+                draggingSourceStatus={dnd.draggingSourceStatus}
+                dragOverStatus={dnd.dragOverStatus}
+                dragOverIndex={dnd.dragOverIndex}
+                onClearDragOverStatus={(st) =>
+                  dnd.setDragOverStatus((curr) => (curr === st ? null : curr))
+                }
+                onOpenCreateTask={openCreateTask}
+                onOpenTaskInspector={(id) => openTaskInspector(id)}
+                onDragStart={dnd.handleDragStart}
+                onDragEnd={dnd.handleDragEnd}
+                onColumnDragOver={dnd.handleColumnDragOver}
+                onCardDragOver={dnd.handleCardDragOver}
+                onDropOnStatus={dnd.handleDropOnStatus}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </SkeletonTransition>
     </div>
   );

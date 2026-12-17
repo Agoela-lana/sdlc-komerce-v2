@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { CheckSquare, ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CheckSquare, ChevronDown, Plus } from 'lucide-react';
+import { accordionVariants, getListItemMotion } from '@/config';
 import { Button, EmptyState, StatusPill } from '@/components/shared';
 import { TaskQueueList } from '@/features/dashboard/queue/TaskQueueList';
 import type { TaskQueuePatch } from '@/features/dashboard/queue/types';
@@ -93,13 +95,14 @@ export function TasksGroupedList({
 
   return (
     <div className="space-y-4">
-      {groupedList.map((group) => {
+      {groupedList.map((group, groupIdx) => {
         const isCollapsed = collapsedGroups[group.status];
         const isDropTarget =
           dragOverStatus === group.status && draggingSourceStatus !== group.status;
         return (
-          <section
+          <motion.section
             key={group.status}
+            {...getListItemMotion(groupIdx)}
             onDragOver={(e) => onColumnDragOver(e, group.status, group.items.length)}
             onDrop={(e) => void onDropOnStatus(e, group.status)}
             className={cn(
@@ -116,11 +119,12 @@ export function TasksGroupedList({
                 }
                 className="flex items-center gap-2 cursor-pointer"
               >
-                {isCollapsed ? (
-                  <ChevronRight className="w-4 h-4 text-label-tertiary" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-label-tertiary" />
-                )}
+                <ChevronDown
+                  className={cn(
+                    'w-4 h-4 text-label-tertiary transition-transform duration-200',
+                    isCollapsed && '-rotate-90'
+                  )}
+                />
                 <StatusPill status={group.status} />
                 <span className="text-[12px] font-semibold tabular-nums text-label-tertiary">
                   {group.items.length}
@@ -143,40 +147,51 @@ export function TasksGroupedList({
               )}
             </div>
 
-            {!isCollapsed && (
-              <TaskQueueList
-                tasks={mapTasksToQueueItems(group.items, { isMarketingMode })}
-                users={users}
-                isMarketingMode={isMarketingMode}
-                showProject={isMarketingMode || !selectedProductId}
-                scrollHeightClass="h-auto"
-                onSelectTask={(taskId, subtaskId) =>
-                  onOpenTaskInspector(taskId, {
-                    subtaskId,
-                    orderedTaskIds: group.items.map((t) => t.id),
-                  })
-                }
-                onInlineUpdateTask={onInlineUpdateTask}
-                onInlineUpdateSubtask={isMarketingMode ? undefined : onInlineUpdateSubtask}
-                onDuplicateTask={canCreateTasks ? onDuplicateTask : undefined}
-                onDeleteTask={canDeleteTasks ? onDeleteTask : undefined}
-                onCopyLink={onCopyLink}
-                draggingTaskId={draggingTaskId}
-                dropIndicatorIndex={dragOverStatus === group.status ? dragOverIndex : null}
-                onTaskDragStart={(e, taskId) => {
-                  const found = group.items.find((t) => t.id === taskId);
-                  if (found) onDragStart(e, found, group.status);
-                }}
-                onTaskDragOver={(e, insertIndex) =>
-                  onColumnDragOver(e, group.status, insertIndex)
-                }
-                onTaskDrop={(e, insertIndex) =>
-                  void onDropOnStatus(e, group.status, insertIndex)
-                }
-                onTaskDragEnd={onDragEnd}
-              />
-            )}
-          </section>
+            <AnimatePresence initial={false}>
+              {!isCollapsed && (
+                <motion.div
+                  key={`grp-${group.status}`}
+                  variants={accordionVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  className="overflow-hidden"
+                >
+                  <TaskQueueList
+                    tasks={mapTasksToQueueItems(group.items, { isMarketingMode })}
+                    users={users}
+                    isMarketingMode={isMarketingMode}
+                    showProject={isMarketingMode || !selectedProductId}
+                    scrollHeightClass="h-auto"
+                    onSelectTask={(taskId, subtaskId) =>
+                      onOpenTaskInspector(taskId, {
+                        subtaskId,
+                        orderedTaskIds: group.items.map((t) => t.id),
+                      })
+                    }
+                    onInlineUpdateTask={onInlineUpdateTask}
+                    onInlineUpdateSubtask={isMarketingMode ? undefined : onInlineUpdateSubtask}
+                    onDuplicateTask={canCreateTasks ? onDuplicateTask : undefined}
+                    onDeleteTask={canDeleteTasks ? onDeleteTask : undefined}
+                    onCopyLink={onCopyLink}
+                    draggingTaskId={draggingTaskId}
+                    dropIndicatorIndex={dragOverStatus === group.status ? dragOverIndex : null}
+                    onTaskDragStart={(e, taskId) => {
+                      const found = group.items.find((t) => t.id === taskId);
+                      if (found) onDragStart(e, found, group.status);
+                    }}
+                    onTaskDragOver={(e, insertIndex) =>
+                      onColumnDragOver(e, group.status, insertIndex)
+                    }
+                    onTaskDrop={(e, insertIndex) =>
+                      void onDropOnStatus(e, group.status, insertIndex)
+                    }
+                    onTaskDragEnd={onDragEnd}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.section>
         );
       })}
     </div>
