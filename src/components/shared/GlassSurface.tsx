@@ -46,7 +46,7 @@ export function GlassSurface<T extends React.ElementType = 'div'>({
       className={cn(
         VARIANT_CLASSES[variant],
         interactive &&
-          'transition-all duration-150 hover:border-sys-blue/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sys-blue/40',
+          'transition-[transform,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-sys-blue/45 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sys-blue/40',
         className
       )}
       {...rest}

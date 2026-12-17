@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AtSign,
   Bell,
@@ -34,6 +34,16 @@ export function NotificationCenter({ onOpenTask }: { onOpenTask: (taskId: number
     handleEnableSystemNotif,
   } = useNotificationFeed(onOpenTask);
 
+  const prevUnreadRef = useRef(unreadCount);
+  const [bellPulseKey, setBellPulseKey] = useState(0);
+
+  useEffect(() => {
+    if (unreadCount > prevUnreadRef.current) {
+      setBellPulseKey((k) => k + 1);
+    }
+    prevUnreadRef.current = unreadCount;
+  }, [unreadCount]);
+
   const tabs: { id: NotificationTab; label: string; count: number; icon: React.ReactNode }[] = [
     { id: 'all', label: 'All', count: counts.all, icon: <Bell className="w-3 h-3" /> },
     { id: 'task', label: 'Activity Task', count: counts.task, icon: <ListTodo className="w-3 h-3" /> },
@@ -56,9 +66,15 @@ export function NotificationCenter({ onOpenTask }: { onOpenTask: (taskId: number
                 : 'bg-surface-secondary hover:bg-surface-tertiary border-separator text-label-secondary hover:text-label-primary'
             )}
           >
-            <Bell className="w-4 h-4" />
+            <Bell
+              key={bellPulseKey}
+              className={cn('w-4 h-4', bellPulseKey > 0 && 'animate-bell-wiggle')}
+            />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-sys-red text-white text-[10px] font-semibold flex items-center justify-center tabular-nums ring-2 ring-surface">
+              <span
+                key={unreadCount}
+                className="animate-badge-pop absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-sys-red text-white text-[10px] font-semibold flex items-center justify-center tabular-nums ring-2 ring-surface"
+              >
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}

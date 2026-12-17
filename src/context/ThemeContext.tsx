@@ -151,15 +151,32 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [resolvedTheme, preference, isGlass, activeSolidBg, activeCustomBg]);
 
-  const setTheme = useCallback((mode: ThemePreference) => setPreference(mode), []);
+  const runThemeTransition = useCallback((update: () => void) => {
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => unknown;
+    };
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!reduced && typeof doc.startViewTransition === 'function') {
+      doc.startViewTransition(update);
+    } else {
+      update();
+    }
+  }, []);
+
+  const setTheme = useCallback(
+    (mode: ThemePreference) => runThemeTransition(() => setPreference(mode)),
+    [runThemeTransition]
+  );
   const toggleTheme = useCallback(
     () =>
-      setPreference((prev) => {
-        if (prev === 'glass-dark') return 'glass-light';
-        if (prev === 'glass-light') return 'glass-dark';
-        return prev === 'dark' || (prev === 'system' && resolvedTheme === 'dark') ? 'light' : 'dark';
-      }),
-    [resolvedTheme]
+      runThemeTransition(() =>
+        setPreference((prev) => {
+          if (prev === 'glass-dark') return 'glass-light';
+          if (prev === 'glass-light') return 'glass-dark';
+          return prev === 'dark' || (prev === 'system' && resolvedTheme === 'dark') ? 'light' : 'dark';
+        })
+      ),
+    [resolvedTheme, runThemeTransition]
   );
 
   const setGlassBackground = useCallback(

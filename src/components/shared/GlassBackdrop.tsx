@@ -23,7 +23,7 @@ export function GlassBackdrop() {
         /* Subtle ambient depth sheen over solid color so frosted glass retains dimension */
         <div
           className={cn(
-            'absolute inset-0 transition-opacity duration-300',
+            'absolute -inset-4 transition-opacity duration-300 animate-glass-sheen-drift',
             isDark
               ? 'bg-[radial-gradient(ellipse_at_top_left,rgba(56,189,248,0.18),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(99,102,241,0.16),transparent_60%)]'
               : 'bg-[radial-gradient(ellipse_at_top_left,rgba(255,255,255,0.38),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(14,165,233,0.18),transparent_60%)]'

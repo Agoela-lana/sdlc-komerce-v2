@@ -1,4 +1,6 @@
 import { Link, NavLink } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { MOTION_SPRING } from '@/config';
 import {
   AlertTriangle,
   BookOpen,
@@ -76,16 +78,31 @@ export function SidebarContent({
     (item) => item.to !== '/ops' || canAccessOps(user?.role_name)
   );
 
+  const pillLayoutId = onCloseMobile ? 'sidebar-mobile-active-pill' : 'sidebar-desktop-active-pill';
+
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     cn(
-      'relative flex items-center text-[13.5px] font-medium transition-colors',
+      'relative flex items-center text-[13.5px] font-medium transition-colors duration-150 active:scale-[0.985]',
       collapsed
         ? 'justify-center px-0 py-2 rounded-full'
         : 'justify-between gap-2.5 px-3 py-2 rounded-[11px]',
       isActive
-        ? 'bg-surface-secondary text-label-primary font-semibold dark:bg-white/[0.08] dark:text-white'
+        ? 'text-label-primary font-semibold dark:text-white'
         : 'text-label-secondary hover:bg-hover hover:text-label-primary'
     );
+
+  const renderActivePill = (isActive: boolean) =>
+    isActive ? (
+      <motion.span
+        layoutId={pillLayoutId}
+        transition={MOTION_SPRING.pill}
+        aria-hidden="true"
+        className={cn(
+          'absolute inset-0 bg-surface-secondary dark:bg-white/[0.08] pointer-events-none',
+          collapsed ? 'rounded-full' : 'rounded-[11px]'
+        )}
+      />
+    ) : null;
 
   const renderSection = (
     title: string,
@@ -107,10 +124,15 @@ export function SidebarContent({
               title={collapsed ? item.label : undefined}
               className={navLinkClass}
             >
-              <span className="flex items-center gap-2.5">
-                <Icon className="w-4 h-4 shrink-0" />
-                {!collapsed && item.label}
-              </span>
+              {({ isActive }) => (
+                <>
+                  {renderActivePill(isActive)}
+                  <span className="relative z-10 flex items-center gap-2.5">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {!collapsed && item.label}
+                  </span>
+                </>
+              )}
             </NavLink>
           );
         })}
@@ -193,10 +215,15 @@ export function SidebarContent({
                   title={collapsed ? item.label : undefined}
                   className={navLinkClass}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="w-4 h-4 shrink-0" />
-                    {!collapsed && item.label}
-                  </span>
+                  {({ isActive }) => (
+                    <>
+                      {renderActivePill(isActive)}
+                      <span className="relative z-10 flex items-center gap-2.5">
+                        <Icon className="w-4 h-4 shrink-0" />
+                        {!collapsed && item.label}
+                      </span>
+                    </>
+                  )}
                 </NavLink>
               );
             })}
@@ -205,42 +232,70 @@ export function SidebarContent({
           <>
             <div className="space-y-0.5">
               <NavLink to="/" end title={collapsed ? 'Home' : undefined} className={navLinkClass}>
-                <span className="flex items-center gap-2.5">
-                  <LayoutDashboard className="w-4 h-4 shrink-0" />
-                  {!collapsed && 'Home'}
-                </span>
+                {({ isActive }) => (
+                  <>
+                    {renderActivePill(isActive)}
+                    <span className="relative z-10 flex items-center gap-2.5">
+                      <LayoutDashboard className="w-4 h-4 shrink-0" />
+                      {!collapsed && 'Home'}
+                    </span>
+                  </>
+                )}
               </NavLink>
               <NavLink to="/inbox" title={collapsed ? 'Inbox' : undefined} className={navLinkClass}>
-                <span className="flex items-center gap-2.5">
-                  <Inbox className="w-4 h-4 shrink-0" />
-                  {!collapsed && 'Inbox'}
-                </span>
-                {inboxUnreadCount > 0 &&
-                  (collapsed ? (
-                    <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-sys-blue" />
-                  ) : (
-                    <span className="px-1.5 min-w-[20px] h-[20px] inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums bg-[#EE8B2E] text-white">
-                      {inboxUnreadCount}
+                {({ isActive }) => (
+                  <>
+                    {renderActivePill(isActive)}
+                    <span className="relative z-10 flex items-center gap-2.5">
+                      <Inbox className="w-4 h-4 shrink-0" />
+                      {!collapsed && 'Inbox'}
                     </span>
-                  ))}
+                    {inboxUnreadCount > 0 &&
+                      (collapsed ? (
+                        <span className="relative z-10 absolute top-1.5 right-2 w-2 h-2 rounded-full bg-sys-blue" />
+                      ) : (
+                        <span
+                          key={inboxUnreadCount}
+                          className="relative z-10 animate-badge-pop px-1.5 min-w-[20px] h-[20px] inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums bg-[#EE8B2E] text-white"
+                        >
+                          {inboxUnreadCount}
+                        </span>
+                      ))}
+                  </>
+                )}
               </NavLink>
               <NavLink to="/chat" title={collapsed ? 'Chat' : undefined} className={navLinkClass}>
-                <span className="flex items-center gap-2.5">
-                  <MessageSquare className="w-4 h-4 shrink-0" />
-                  {!collapsed && 'Chat'}
-                </span>
+                {({ isActive }) => (
+                  <>
+                    {renderActivePill(isActive)}
+                    <span className="relative z-10 flex items-center gap-2.5">
+                      <MessageSquare className="w-4 h-4 shrink-0" />
+                      {!collapsed && 'Chat'}
+                    </span>
+                  </>
+                )}
               </NavLink>
               <NavLink to="/daily-log" title={collapsed ? 'Daily Log' : undefined} className={navLinkClass}>
-                <span className="flex items-center gap-2.5">
-                  <BookOpen className="w-4 h-4 shrink-0" />
-                  {!collapsed && 'Daily Log'}
-                </span>
+                {({ isActive }) => (
+                  <>
+                    {renderActivePill(isActive)}
+                    <span className="relative z-10 flex items-center gap-2.5">
+                      <BookOpen className="w-4 h-4 shrink-0" />
+                      {!collapsed && 'Daily Log'}
+                    </span>
+                  </>
+                )}
               </NavLink>
               <NavLink to="/calendar" title={collapsed ? 'Calendar' : undefined} className={navLinkClass}>
-                <span className="flex items-center gap-2.5">
-                  <Calendar className="w-4 h-4 shrink-0" />
-                  {!collapsed && 'Calendar'}
-                </span>
+                {({ isActive }) => (
+                  <>
+                    {renderActivePill(isActive)}
+                    <span className="relative z-10 flex items-center gap-2.5">
+                      <Calendar className="w-4 h-4 shrink-0" />
+                      {!collapsed && 'Calendar'}
+                    </span>
+                  </>
+                )}
               </NavLink>
 
               <ProductSpacesNav

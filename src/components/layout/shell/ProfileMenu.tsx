@@ -106,7 +106,7 @@ export function ProfileMenu({ collapsed }: { collapsed: boolean }) {
           type="button"
           aria-label="Open profile menu"
           className={cn(
-            'w-full flex items-center gap-2.5 rounded-[12px] transition-colors cursor-pointer text-left hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sys-blue/40',
+            'w-full flex items-center gap-2.5 rounded-[12px] transition-all duration-150 active:scale-[0.98] cursor-pointer text-left hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sys-blue/40',
             collapsed ? 'justify-center p-1.5' : 'justify-between px-2 py-1.5'
           )}
         >
@@ -150,7 +150,7 @@ export function ProfileMenu({ collapsed }: { collapsed: boolean }) {
 
         {/* 120x120 px Circular Profile with Hover Edit Button */}
         <div className="flex flex-col items-center text-center">
-          <div className="relative group w-[120px] h-[120px] rounded-full overflow-hidden ring-2 ring-separator shadow-md">
+          <div className="relative group w-[120px] h-[120px] rounded-full overflow-hidden ring-2 ring-separator shadow-md transition-transform duration-200 hover:scale-[1.03]">
             <Avatar
               name={user?.name}
               src={avatarSrc}
