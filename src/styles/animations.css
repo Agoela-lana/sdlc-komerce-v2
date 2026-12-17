@@ -121,3 +121,163 @@
 .animate-popup-bounce-out { animation: popupBounceOut 220ms ease-in both; }
 .animate-drawer-slide-left { animation: drawerSlideLeftIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .animate-drawer-slide-right { animation: drawerSlideRightIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Modal & Sheet Spring-Bounce Animations (Radix data-state driven) */
+@keyframes modalBounceIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.86) translate3d(0, 14px, 0);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.032) translate3d(0, -3px, 0);
+  }
+  82% {
+    transform: scale(0.992) translate3d(0, 1px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modalBounceOut {
+  0% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.038) translate3d(0, -4px, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.84) translate3d(0, 14px, 0);
+  }
+}
+
+.modal-bounce-content {
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+.modal-bounce-content[data-state='open'] {
+  animation: modalBounceIn 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.modal-bounce-content[data-state='closed'] {
+  animation: modalBounceOut 260ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes sheetBounceInRight {
+  0% { opacity: 0; transform: translate3d(100%, 0, 0); }
+  66% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1.018); }
+  85% { transform: translate3d(0, 0, 0) scaleX(0.995); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1); }
+}
+@keyframes sheetBounceOutRight {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1); }
+  28% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1.022); }
+  100% { opacity: 0; transform: translate3d(100%, 0, 0) scaleX(0.98); }
+}
+@keyframes sheetBounceInLeft {
+  0% { opacity: 0; transform: translate3d(-100%, 0, 0); }
+  66% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1.018); }
+  85% { transform: translate3d(0, 0, 0) scaleX(0.995); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1); }
+}
+@keyframes sheetBounceOutLeft {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1); }
+  28% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1.022); }
+  100% { opacity: 0; transform: translate3d(-100%, 0, 0) scaleX(0.98); }
+}
+@keyframes sheetBounceInTop {
+  0% { opacity: 0; transform: translate3d(0, -100%, 0); }
+  66% { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1.02); }
+  85% { transform: translate3d(0, 0, 0) scaleY(0.995); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1); }
+}
+@keyframes sheetBounceOutTop {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1); }
+  28% { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1.024); }
+  100% { opacity: 0; transform: translate3d(0, -100%, 0) scaleY(0.98); }
+}
+@keyframes sheetBounceInBottom {
+  0% { opacity: 0; transform: translate3d(0, 100%, 0); }
+  66% { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1.02); }
+  85% { transform: translate3d(0, 0, 0) scaleY(0.995); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1); }
+}
+@keyframes sheetBounceOutBottom {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1); }
+  28% { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1.024); }
+  100% { opacity: 0; transform: translate3d(0, 100%, 0) scaleY(0.98); }
+}
+
+.sheet-bounce-right { transform-origin: right center; will-change: transform, opacity; }
+.sheet-bounce-right[data-state='open'] { animation: sheetBounceInRight 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sheet-bounce-right[data-state='closed'] { animation: sheetBounceOutRight 260ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+
+.sheet-bounce-left { transform-origin: left center; will-change: transform, opacity; }
+.sheet-bounce-left[data-state='open'] { animation: sheetBounceInLeft 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sheet-bounce-left[data-state='closed'] { animation: sheetBounceOutLeft 260ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+
+.sheet-bounce-top { transform-origin: center top; will-change: transform, opacity; }
+.sheet-bounce-top[data-state='open'] { animation: sheetBounceInTop 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sheet-bounce-top[data-state='closed'] { animation: sheetBounceOutTop 260ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+
+.sheet-bounce-bottom { transform-origin: center bottom; will-change: transform, opacity; }
+.sheet-bounce-bottom[data-state='open'] { animation: sheetBounceInBottom 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sheet-bounce-bottom[data-state='closed'] { animation: sheetBounceOutBottom 260ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+
+/* Liquid Glass Ambient Drift, Bell Wiggle & Micro-Pop */
+@keyframes glassSheenDrift {
+  0%, 100% { transform: translate3d(0%, 0%, 0) scale(1.04); }
+  50% { transform: translate3d(1.8%, -1.4%, 0) scale(1.07); }
+}
+
+.animate-glass-sheen-drift {
+  animation: glassSheenDrift 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes bellWiggle {
+  0%, 100% { transform: rotate(0deg); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(9deg); }
+  60% { transform: rotate(-6deg); }
+  75% { transform: rotate(3deg); }
+}
+
+.animate-bell-wiggle {
+  transform-origin: top center;
+  animation: bellWiggle 540ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes badgePop {
+  0% { transform: scale(0.82); }
+  55% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+.animate-badge-pop {
+  animation: badgePop 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Smooth View Transition for Theme / Liquid Glass Switching */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Respect OS Reduced Motion Preference Globally */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

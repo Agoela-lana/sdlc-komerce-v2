@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { MotionConfig } from 'framer-motion';
 import { queryClient } from '@/lib/queryClient';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -102,16 +103,17 @@ function ProtectedRoutes() {
 
 export default function App() {
   return (
-    <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <GlassBackdrop />
-          <ToastProvider>
-            <ConfirmProvider>
-              <AuthProvider>
-                <BrowserRouter>
-                  <Suspense fallback={<RouteFallback />}>
-                    <Routes>
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <GlassBackdrop />
+            <ToastProvider>
+              <ConfirmProvider>
+                <AuthProvider>
+                  <BrowserRouter>
+                    <Suspense fallback={<RouteFallback />}>
+                      <Routes>
                       <Route path="/login" element={<LoginPage />} />
                       <Route path="/public/tickets" element={<PublicTicketsPage />} />
 
@@ -150,5 +152,6 @@ export default function App() {
         )}
       </QueryClientProvider>
     </ErrorBoundary>
+    </MotionConfig>
   );
 }

@@ -33,6 +33,7 @@ export { KpiBreakdownSheet, type KpiBreakdownSheetProps } from './KpiBreakdownSh
 export { ErrorBoundary } from './ErrorBoundary';
 export { MarketingCategoryPointsPicker } from './MarketingCategoryPointsPicker';
 export { ManageMarketingCategoriesModal } from './ManageMarketingCategoriesModal';
+export { AnimatedNumber } from './AnimatedNumber';
 export { GlassBackdrop } from './GlassBackdrop';
 export {
   GlassSurface,
